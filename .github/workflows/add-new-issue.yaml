@@ -60,7 +60,7 @@ jobs:
       - name: Add issue to Quality Board
         # https://github.com/orgs/camunda/projects/187/views/15
         id: add-bug-to-quality-board
-        uses: camunda/infra-global-github-actions/add-bug-to-quality-board@13e74c7d453d3dcdca49f4a3413da3770643bfc2 # main
+        uses: camunda/infra-global-github-actions/add-bug-to-quality-board@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
         with:
           github-token: ${{ steps.generate-github-token.outputs.token }}
           project-number: "187"
