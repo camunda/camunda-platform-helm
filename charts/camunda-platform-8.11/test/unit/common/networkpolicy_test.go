@@ -478,6 +478,24 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
+			Name:        "TestFailOnEmptyMatchLabelsSelector",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-empty-matchlabels.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "namespaceSelector")
+			},
+		},
+		{
+			Name:        "TestFailOnEmptyPorts",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-empty-ports.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "ports")
+			},
+		},
+		{
 			Name:        "TestFailOnNameAndSelector",
 			Values:      networkPolicyValues(nil),
 			ValuesFiles: []string{"testdata/networkpolicy-allowed-name-and-selector.yaml"},
