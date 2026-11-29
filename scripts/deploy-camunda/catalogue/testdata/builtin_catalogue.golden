@@ -1425,6 +1425,31 @@
 - apiVersion: deploy-camunda/v1
   kind: Recipe
   metadata:
+    name: qa-entra
+    catalogue: builtin/8.10
+    description: registry scenario qa-entra (shortname qaen, tier 0, enabled false)
+  spec:
+    chart:
+      version: "8.10"
+      path: charts/camunda-platform-8.10
+    values:
+      - auth:oidc
+      - identity:oidc-qa
+      - persistence:elasticsearch
+      - feature:postgresql-companion
+      - feature:qa-entra
+    requires:
+      - slot: platform
+        oneOf:
+          - gke
+      - slot: flow
+        oneOf:
+          - install
+    providers:
+      infra.gke: qa-workloads
+- apiVersion: deploy-camunda/v1
+  kind: Recipe
+  metadata:
     name: multinamespace
     catalogue: builtin/8.10
     description: registry scenario multinamespace (shortname mns, tier 2, enabled true)
@@ -2921,6 +2946,31 @@
       - persistence:elasticsearch
       - feature:postgresql-companion
       - feature:license
+    requires:
+      - slot: platform
+        oneOf:
+          - gke
+      - slot: flow
+        oneOf:
+          - install
+    providers:
+      infra.gke: qa-workloads
+- apiVersion: deploy-camunda/v1
+  kind: Recipe
+  metadata:
+    name: qa-entra
+    catalogue: builtin/8.11
+    description: registry scenario qa-entra (shortname qaen, tier 0, enabled false)
+  spec:
+    chart:
+      version: "8.11"
+      path: charts/camunda-platform-8.11
+    values:
+      - auth:oidc
+      - identity:oidc-qa
+      - persistence:elasticsearch
+      - feature:postgresql-companion
+      - feature:qa-entra
     requires:
       - slot: platform
         oneOf:
