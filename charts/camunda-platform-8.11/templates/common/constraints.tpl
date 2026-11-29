@@ -1438,8 +1438,14 @@ The following values inside your values.yaml need to be set but were not:
         {{- if eq (hasKey $entry "name") (hasKey $entry "namespaceSelector") }}
           {{- fail (printf "[camunda][error] each object entry of %s must set exactly one of name or namespaceSelector." $key) }}
         {{- end }}
-        {{- if and (hasKey $entry "namespaceSelector") (empty $entry.namespaceSelector) }}
-          {{- fail (printf "[camunda][error] %s has an entry with an empty namespaceSelector, which would allow every namespace; set matchLabels or matchExpressions." $key) }}
+        {{- if hasKey $entry "namespaceSelector" }}
+          {{- $selector := $entry.namespaceSelector }}
+          {{- if or (not (kindIs "map" $selector)) (and (empty $selector.matchLabels) (empty $selector.matchExpressions)) }}
+            {{- fail (printf "[camunda][error] %s has an entry with an empty namespaceSelector, which would allow every namespace; set matchLabels or matchExpressions." $key) }}
+          {{- end }}
+        {{- end }}
+        {{- if and (hasKey $entry "ports") (empty $entry.ports) }}
+          {{- fail (printf "[camunda][error] %s has an entry with an empty ports list, which would allow every port; omit ports or list at least one port." $key) }}
         {{- end }}
       {{- end }}
     {{- end }}

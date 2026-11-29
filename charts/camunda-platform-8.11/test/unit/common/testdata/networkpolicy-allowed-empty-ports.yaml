@@ -1,0 +1,7 @@
+global:
+  networkPolicy:
+    enabled: true
+    ingress:
+      allowedNamespaces:
+        - name: monitoring
+          ports: []

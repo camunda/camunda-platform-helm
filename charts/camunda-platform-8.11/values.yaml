@@ -815,7 +815,7 @@ global:
     enabled: false
     ## @extra global.networkPolicy.ingress configuration of the ingress rules of the rendered NetworkPolicies.
     ingress:
-      ## @param global.networkPolicy.ingress.enabled if true, adds ingress rules to the rendered NetworkPolicies that allow traffic from pods in the release namespace on the component pod ports, plus global.networkPolicy.ingress.extraRules; if false, ingress is not restricted and a NetworkPolicy is rendered only when global.networkPolicy.egress.enabled is true.
+      ## @param global.networkPolicy.ingress.enabled if true, adds ingress rules to the rendered NetworkPolicies that allow traffic from pods in the release namespace on the component pod ports, plus global.networkPolicy.ingress.allowedNamespaces and global.networkPolicy.ingress.extraRules; if false, ingress is not restricted and a NetworkPolicy is rendered only when global.networkPolicy.egress.enabled is true.
       enabled: true
       ## @param global.networkPolicy.ingress.extraRules can be used to append NetworkPolicyIngressRule entries to every rendered NetworkPolicy, for example to allow an ingress controller namespace. An entry without ports allows traffic on every port of every component.
       ## Example:
