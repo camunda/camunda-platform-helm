@@ -503,7 +503,7 @@ The KIND + Calico evidence proves the chart renders the policies and that an enf
 acts on them. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate **G0**, the runner
-leg **S1–S12 (13 runs; S13–S15 not yet written)**, then the real-image leg **D1–D4**.
+leg **S1–S15 (16 runs)**, then the real-image leg **D1–D4**.
 
 ### G0 — deny-all canary gate
 
@@ -523,14 +523,13 @@ own. G0 is independent of the chart and runs once the Calico addon from
 If any part of G0 fails, stop. The cluster does not enforce `NetworkPolicy` on the path
 the chart relies on, and neither of the legs below can be trusted.
 
-### Runner leg — S1–S12 (13 runs; S13–S15 not yet written)
+### Runner leg — S1–S15 (16 runs)
 
 `scripts/networkpolicy-enforcement/` drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is **S1–S12 (13 runs; S13–S15 not yet
-written)** — 13 chain-linked runs. On KIND, create the cluster from `kind-calico.yaml`
-(which disables the default CNI) and let the runner apply Calico v3.30.3 with
-`-install-calico`:
+previous one left behind. The recorded evidence is **S1–S15 (16 runs)** — 16 chain-linked
+runs. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
+and let the runner apply Calico v3.30.3 with `-install-calico`:
 
 ```bash
 kind create cluster --config charts/camunda-platform-8.11/test/integration/scenarios/networkpolicy/kind-calico.yaml
@@ -566,9 +565,12 @@ The runs are:
 | S11 | a `namespaceSelector` entry follows the namespace label |
 | S11 | removing the label blocks the namespace again without an upgrade |
 | S12 | an empty component list replaces the global list for that component |
+| S13 | egress `allowedNamespaces` opens the allowed namespace only |
+| S14 | two releases split across namespaces reach each other only |
+| S15 | rollback of both releases keeps ingress enforced and reopens egress |
 
-The S11 step runs twice — the label applied, then removed — which is why S1–S12 is 13
-runs, not 12.
+The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
+runs, not 15.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
 cluster to prove egress is blocked. `EXTERNAL_TARGET` selects it: a host or `host:port`,
