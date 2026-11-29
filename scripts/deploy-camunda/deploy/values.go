@@ -41,7 +41,7 @@ import (
 // Returns the list of processed file paths in the output directory.
 func processCommonValues(ctx context.Context, scenarioPath, outputDir, envFile, platform string, envOverrides map[string]string) ([]string, error) {
 	// Common directory is a sibling to the scenario directory
-	commonDir := filepath.Join(filepath.Dir(scenarioPath), "..", "common")
+	commonDir := filepath.Join(filepath.Dir(filepath.Clean(scenarioPath)), "common")
 
 	logging.Logger.Debug().
 		Str("scenarioPath", scenarioPath).
@@ -638,15 +638,13 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		Str("tempDir", tempDir).
 		Str("platform", flags.Deployment.Platform).
 		Msg("📋 [prepareScenarioValues] processing common values files")
-	processedCommonFiles, err := processCommonValues(ctx, flags.Deployment.ScenarioPath, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
-	if err != nil {
-		return nil, fmt.Errorf("failed to process common values: %w", err)
-	}
-
-	// Determine the effective scenario directory for resolution.
 	effectiveScenarioDir := flags.Deployment.ScenarioPath
 	if effectiveScenarioDir == "" {
 		effectiveScenarioDir = filepath.Join(flags.Chart.ChartPath, "test/integration/scenarios/chart-full-setup")
+	}
+	processedCommonFiles, err := processCommonValues(ctx, effectiveScenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process common values: %w", err)
 	}
 	isLayered := scenarios.HasLayeredValues(effectiveScenarioDir)
 
