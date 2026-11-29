@@ -13,16 +13,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 5d2dfeb235814cb61e42a2730f04e1cf1511bad603d441550c04ff01d411013f
+  mergedValuesSha256: 437386ee3e9d083fd74ba83235616dcf6ca52a1ea8f9d83791a2ed4cfcfa8557
 - entry: estls/orchestration-tls/install/gke
   selection:
     identity: keycloak
@@ -40,16 +36,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/orchestration-tls.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 29acc7f9c0cffcc1a4071b4e929d1382e5bbfd9275a3d79d2cb8389f86f61bc6
+  mergedValuesSha256: 8a5fc4d684224d49a04d627e3ea46f204bb997b40c892d73991d32a0d7e25c1c
 - entry: estlr/orchestration-tls-rest/install/gke
   selection:
     identity: keycloak
@@ -67,16 +59,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/orchestration-tls-rest.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 2fcf27ba3c5771f2bd37819a7e3bbf09f5cc446121aecf2e054744c3c239ad51
+  mergedValuesSha256: 30784a70c97e16245fd5d7779a5c950654e8c9a92314fd75a504e158a06d12ea
 - entry: estlc/orchestration-tls-rest-appconfig/install/gke
   selection:
     identity: keycloak
@@ -94,16 +82,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/orchestration-tls-rest-appconfig.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: ea276db15b75458ab0628ab6b570e46653dd5ae7348c9da43d73ef9033451cda
+  mergedValuesSha256: 8447acc3d938adaf437d35048824a15c672916414d9cf89284ab4811f2b87f27
 - entry: cotls/connectors-tls/install/gke
   selection:
     identity: keycloak
@@ -121,16 +105,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/connectors-tls.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: a11b81e970242563cc064cab6c275162e36d55b21e654eb1789ae0806146f887
+  mergedValuesSha256: 89092bbc3c61a1e418a0773449ab90a603a077daa44fc4ce8ea7013830ead71d
 - entry: optls/optimize-tls/install/gke
   selection:
     identity: keycloak
@@ -148,16 +128,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/optimize-tls.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: df1b09ee8136b0a34b855e023cb2c357a4ef312e1b848971b6742ed0a8ba3805
+  mergedValuesSha256: f00159de1957af681c57837199d6386d7d869cf74660323461f64b301c51858f
 - entry: oske/opensearch/install/gke
   selection:
     identity: keycloak
@@ -173,16 +149,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: fbb76e6ecbfda3bb961c2be40e34649b1eabed14b49ab84dddf9b678baa16833
+  mergedValuesSha256: 9197fb0699ef97315af22409d3fad712eabc7628f0e469c37501e110c0999e4a
 - entry: osss/opensearch-self-signed/install/gke
   selection:
     identity: keycloak
@@ -198,16 +170,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 2ab81c2f64865c79e466af92c94ea203d088f55650d4598ed05f386ff9dcb336
+  mergedValuesSha256: f91a0cb8820a306bd52492caf7bb10d2cf88202bc84814ca85f295278c4e4194
 - entry: osot/opensearch-self-signed-os-trust/install/gke
   selection:
     identity: keycloak
@@ -223,16 +191,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 3ec139204ac670915bd6dcbab2c48f9eb162a93d87788a6e695f12d50f8b2635
+  mergedValuesSha256: 38003515e0ca1584534fd6f62b571a541974a3a4505b3bf6ac92cbd52ae2273e
 - entry: esoi/oidc/install/gke
   selection:
     identity: oidc
@@ -252,16 +216,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-ping.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: e0c113a5bd641a081b05c4ebbfc43ffbc069977098162c355c4660ff01a65efd
+  mergedValuesSha256: 70ed49d87514675d7f27cac68709f2a6be4afa123df6f6635e09b8cdf8997e95
 - entry: esoid/oidc-defaults/install/gke
   selection:
     identity: oidc
@@ -279,16 +239,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 6c286322ba5d035d8f979d51f6873e8364c905ccf84544e76a3c0de65221155d
+  mergedValuesSha256: 17bee19603ec58913f5a14bd8c0e41fcce4fc2048df02dc67499ebc7d6e13b67
 - entry: esa0/auth0/install/gke
   selection:
     identity: auth0
@@ -306,16 +262,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-ping.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: db7c73223f0c69d04db79befe60fe99ccc235cee92d3ea64bc2c1bbff7dc70a0
+  mergedValuesSha256: 327bc1df072626f5b5a3bb158ad3602a2428c5839895191df18be5fd9b297237
 - entry: ocen/orchestration-entra/install/gke
   selection:
     identity: oidc
@@ -333,16 +285,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/orchestration-entra.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: db37a6f9aab7fb386f0df27f61e839c72ef33cb959f037278fac4c080ab0c8c5
+  mergedValuesSha256: fad66f37408c5bb730dc1ce25a42e6c5c8b4b5ab3cfe982d3bc48be52a5db45e
 - entry: kemt/keycloak-mt/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -360,16 +308,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/custom-history.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 68fdd3ff9d05bf001f296434ea07b206ec1f41aa9f858e5e59755b9630d07181
+  mergedValuesSha256: 26f4178eebb90f5394790842fff3d5cb1c769e676c17f189602940bb17249028
 - entry: kerba/keycloak-rba/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -387,16 +331,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/rba.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 421bae9ae4d4d89ac39abc3c40db2d88f6e39c4c078cfa0d023fc93f8154407d
+  mergedValuesSha256: 1945368a12409f7b7598037a35407e66d2db75798b1ba5aa07d12367b5035e6a
 - entry: gatkc/gateway-keycloak/install/gke
   selection:
     identity: keycloak
@@ -414,16 +354,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/gateway.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: f491c99e0345272ac53ed2c32635883f286f32f54af88b622ac9e6c261646578
+  mergedValuesSha256: 28d5b1dfd01d77c3a01f495e8b4ca210a45c110903c18140377eb133f85ce874
 - entry: esarm/elasticsearch-arm/install/gke
   selection:
     identity: keycloak
@@ -441,16 +377,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-arm.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/arm.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 5638def9c12cb9317daaee9c963810d2a311800c347cb9ad7cf88b8c7794ff94
+  mergedValuesSha256: e531df6b0f7935d184214e3d37afcb63d52bbc64e3bf0addbedb6685ec18371e
 - entry: nosec/noSecondaryStorage/install/gke
   selection:
     identity: keycloak
@@ -468,16 +400,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/no-secondary-storage.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: fb16c22ddf1b4968c6a1132ebd11570c8290e2b3feabff259dd2bd9e3c98b9c4
+  mergedValuesSha256: dfbafcc98ac98fe16c462f5271edae658faa6f60944fe4d63574900d4ce2badb
 - entry: docstr/documentstore/install/eks
   selection:
     identity: keycloak
@@ -497,18 +425,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/documentstore.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/base-layer.yaml
-    - $TMP/cleanup.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 4e90f2fe79e69a7f823329b0a990ade0c336eb31b167c125126bcdab261ae398
+  mergedValuesSha256: 7a6dca33a7b196406971d4afeb4286307bd8e67d2bb3249e564ff22ed8494520
 - entry: docs3/documentstore-s3-compatible/install/gke
   selection:
     identity: basic
@@ -526,16 +448,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/documentstore-s3-compatible.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: bb55c576a2ab3729a6a747f8925ee6d02c1a54b4d507985e812fdde568aa2527
+  mergedValuesSha256: 6b0e464a4af899fe13405dafbdd271a965f11aa1eff1048af05be1713052dd1a
 - entry: secfl/secretstore-file/install/gke
   selection:
     identity: basic
@@ -553,16 +471,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/secretstore-file.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: de9775c49a40461c1ef6411a19da0eaa582f92c45bee129c77fea25846f0dbd0
+  mergedValuesSha256: 81779658dc02bd88f11f610ba15eaef1d6a4ddbccb0842e1ac9334bba16b53b2
 - entry: secgc/secretstore-gcp/install/gke
   selection:
     identity: basic
@@ -580,16 +494,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/secretstore-gcp.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 4c07c90cf739f3341afa359edb5993b81679c9df1127c9505632e3af5303060f
+  mergedValuesSha256: d02d32916522f14ace4a9afdcaedfd26ca794edce2a5d937c27a2f42e66b70e4
 - entry: rdbss/rdbms-self-signed/install/gke
   selection:
     identity: keycloak
@@ -605,16 +515,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 687611f2231871659745e97378846cd451bb439bcb77c642aa48c7f9b3d69917
+  mergedValuesSha256: 3585f62cb5df5cc1058fdc490751f80c29a2dbb84695d56186a09f92ddd18d46
 - entry: rdbms/rdbms/install/gke
   selection:
     identity: keycloak
@@ -630,16 +536,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: e420180faf60922a70d9b089129bb2a06a52e87dc959b34a80edac7f5df93ef3
+  mergedValuesSha256: 8e6a813416066030f700f892c54e361942448c8f92a0c57e45b589def09c4e35
 - entry: cprst/component-persistence/install/gke
   selection:
     identity: keycloak
@@ -657,16 +559,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/persistence.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 59be6b7a914401b87fab345e50c338be01b50ba6a320467bb578304bfb8bd0f0
+  mergedValuesSha256: acc5cfedfa2195c81299cf39301d0ead011fb0a809c081c41f4a2aaaa68a5c4f
 - entry: cprsu/component-persistence-upgrade/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -687,16 +585,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/persistence.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 4921ed9d90203d2fa163c7262e39236a18fab379a2988f384c10d987ef7ffd18
+  mergedValuesSha256: 0926efa810ff336663f4ac2f1f5c08991f879d657d2b134e3cb6e4bad3e4db1a
 - entry: huble/hub-legacy/install/gke
   selection:
     identity: keycloak
@@ -714,16 +608,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-legacy.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 9104e1477ed37efd348f4ac585f2538faaa0c4bb4c6cc1c9879537e7b6ee0c60
+  mergedValuesSha256: de0af163b256931481947730844f7d8c7888f14e03c44c107b81f861d48f7554
 - entry: shde2/shadow-e2e/install/gke
   selection:
     identity: keycloak
@@ -739,16 +629,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: e344ca5458d6f7eb9133ab5e14f1dba6da65835080b17266c745395414743ebd
+  mergedValuesSha256: d11bf9d2aea327ed9fc2ec1ec523fad5420aefcf4d50ffd769f7d3626558b462
 - entry: hublu/hub-legacy/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -768,16 +654,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-legacy.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: a524d0218dcddc3f1ddca8e277594f0982efd091aafe2d908c68ab0a96c46c24
+  mergedValuesSha256: 0927cdb46db9c622340ac71393ba6c225fffe2c7e906589e1035f0f19a8f3709
 - entry: hubmu/hub-mixed/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -797,16 +679,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-mixed.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/postgresql-companion.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 80036bf77eecba0a63fc242a2adf3b945ff0c102d0aa83ce6a6a0eeb141d0fd0
+  mergedValuesSha256: 9b1d6b8ac8e895c4c5830a4404cadf938ff4950eca73960f7bfef90978644fea
 - entry: hubwo/hub-webmodeler-only/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -824,16 +702,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-webmodeler-only.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 420eb25f85f0de4bfcf829a00c2ee13351a800a68a8c4aca886c030f26564097
+  mergedValuesSha256: 1899c915dcc28a3386b68896fefaccf8b282d697804905e2fda9e47547ef0a3a
 - entry: hubco/hub-console-only/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -851,16 +725,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-console-only.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 745a887716674f4e9d825d05c9d613bde282b27a3c0f154aebf7bda5ce288608
+  mergedValuesSha256: 04b2d0863ca5260849e3d8c5da46890854774bd64d1a6fec7104bc438ea37fed
 - entry: hubdb/hub-external-db/install/gke
   selection:
     identity: keycloak
@@ -878,16 +748,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-external-db.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 3c57a90c7daf5fc27f36e5d10691fed96f84e6eb45186ff7be450e360ace1fa0
+  mergedValuesSha256: 7ecd4f14d417aede6ea44b9ec4fe05816174a270fb7e31350e89a352d8e2fd39
 - entry: keyco/keycloak-original/install/gke
   selection:
     identity: keycloak
@@ -907,16 +773,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-ping.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/features/hub-ping-keycloak-token-endpoint.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: cbcb5108b5d4c6fd5b165705e81d93ac0603d830266b2150eb25b3b16bab6fba
+  mergedValuesSha256: ac356a915885e1322ef0f9a5f254de6d3995b30c0c9435f1f09a442528316786
 - entry: mns/multinamespace/install/gke
   selection:
     identity: keycloak
@@ -932,16 +794,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 4a55580d48977c94b5c7e9c5660c3b1627ea01c377ed070a04c17bd6c183684c
+  mergedValuesSha256: 4f8c57d53bebdb7b437fcfa606dcf0644bb23fe6ebde8d3fe6d7ecc9d2c00abf
 - entry: mns2/multinamespace-2orch/install/gke
   selection:
     identity: keycloak
@@ -957,16 +815,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: e45e7d4f93ad28b36f667b3b0f14af70663e0ecdff2d87f7a6b0b7f0d68ceecb
+  mergedValuesSha256: 45742a46e52cbce44f2ef981fa763b1e6d605ce8eaabe69002d27c798c24048b
 - entry: mnop/multinamespace-optimize/install/gke
   selection:
     identity: keycloak
@@ -982,16 +836,12 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 98848b704e0fdab4f214e745073b27f6eebe0a163493e2bf90a31449a1b66b03
+  mergedValuesSha256: 1ea4b5c7e2cc1ad81f91f33b09cdb80f443a956f46957421d670229d70223cd3
 - entry: ptnt/physicaltenants/install/gke
   selection:
     identity: keycloak
@@ -1007,13 +857,9 @@
     - charts/camunda-platform-8.11/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
     - charts/camunda-platform-8.11/test/integration/scenarios/infra/values-infra-distroci.yaml
   chain:
-    - $TMP/values-integration-test.yaml
-    - $TMP/values-integration-test-pull-secrets.yaml
-    - $TMP/service-monitor.yaml
-    - $TMP/tls.yaml
     - charts/camunda-platform-8.11/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: dba399c03428199a896302bdbd746c5c7523512ae4f971fd68b2bae58f62cec2
-  mergedValuesSha256: 69b56cbcfd130487baa62aa14aee9027a8458e904b45754e791cb67218882f0a
+  mergedValuesSha256: ace139bcd896994ef7aeaadbd7551a1fdb9c2bccbef319f023a494d948cafffa
