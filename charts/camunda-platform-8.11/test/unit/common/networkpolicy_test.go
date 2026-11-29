@@ -730,6 +730,26 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 				require.Contains(t, err.Error(), "camundaHub.restapi.networkPolicy.egress.allowedNamespaces must set exactly one")
 			},
 		},
+		{
+			Name:                    "TestEgressFailOnEmptyPorts",
+			RenderTemplateExtraArgs: []string{"--skip-schema-validation"},
+			Values:                  networkPolicyValues(nil),
+			ValuesFiles:             []string{"testdata/networkpolicy-egress-allowed-empty-ports.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "global.networkPolicy.egress.allowedNamespaces has an entry with an empty ports list")
+			},
+		},
+		{
+			Name:                    "TestEgressFailOnEmptyMatchExpressionsSelector",
+			RenderTemplateExtraArgs: []string{"--skip-schema-validation"},
+			Values:                  networkPolicyValues(nil),
+			ValuesFiles:             []string{"testdata/networkpolicy-egress-allowed-empty-matchexpressions.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "global.networkPolicy.egress.allowedNamespaces has an entry with an empty namespaceSelector")
+			},
+		},
 	}
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
