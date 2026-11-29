@@ -1198,7 +1198,7 @@
                             "properties": {
                                 "enabled": {
                                     "type": "boolean",
-                                    "description": "if true, renders ingress NetworkPolicies that allow traffic from pods in the release namespace on the component pod ports, plus global.networkPolicy.ingress.extraRules; if false, no NetworkPolicy is rendered.",
+                                    "description": "if true, adds ingress rules to the rendered NetworkPolicies that allow traffic from pods in the release namespace on the component pod ports, plus global.networkPolicy.ingress.extraRules; if false, ingress is not restricted and a NetworkPolicy is rendered only when global.networkPolicy.egress.enabled is true.",
                                     "default": true
                                 },
                                 "extraRules": {
