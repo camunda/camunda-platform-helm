@@ -6,6 +6,7 @@ identity: keycloak
 persistence: elasticsearch
 platforms:
   - gke
+  - rosa
 infra-type:
   gke: qa-workloads
 qa: true

@@ -1393,6 +1393,7 @@ integration:
           flow: install
           platforms:
             - gke
+            - rosa
           exclude: []
           infra-type:
             gke: qa-workloads

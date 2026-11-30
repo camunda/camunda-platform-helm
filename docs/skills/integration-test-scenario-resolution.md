@@ -215,7 +215,8 @@ scenario name is parsed by `MapScenarioToConfig()` using substring matching:
 | Scenario name contains | Platform assigned |
 |------------------------|-------------------|
 | `eks` | `eks` |
-| `openshift`, `rosa` | `openshift` |
+| `rosa` | `rosa` |
+| `openshift` | `openshift` |
 | _(default)_ | `gke` |
 
 ### Feature derivation

@@ -8,6 +8,7 @@ features:
   - postgresql-companion
 platforms:
   - gke
+  - rosa
 infra-type:
   gke: qa-workloads
 qa: true

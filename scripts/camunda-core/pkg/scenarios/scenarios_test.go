@@ -175,11 +175,11 @@ func TestMapScenarioToConfig(t *testing.T) {
 			wantPlatform:    "openshift",
 		},
 		{
-			name:            "rosa maps to openshift platform",
+			name:            "rosa maps to rosa platform",
 			scenario:        "elasticsearch-rosa",
 			wantIdentity:    "keycloak",
 			wantPersistence: "elasticsearch",
-			wantPlatform:    "openshift",
+			wantPlatform:    "rosa",
 		},
 
 		// Feature derivation

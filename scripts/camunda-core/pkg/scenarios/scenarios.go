@@ -46,7 +46,7 @@ type DeploymentConfig struct {
 	// Required selections
 	Identity    string // keycloak, oidc, basic, hybrid
 	Persistence string // elasticsearch, opensearch, rdbms, rdbms-external, rdbms-oracle
-	Platform    string // gke, eks, openshift
+	Platform    string // gke, eks, rosa, openshift
 
 	// Optional features (combinable with constraints)
 	Features []string // multitenancy, rba, documentstore
@@ -416,7 +416,9 @@ func MapScenarioToConfig(scenario string) *DeploymentConfig {
 	switch {
 	case strings.Contains(s, "eks"):
 		config.Platform = "eks"
-	case strings.Contains(s, "openshift") || strings.Contains(s, "rosa"):
+	case strings.Contains(s, "rosa"):
+		config.Platform = "rosa"
+	case strings.Contains(s, "openshift"):
 		config.Platform = "openshift"
 	default:
 		config.Platform = "gke"

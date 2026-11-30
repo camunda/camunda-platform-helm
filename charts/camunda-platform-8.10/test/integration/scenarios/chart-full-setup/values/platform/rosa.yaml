@@ -1,0 +1,24 @@
+# ROSA (Red Hat OpenShift Service on AWS) platform configuration for 8.10.
+# Layer 5: Platform - OpenShift router IngressClass (openshift-default) with a
+# reencrypt Route for the gRPC gateway. Mirrors the OpenShift overlay in the
+# Camunda deployment references; the service-CA secret and the router HTTP/2
+# setting are applied on the cluster, out of band.
+
+global:
+  ingress:
+    className: openshift-default
+    annotations:
+      external-dns.alpha.kubernetes.io/hostname: "{{ .Values.global.host }}"
+      external-dns.alpha.kubernetes.io/ttl: "60"
+
+orchestration:
+  ingress:
+    grpc:
+      className: openshift-default
+      tls:
+        enabled: true
+        secretName: camunda-platform-zeebe-gateway
+      annotations:
+        route.openshift.io/termination: reencrypt
+        route.openshift.io/destination-ca-certificate-secret: camunda-platform-zeebe-gateway
+        haproxy.router.openshift.io/timeout: 300s
