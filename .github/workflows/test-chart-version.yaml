@@ -93,12 +93,7 @@ permissions:
 jobs:
   init:
     name: Generate chart matrix
-    if: >-
-      ${{
-        !startsWith(github.head_ref, 'release-please--') &&
-        !(github.event.merge_group.head_commit.author.name == 'distro-ci[bot]' &&
-          startsWith(github.event.merge_group.head_commit.message, 'chore(release): '))
-      }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -108,7 +103,7 @@ jobs:
       statuses: read
     outputs:
       matrix: ${{ steps.annotate-cache.outputs.matrix || steps.generate-chart-versions.outputs.matrix }}
-      camunda-versions: ${{ steps.generate-chart-versions.outputs.camunda-versions }}
+      camunda-versions: ${{ steps.release-only.outputs.release-only == 'true' && '[]' || steps.generate-chart-versions.outputs.camunda-versions }}
       workspace: ${{ github.workspace }}
       pr-head-sha: ${{ steps.resolve-pr-sha.outputs.pr-head-sha }}
       e2e-test-suite-version: ${{ steps.resolve-e2e-suite.outputs.version }}
@@ -117,6 +112,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      - name: Detect a merge group of only release-please PRs
+        id: release-only
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_BRANCH: ${{ github.event.merge_group.base_ref }}
+        run: |
+          commits=$(git log --format='%an %s' "origin/${BASE_BRANCH#refs/heads/}..HEAD")
+          if grep -qv '^distro-ci\[bot\] chore(release): ' <<< "$commits"; then
+            echo "release-only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release-only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Generate chart versions
         id: generate-chart-versions
@@ -238,12 +246,7 @@ jobs:
 
   unit-testing-scripts:
     name: UnitTest Scripts
-    if: >-
-      ${{
-        !startsWith(github.head_ref, 'release-please--') &&
-        !(github.event.merge_group.head_commit.author.name == 'distro-ci[bot]' &&
-          startsWith(github.event.merge_group.head_commit.message, 'chore(release): '))
-      }}
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
