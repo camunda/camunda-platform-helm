@@ -1042,3 +1042,26 @@ func (s *DeploymentTemplateTest) requireNoEnvVarNamed(env []corev1.EnvVar, name 
 		s.Require().NotEqual(name, envvar.Name)
 	}
 }
+
+func (s *DeploymentTemplateTest) TestCommonIntegrationValuesWaitOnReleaseIdentityService() {
+	valuesFile := filepath.Join(s.chartPath, "test/integration/scenarios/common/values-integration-test.yaml")
+	for _, release := range []string{"integration", "other-release"} {
+		s.Run(release, func() {
+			output, err := helm.RenderTemplateE(s.T(), &helm.Options{
+				ValuesFiles: []string{valuesFile},
+				SetValues:   map[string]string{"identity.enabled": "true", "orchestration.data.secondaryStorage.type": "elasticsearch"},
+			}, s.chartPath, release, s.templates)
+			require.NoError(s.T(), err)
+
+			var deployment appsv1.Deployment
+			helm.UnmarshalK8SYaml(s.T(), output, &deployment)
+			var script string
+			for _, container := range deployment.Spec.Template.Spec.InitContainers {
+				if container.Name == "wait-for-orchestration" {
+					script = strings.Join(container.Command, " ")
+				}
+			}
+			require.Contains(s.T(), script, "http://"+release+"-identity:82/actuator/health")
+		})
+	}
+}
