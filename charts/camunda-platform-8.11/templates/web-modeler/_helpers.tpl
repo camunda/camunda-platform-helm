@@ -142,12 +142,12 @@ app.kubernetes.io/component: {{ .componentName }}
 {{- define "webModeler.restapi.databaseUrl" -}}
     {{- $hub := include "camundaHub.values" . | fromYaml -}}
   {{- if $hub.restapi.externalDatabase.url -}}
-    {{- $hub.restapi.externalDatabase.url -}}
+    {{- tpl (toString $hub.restapi.externalDatabase.url) . -}}
   {{- else if $hub.restapi.externalDatabase.host -}}
     {{- printf "jdbc:postgresql://%s:%s/%s"
-        $hub.restapi.externalDatabase.host
+        (tpl (toString $hub.restapi.externalDatabase.host) .)
         (toString $hub.restapi.externalDatabase.port)
-        $hub.restapi.externalDatabase.database
+        (tpl (toString ($hub.restapi.externalDatabase.database | default "")) .)
       -}}
   {{- end -}}
 {{- end -}}
@@ -157,7 +157,7 @@ app.kubernetes.io/component: {{ .componentName }}
 */}}
 {{- define "webModeler.restapi.databaseUser" -}}
     {{- $hub := include "camundaHub.values" . | fromYaml -}}
-  {{- $hub.restapi.externalDatabase.username -}}
+  {{- tpl (toString ($hub.restapi.externalDatabase.username | default "")) . -}}
 {{- end -}}
 
 {{/*
