@@ -34,17 +34,23 @@ paragraph about registry declarations).
 `base.yaml` substitutes `${CAMUNDA_HOSTNAME}`, so you need one of these:
 
 - `--ingress-hostname <full host>`. It is not checked against any list, and it cannot be
-  combined with the two flags below (`deploy-camunda/config/merge.go:489-491`).
+  combined with the two flags below (`deploy-camunda/config/merge.go:488-490`).
 - `--ingress-base-domain <zone>` plus an optional `--ingress-subdomain`. If you omit the
-  subdomain, the namespace is used as the subdomain (`deploy-camunda/cmd/root.go:126-127`). The zone **must** be one of
-  the hard-coded allow-list `config.ValidIngressBaseDomains` (`deploy-camunda/config/config.go:30-34`):
+  subdomain, the `--ingress-base-domain` help text says the namespace is used as the subdomain
+  (`deploy-camunda/cmd/root.go:126-127`). *Unverified:* `IngressFlags.ResolveIngressHostname`
+  returns an empty host when the subdomain is empty (`deploy-camunda/config/merge.go:93-101`), and the
+  namespace fallback was not found in the code; pass `--ingress-subdomain` explicitly to be safe.
+  The zone **must** be allowed by `config.DefaultDomainPolicy()` (`deploy-camunda/config/domain_policy.go:30-32`),
+  which allows `config.DefaultIngressBaseDomains` (`deploy-camunda/config/config.go:31-34`;
+  `config.ValidIngressBaseDomains` is a deprecated alias, `config.go:36-39`):
   - `ci.distro.ultrawombat.com` (GKE `distro-ci`)
   - `distribution.aws.camunda.cloud` (EKS)
 
   Any other value fails with `--ingress-base-domain must be one of: ...`
-  (`deploy-camunda/config/merge.go:495-498`). On `main` you cannot extend this list without
-  changing the code. Draft PR #7962 wraps the list in a `config.DomainPolicy` but keeps the
-  same defaults.
+  (`DomainPolicy.Validate`, `deploy-camunda/config/domain_policy.go:45-50`, called from
+  `deploy-camunda/config/merge.go:494-498`). `--ingress-subdomain` without a base domain fails with
+  `DomainPolicy.RequiredError` (`domain_policy.go:53-55`, `merge.go:491-493`). `config.Validate` always
+  uses the default policy, so the list cannot be extended without changing the code.
 
 ## 4. Registry credentials (prerequisite for Harbor images)
 
@@ -156,13 +162,13 @@ These commands are **not on `main`**. The binary rejects them with `unknown comm
 |---|---|---|
 | `deploy-camunda scenario list` | Not built. No open PR adds the command. The nearest is draft **#7985**, which adds an internal `Recipe` catalogue built from the registry, with no CLI wiring. Use `deploy-camunda matrix list --repo-root . --versions <v>` or `ls charts/<v>/test/ci/registry/scenarios/` instead. | none yet (#7985 is groundwork) |
 | `deploy-camunda scenario deploy` | Not built. No open PR adds the command. Use the root command (section 6) or `matrix run`. | none yet |
-| `deploy-camunda doctor --format json` | Not on `main`. Text output only. | draft **#7983** |
+| `deploy-camunda doctor --format text\|json` | Available: `json` prints one `deploy-camunda/v1` Result envelope (`deploy-camunda/cmd/doctor.go:147`). `--fix` is rejected with `--format json` (`deploy-camunda/cmd/doctor_format.go:33-35`). | — |
 | Versioned config file `~/.config/deploy-camunda/config.yaml` (`apiVersion: deploy-camunda/v1`, `providers:` block) | Not on `main`. No open PR adds this file. Draft #7985 uses `apiVersion: deploy-camunda/v1` and `providers:` only for in-code `Recipe` objects, not for a user config file. | planned, no PR yet |
 | Separate `secrets.yaml` credentials file | Not on `main`. No open PR adds it. Use flags, env vars or the keyring (section 4). | planned, no PR yet |
 
 ### Config file that works on `main` today
 
-An unversioned profile file, written by `deploy-camunda config init|create|set|use` (`cmd/config.go`, `cmd/config_init.go`). `--config`/`-F` names it explicitly (`cmd/root.go:84`). Without the flag, the first existing file wins (`config/config.go:213-255`):
+An unversioned profile file, written by `deploy-camunda config init|create|set|use` (`cmd/config.go`, `cmd/config_init.go`). `--config`/`-F` names it explicitly (`cmd/root.go:84`). Without the flag, the first existing file wins (`deploy-camunda/config/config.go:218-260`):
 
 1. `./.deploy-camunda.yaml` in the current directory
 2. `.deploy-camunda.yaml` at the repo root
