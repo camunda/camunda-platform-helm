@@ -880,8 +880,9 @@ depends on which subcommand you're using:
   either both fields, or `ingressHostname` as a full FQDN override.
 
 `--ingress-base-domain` (and the matrix `--ingress-base-domain-gke` /
-`--ingress-base-domain-eks` flags) only accept the zones in the allow-list
-`ValidIngressBaseDomains` in [`config/config.go`](config/config.go):
+`--ingress-base-domain-eks` flags) only accept the zones allowed by
+`DefaultDomainPolicy()` in [`config/domain_policy.go`](config/domain_policy.go),
+whose list is `DefaultIngressBaseDomains` in [`config/config.go`](config/config.go):
 `ci.distro.ultrawombat.com` (GKE) and `distribution.aws.camunda.cloud` (EKS).
 Any other value is rejected. For your own cluster's zone (for example
 `apps.mycompany.example`), set `--ingress-hostname` (`ingressHostname:`) to
