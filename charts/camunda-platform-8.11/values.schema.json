@@ -2600,12 +2600,12 @@
                             "properties": {
                                 "url": {
                                     "type": "string",
-                                    "description": "defines the JDBC url of the database instance.",
+                                    "description": "defines the JDBC url of the database instance. Supports Helm template expressions, for example the release namespace.",
                                     "default": ""
                                 },
                                 "host": {
                                     "type": "string",
-                                    "description": "Database host (used when url is not provided)",
+                                    "description": "Database host (used when url is not provided). Supports Helm template expressions",
                                     "default": ""
                                 },
                                 "port": {
@@ -2615,12 +2615,12 @@
                                 },
                                 "database": {
                                     "type": "string",
-                                    "description": "The database name (used when url is not provided)",
+                                    "description": "The database name (used when url is not provided). Supports Helm template expressions",
                                     "default": "web-modeler"
                                 },
                                 "username": {
                                     "type": "string",
-                                    "description": "defines the database user",
+                                    "description": "defines the database user. Supports Helm template expressions",
                                     "default": ""
                                 },
                                 "secret": {
