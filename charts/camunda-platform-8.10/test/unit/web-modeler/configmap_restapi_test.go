@@ -1474,3 +1474,75 @@ func (s *configmapRestAPITemplateTest) TestLoggingLevelDeprecationWarnings() {
 		})
 	}
 }
+
+func (s *configmapRestAPITemplateTest) TestContainerShouldRenderTemplatedExternalDatabaseValues() {
+	testCases := []struct {
+		name             string
+		values           map[string]string
+		expectedUrl      string
+		expectedUsername string
+	}{
+		{
+			name: "host renders release namespace",
+			values: map[string]string{
+				"webModeler.restapi.externalDatabase.host":     "pg.{{ .Release.Namespace }}.svc",
+				"webModeler.restapi.externalDatabase.port":     "5432",
+				"webModeler.restapi.externalDatabase.database": "modeler",
+				"webModeler.restapi.externalDatabase.username": "modeler-user",
+			},
+			expectedUrl:      "jdbc:postgresql://pg.%%s.svc:5432/modeler",
+			expectedUsername: "modeler-user",
+		},
+		{
+			name: "url renders release namespace",
+			values: map[string]string{
+				"webModeler.restapi.externalDatabase.url": "jdbc:postgresql://pg.{{ .Release.Namespace }}.svc:5432/modeler",
+			},
+			expectedUrl: "jdbc:postgresql://pg.%%s.svc:5432/modeler",
+		},
+		{
+			name: "username renders release namespace",
+			values: map[string]string{
+				"webModeler.restapi.externalDatabase.url":      "jdbc:postgresql://postgres.example.com:5432/modeler",
+				"webModeler.restapi.externalDatabase.username": "user-{{ .Release.Namespace }}",
+			},
+			expectedUrl:      "jdbc:postgresql://postgres.example.com:5432/modeler",
+			expectedUsername: "user-%%s",
+		},
+		{
+			name: "camundaHub override renders release namespace",
+			values: map[string]string{
+				"camundaHub.enabled":                           "true",
+				"camundaHub.restapi.externalDatabase.host":     "pg.{{ .Release.Namespace }}.svc",
+				"camundaHub.restapi.externalDatabase.port":     "5432",
+				"camundaHub.restapi.externalDatabase.database": "hub-{{ .Release.Namespace }}",
+				"camundaHub.restapi.externalDatabase.username": "hub-user-{{ .Release.Namespace }}",
+			},
+			expectedUrl:      "jdbc:postgresql://pg.%%s.svc:5432/hub-%%s",
+			expectedUsername: "hub-user-%%s",
+		},
+	}
+
+	for _, testCase := range testCases {
+		s.Run(testCase.name, func() {
+			// given
+			values := maps.Clone(requiredValues)
+			maps.Insert(values, maps.All(testCase.values))
+			options := &helm.Options{
+				SetValues:      values,
+				KubectlOptions: k8s.NewKubectlOptions("", "", s.namespace),
+			}
+
+			// when
+			output := helm.RenderTemplate(s.T(), options, s.chartPath, s.release, s.templates)
+			var configmap corev1.ConfigMap
+			var configmapApplication WebModelerRestAPIApplicationYAML
+			helm.UnmarshalK8SYaml(s.T(), output, &configmap)
+			s.Require().NoError(yaml.Unmarshal([]byte(configmap.Data["application.yaml"]), &configmapApplication))
+
+			// then
+			s.Require().Equal(strings.ReplaceAll(testCase.expectedUrl, "%%s", s.namespace), configmapApplication.Spring.Datasource.Url)
+			s.Require().Equal(strings.ReplaceAll(testCase.expectedUsername, "%%s", s.namespace), configmapApplication.Spring.Datasource.Username)
+		})
+	}
+}
