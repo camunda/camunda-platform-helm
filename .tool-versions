@@ -9,7 +9,7 @@ helm-cr 1.10.1
 # renovate: datasource=github-releases depName=helm/chart-testing extractVersion=^v(?<version>.+)$
 helm-ct 3.15.0
 kind 0.33.0
-kubectl 1.36.6 # The kubectl version depends on the K8s CI cluster version
+kubectl 1.36.7 # The kubectl version depends on the K8s CI cluster version
 kustomize 5.8.3
 nodejs 24.22.3
 oc 4.17.11

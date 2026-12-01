@@ -6,15 +6,15 @@ connectors:
   # https://hub.docker.com/r/camunda/connectors-bundle/tags
   image:
     repository: camunda/connectors-bundle
-    tag: 8.10.8
-    digest: "sha256:04570c7f55889bc3d813a1f3370908b60961c692936e7ba4bbbaba9f03fb7adf"
+    tag: 8.10.11
+    digest: "sha256:cb99b72a436b99dbea9e8da7c81180d9554649d145bbfb341d3de0df7dd18d6b"
 
 optimize:
   # https://hub.docker.com/r/camunda/optimize/tags
   image:
     repository: camunda/optimize
-    tag: 8.10.10
-    digest: "sha256:23055217bb91ca151c4a3f9415943bf3fac9a90ba88189bb0b8fe98903279309"
+    tag: 8.10.13
+    digest: "sha256:f344132429124e0ed6ed6d0d0586455bf54895eaf89613805e1935f824edd3bf"
 
 #
 # Web Modeler
@@ -25,15 +25,15 @@ webModeler:
   restapi:
     image:
       repository: camunda/hub
-      tag: 8.10.7
-      digest: "sha256:1109e15e9c9da75fa057275eb933bcf126c3eee308d97983d00f9ac361d70a62"
+      tag: 8.10.9
+      digest: "sha256:d6bbc08a3db19bb6d9e65754b67207bf650d67f2ae8826dd053e69a8907919d5"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
     image:
       repository: camunda/hub-websockets
-      tag: 8.10.7
-      digest: "sha256:abcb1c880ece9f44a9e797098bba4d649c297da26503b4991ae68b4cc461427c"
+      tag: 8.10.9
+      digest: "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
 
 #
 # Orchestration Cluster
@@ -43,8 +43,8 @@ orchestration:
   # https://hub.docker.com/r/camunda/camunda/tags
   image:
     repository: camunda/camunda
-    tag: 8.10.10
-    digest: "sha256:9ac99adc2dc0a6bfabcf04d3ad12c76780accf8acb57b7578f97f0363fbe889b"
+    tag: 8.10.13
+    digest: "sha256:34c0daea4aa44e49eb6a4095b849c4f0aaf4daeff86d4b477548642c6545eb15"
 
 #
 # Identity
@@ -54,5 +54,5 @@ identity:
   # https://hub.docker.com/r/camunda/identity/tags
   image:
     repository: camunda/identity
-    tag: 8.10.5
-    digest: "sha256:c8cfd896a42760e80a3abf1c9240d1b1d218c6edc5a324f413a1799d4d293a80"
+    tag: 8.10.7
+    digest: "sha256:72fef610e2fbbc39bafc6b04c433b02d0b8721e2db3419e64aebdae91be8a884"
