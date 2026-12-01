@@ -13,15 +13,15 @@ connectors:
   # https://hub.docker.com/r/camunda/connectors-bundle/tags
   image:
     repository: camunda/connectors-bundle
-    tag: 8.9.22
-    digest: "sha256:ed500aa77d4a3d1bea5370b470e783eb04dab361783fd1cce9f23c89626e8d7e"
+    tag: 8.9.25
+    digest: "sha256:65afa1a605c17627fafb3198b3a410457752921b4d43b56a42ebdf2986156a84"
 
 optimize:
   # https://hub.docker.com/r/camunda/optimize/tags
   image:
     repository: camunda/optimize
-    tag: 8.9.29
-    digest: "sha256:3dc3614174b559b6e3cdc5603d556cda060fea250061070673dca93333a18d74"
+    tag: 8.9.31
+    digest: "sha256:5227e2c491b63727c0bc75dcdbc3ff601e9654b6337d0d3e7c319c2627a9dab2"
 
 #
 # Web Modeler
@@ -32,15 +32,15 @@ webModeler:
   restapi:
     image:
       repository: camunda/web-modeler-restapi
-      tag: 8.9.16
-      digest: "sha256:c54924244f9acd9a172deab1b620dc0503174dbc790129fa65a07713dabaf223"
+      tag: 8.9.18
+      digest: "sha256:9f1390bbfe4071601425c9012e2786bf31bbb7303c7a0718892c14da382b6a4f"
 
   # https://hub.docker.com/r/camunda/web-modeler-websockets/tags
   websockets:
     image:
       repository: camunda/web-modeler-websockets
-      tag: 8.9.16
-      digest: "sha256:abcb1c880ece9f44a9e797098bba4d649c297da26503b4991ae68b4cc461427c"
+      tag: 8.9.18
+      digest: "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
 
 #
 # Orchestration Cluster
@@ -50,8 +50,8 @@ orchestration:
   # https://hub.docker.com/r/camunda/camunda/tags
   image:
     repository: camunda/camunda
-    tag: 8.9.29
-    digest: "sha256:7e321fac3350023788b5fdd69b6572aa6adf19cf98b4782b3c000cac2191e608"
+    tag: 8.9.31
+    digest: "sha256:53cc6fca1cfdace55b465b028390008b0b8a10f226a3d6ec42eeb47c9d5f3875"
 
 #
 # Identity
@@ -61,5 +61,5 @@ identity:
   # https://hub.docker.com/r/camunda/identity/tags
   image:
     repository: camunda/identity
-    tag: 8.9.15
-    digest: "sha256:1eeb370f3f9efeca98540064c3e55090a9f76b6d147fcf3422307a5335443cb6"
+    tag: 8.9.17
+    digest: "sha256:eb72d90ff016d7fdf856c4f3324bc29270c5632f23ecf7cbd203bdaaf06aaa8a"
