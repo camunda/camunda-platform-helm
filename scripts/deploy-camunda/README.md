@@ -945,10 +945,9 @@ listed, with its own values and default.
 | Flag | Command | Values | Default | Code |
 | --- | --- | --- | --- | --- |
 | `--format` | `matrix list` | `table`, `json` | `table` | `newMatrixListCommand` in [`cmd/matrix.go`](cmd/matrix.go), validated by `matrix.Print` in [`matrix/matrix.go`](matrix/matrix.go) |
+| `--format` | `doctor` | `text`, `json` | `text` | [`cmd/doctor.go`](cmd/doctor.go), validated by `validateDoctorFlags` in [`cmd/doctor_format.go`](cmd/doctor_format.go) via `format.ValidateOutput` in [`format/result.go`](format/result.go); `json` cannot be combined with `--fix` |
 | `--strict-secrets` | root `deploy-camunda` (single deploy) | boolean | `false` | [`cmd/root.go`](cmd/root.go) |
 | `--strict` | `watch replay` | boolean | `true` | [`cmd/watch.go`](cmd/watch.go) |
-
-`doctor` has no `--format` flag.
 
 ### Matrix flags reference
 
