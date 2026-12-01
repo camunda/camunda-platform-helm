@@ -119,8 +119,11 @@ jobs:
         env:
           BASE_BRANCH: ${{ github.event.merge_group.base_ref }}
         run: |
-          commits=$(git log --format='%an %s' "origin/${BASE_BRANCH#refs/heads/}..HEAD")
-          if grep -qv '^distro-ci\[bot\] chore(release): ' <<< "$commits"; then
+          range="origin/${BASE_BRANCH#refs/heads/}..HEAD"
+          commits=$(git log --format='%an %s' "$range")
+          files=$(git diff --name-only "$range")
+          if grep -qv '^distro-ci\[bot\] chore(release): ' <<< "$commits" ||
+            grep -qvE '^(\.github/config/release-please/\.release-please-manifest\.json|charts/[^/]+/(Chart\.yaml|CHANGELOG\.md|RELEASE-NOTES\.md)|version-matrix/.+)$' <<< "$files"; then
             echo "release-only=false" >> "$GITHUB_OUTPUT"
           else
             echo "release-only=true" >> "$GITHUB_OUTPUT"
