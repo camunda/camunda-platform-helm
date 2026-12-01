@@ -873,3 +873,20 @@ false
   value: >-
     {{- $rendered | nindent 4 }}
 {{- end -}}
+
+{{/*
+[camundaPlatform] Build spring.config.import entries from extraConfiguration files.
+Spring Boot resolves a spring.config.import location by file extension, so only
+.yaml, .yml, and .properties files are imported. Other files (e.g. log4j2.xml)
+are mounted into the config volume but not imported.
+*/}}
+{{- define "camundaPlatform.springConfigImports" -}}
+{{- $config := . -}}
+{{- $imports := list -}}
+{{- range $key, $val := $config.extraConfig -}}
+{{- if or (hasSuffix ".yaml" $key) (hasSuffix ".yml" $key) (hasSuffix ".properties" $key) -}}
+{{- $imports = append $imports (printf "- optional:file:%s/%s" $config.mountPath $key) -}}
+{{- end -}}
+{{- end -}}
+{{- join "\n" $imports -}}
+{{- end -}}

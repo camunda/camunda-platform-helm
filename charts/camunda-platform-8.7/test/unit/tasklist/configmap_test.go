@@ -136,3 +136,64 @@ func (s *ConfigMapTemplateTest) TestDifferentValuesInputs() {
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
+
+func (s *ConfigMapTemplateTest) TestExtraConfigurationSpringConfigImports() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name: "TestExtraConfigurationImportsConfigDataFiles",
+			ValuesFiles: []string{
+				"testdata/extra-configuration.yaml",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				var configmap corev1.ConfigMap
+				helm.UnmarshalK8SYaml(t, output, &configmap)
+
+				s.Require().Contains(configmap.Data, "indices-config.yaml")
+				s.Require().Contains(configmap.Data, "log4j2.xml")
+
+				imports := springConfigImports(s.T(), configmap.Data["application.yaml"])
+				s.Require().Equal(
+					[]string{"optional:file:/usr/local/tasklist/config/indices-config.yaml"},
+					imports,
+				)
+			},
+		},
+		{
+			Name: "TestNoExtraConfigurationHasNoSpringConfigImport",
+			Verifier: func(t *testing.T, output string, err error) {
+				var configmap corev1.ConfigMap
+				helm.UnmarshalK8SYaml(t, output, &configmap)
+
+				imports := springConfigImports(s.T(), configmap.Data["application.yaml"])
+				s.Require().Empty(imports)
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
+
+// springConfigImports extracts the spring.config.import entries from the rendered application.yaml.
+func springConfigImports(t *testing.T, applicationYAML string) []string {
+	var application map[string]interface{}
+	err := yaml.Unmarshal([]byte(applicationYAML), &application)
+	require.NoError(t, err)
+
+	spring, ok := application["spring"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	config, ok := spring["config"].(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	rawImports, ok := config["import"].([]interface{})
+	if !ok {
+		return nil
+	}
+	imports := make([]string, 0, len(rawImports))
+	for _, rawImport := range rawImports {
+		imports = append(imports, rawImport.(string))
+	}
+	return imports
+}
