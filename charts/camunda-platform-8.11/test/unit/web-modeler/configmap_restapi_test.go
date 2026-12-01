@@ -1488,10 +1488,10 @@ func (s *configmapRestAPITemplateTest) TestContainerShouldRenderTemplatedExterna
 			values: map[string]string{
 				"webModeler.restapi.externalDatabase.host":     "pg.{{ .Release.Namespace }}.svc",
 				"webModeler.restapi.externalDatabase.port":     "5432",
-				"webModeler.restapi.externalDatabase.database": "modeler",
+				"webModeler.restapi.externalDatabase.database": "modeler-{{ .Release.Namespace }}",
 				"webModeler.restapi.externalDatabase.username": "modeler-user",
 			},
-			expectedUrl:      "jdbc:postgresql://pg.%%s.svc:5432/modeler",
+			expectedUrl:      "jdbc:postgresql://pg.%%s.svc:5432/modeler-%%s",
 			expectedUsername: "modeler-user",
 		},
 		{
