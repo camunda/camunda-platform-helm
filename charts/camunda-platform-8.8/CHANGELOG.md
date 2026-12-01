@@ -1,5 +1,12 @@
 # Changelog
 
+## [13.14.10](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.9...camunda-platform-8.8-13.14.10) (2026-12-01)
+
+
+### Dependencies
+
+* update patch-grouped (patch) ([#8052](https://github.com/camunda/camunda-platform-helm/issues/8052)) ([9933b07](https://github.com/camunda/camunda-platform-helm/commit/9933b0767d85c4c9c941de1666da020f9b9f9e2d))
+
 ## [13.14.9](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.8...camunda-platform-8.8-13.14.9) (2026-11-27)
 
 
