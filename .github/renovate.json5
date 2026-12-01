@@ -252,9 +252,10 @@
       ],
       versioning: 'regex:^(?<major>\\d+)(\\.(?<minor>\\d+))(\\.(?<patch>\\d+))(-(?<prerelease>alpha\\d+))$',
     },
+    // One patch PR per chart version so each version runs its own merge queue checks.
     {
       enabled: true,
-      groupName: 'camunda-platform-images',
+      groupName: 'camunda-platform-images-8.7',
       matchPackageNames: [
         '/.*camunda.*/',
       ],
@@ -269,14 +270,71 @@
         'charts/camunda-platform-8.7/values.yaml',
         'charts/camunda-platform-8.7/values-latest.yaml',
         'charts/camunda-platform-8.7/values-enterprise.yaml',
+      ],
+      matchUpdateTypes: ['patch', 'pin'],
+      schedule: ['at any time'],
+      addLabels: ['camunda-platform', 'priority-high'],
+      prCreation: 'immediate',
+    },
+    {
+      enabled: true,
+      groupName: 'camunda-platform-images-8.8',
+      matchPackageNames: [
+        '/.*camunda.*/',
+      ],
+      matchDatasources: [
+        'helm',
+        'helm-values',
+        'docker',
+        'regex',
+      ],
+      matchFileNames: [
         'charts/camunda-platform-8.8/Chart.yaml',
         'charts/camunda-platform-8.8/values.yaml',
         'charts/camunda-platform-8.8/values-latest.yaml',
         'charts/camunda-platform-8.8/values-enterprise.yaml',
+      ],
+      matchUpdateTypes: ['patch', 'pin'],
+      schedule: ['at any time'],
+      addLabels: ['camunda-platform', 'priority-high'],
+      prCreation: 'immediate',
+    },
+    {
+      enabled: true,
+      groupName: 'camunda-platform-images-8.9',
+      matchPackageNames: [
+        '/.*camunda.*/',
+      ],
+      matchDatasources: [
+        'helm',
+        'helm-values',
+        'docker',
+        'regex',
+      ],
+      matchFileNames: [
         'charts/camunda-platform-8.9/Chart.yaml',
         'charts/camunda-platform-8.9/values.yaml',
         'charts/camunda-platform-8.9/values-latest.yaml',
         'charts/camunda-platform-8.9/values-enterprise.yaml',
+      ],
+      matchUpdateTypes: ['patch', 'pin'],
+      schedule: ['at any time'],
+      addLabels: ['camunda-platform', 'priority-high'],
+      prCreation: 'immediate',
+    },
+    {
+      enabled: true,
+      groupName: 'camunda-platform-images-8.10',
+      matchPackageNames: [
+        '/.*camunda.*/',
+      ],
+      matchDatasources: [
+        'helm',
+        'helm-values',
+        'docker',
+        'regex',
+      ],
+      matchFileNames: [
         'charts/camunda-platform-8.10/Chart.yaml',
         'charts/camunda-platform-8.10/values.yaml',
         'charts/camunda-platform-8.10/values-latest.yaml',
