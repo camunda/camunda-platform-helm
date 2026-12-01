@@ -110,6 +110,80 @@ entries:
       artifacthub.io/changes: ""
       artifacthub.io/containsSecurityUpdates: "false"
       artifacthub.io/images: |
+        - image: docker.io/camunda/camunda:8.10.13
+        - image: docker.io/camunda/connectors-bundle:8.10.11
+        - image: docker.io/camunda/hub-websockets:8.10.9
+        - image: docker.io/camunda/hub:8.10.9
+        - image: docker.io/camunda/identity:8.10.7
+        - image: docker.io/camunda/optimize:8.10.13
+      artifacthub.io/links: |
+        - name: Camunda 8 docs
+          url: https://docs.camunda.io/
+        - name: Camunda 8 Self-Managed docs
+          url: https://docs.camunda.io/docs/self-managed/about-self-managed/
+        - name: Camunda 8 Self-Managed Helm charts
+          url: https://github.com/camunda/camunda-platform-helm
+      camunda.io/chart-images: |
+        docker.io/camunda/camunda:8.10.13
+        docker.io/camunda/connectors-bundle:8.10.11
+        docker.io/camunda/hub-websockets:8.10.9
+        docker.io/camunda/hub:8.10.9
+        docker.io/camunda/identity:8.10.7
+        docker.io/camunda/optimize:8.10.13
+      camunda.io/component-image-versions: |
+        camunda: 8.10.13
+        managementIdentity: 8.10.7
+        optimize: 8.10.13
+        hub: 8.10.9
+        connectors: 8.10.11
+      camunda.io/helmCLIVersion: 3.22.1,4.3.2
+      camunda.io/imageOverrides: |
+        orchestration: 8.10.13
+        modeler: 8.10.9
+        connectors: 8.10.11
+        optimize: 8.10.13
+        identity: 8.10.7
+    apiVersion: v2
+    appVersion: 8.10.x
+    created: "2026-12-01T19:38:28.351519993Z"
+    dependencies:
+    - name: common
+      repository: file://../common-2
+      version: 2.x.x
+    description: 'Camunda 8 Self-Managed Helm charts. Camunda''s process automation
+      platform allows developers to design, automate and improve processes. '
+    digest: 51751e59f4df115eb97bb5cb506acc1c2c8e97751ede925d20629301862e66bf
+    home: https://docs.camunda.io/docs/self-managed/about-self-managed/
+    icon: https://helm.camunda.io/imgs/camunda.svg
+    keywords:
+    - automation
+    - business-rules
+    - bpm
+    - bpmn
+    - camunda-platform
+    - decision-engine
+    - dmn
+    - modeling
+    - orchestration
+    - process-automation
+    - process-engine
+    - process-orchestration
+    - workflow
+    - workflow-engine
+    maintainers:
+    - name: camunda
+      url: https://camunda.com
+    name: camunda-platform
+    sources:
+    - https://github.com/camunda/camunda-platform-helm
+    type: application
+    urls:
+    - https://github.com/camunda/camunda-platform-helm/releases/download/camunda-platform-8.10-15.4.7/camunda-platform-15.4.7.tgz
+    version: 15.4.7
+  - annotations:
+      artifacthub.io/changes: ""
+      artifacthub.io/containsSecurityUpdates: "false"
+      artifacthub.io/images: |
         - image: docker.io/camunda/camunda:8.10.12
         - image: docker.io/camunda/connectors-bundle:8.10.9
         - image: docker.io/camunda/hub-websockets:8.10.8
@@ -37982,4 +38056,4 @@ entries:
     urls:
     - https://github.com/camunda-community-hub/camunda-cloud-helm/releases/download/zeebe-zeeqs-helm-1.0.0/zeebe-zeeqs-helm-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-01T19:03:25.81880563Z"
+generated: "2026-12-01T19:38:28.35251163Z"
