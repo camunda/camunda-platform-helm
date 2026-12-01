@@ -294,9 +294,9 @@ jobs:
           # from the release-please trace, falling back to the current version)
           # and emit RELEASE_VERSION, IS_PRERELEASE, RELEASE_VERSION_COMPUTED,
           # DEV_TAG and CHART_MAJOR_VERSION to $GITHUB_ENV.
-          # --fail-if-released (dispatch only): error if the computed version (or an
-          # image-override build) already has a release tag, blocking a rebuild over
-          # a published release; when only the released Chart.yaml version was found
+          # --fail-if-released (dispatch only): error if the computed version already
+          # has a release tag, blocking a rebuild over a published release (an
+          # image-override build bumps to the next unreleased patch instead); when only the released Chart.yaml version was found
           # (no new version computed), set SKIP_BUILD=true instead.
           /tmp/release-tools release-version \
             --current-version "${CURRENT_VERSION}" \

@@ -37,10 +37,14 @@ func TestReleaseVersionFailIfReleased(t *testing.T) {
 		failIfReleased bool
 		wantErr        bool
 		wantSkip       bool
+		extraTag       string
+		wantTag        string
 	}{
 		{name: "released fallback skips", current: "15.4.1", tagged: true, failIfReleased: true, wantSkip: true},
 		{name: "released computed version fails", current: "15.4.1-alpha1", tagged: true, failIfReleased: true, wantErr: true},
-		{name: "released fallback with overrides fails", current: "15.4.1", tagged: true, overrides: true, failIfReleased: true, wantErr: true},
+		{name: "released fallback with overrides bumps patch", current: "15.4.1", tagged: true, overrides: true, failIfReleased: true, wantTag: "15.4.2-dev-abc1234"},
+		{name: "overrides skip released patches", current: "15.4.1", tagged: true, extraTag: "camunda-platform-8.10-15.4.2", overrides: true, failIfReleased: true, wantTag: "15.4.3-dev-abc1234"},
+		{name: "released computed with overrides bumps patch", current: "15.4.1-alpha1", tagged: true, overrides: true, failIfReleased: true, wantTag: "15.4.2-dev-abc1234"},
 		{name: "unreleased fallback builds", current: "15.4.1", failIfReleased: true},
 		{name: "guard off builds", current: "15.4.1", tagged: true},
 	}
@@ -57,6 +61,9 @@ func TestReleaseVersionFailIfReleased(t *testing.T) {
 			git("commit", "-q", "--allow-empty", "-m", "init")
 			if tc.tagged {
 				git("tag", "camunda-platform-8.10-15.4.1")
+			}
+			if tc.extraTag != "" {
+				git("tag", tc.extraTag)
 			}
 			t.Chdir(repo)
 			envFile := filepath.Join(t.TempDir(), "env")
@@ -86,8 +93,12 @@ func TestReleaseVersionFailIfReleased(t *testing.T) {
 			if got := strings.Contains(env, "SKIP_BUILD=true\n"); got != tc.wantSkip {
 				t.Errorf("SKIP_BUILD=true written = %v, want %v; env:\n%s", got, tc.wantSkip, env)
 			}
-			if !tc.wantErr && !strings.Contains(env, "DEV_TAG=15.4.1-dev-abc1234\n") {
-				t.Errorf("DEV_TAG not emitted; env:\n%s", env)
+			wantTag := tc.wantTag
+			if wantTag == "" {
+				wantTag = "15.4.1-dev-abc1234"
+			}
+			if !tc.wantErr && !strings.Contains(env, "DEV_TAG="+wantTag+"\n") {
+				t.Errorf("DEV_TAG %s not emitted; env:\n%s", wantTag, env)
 			}
 		})
 	}

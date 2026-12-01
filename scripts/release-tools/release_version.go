@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"scripts/camunda-core/pkg/releaseplease"
 )
@@ -45,7 +46,7 @@ func runReleaseVersion(args []string) error {
 	fs.StringVar(&chartDir, "chart-dir", "", "chart directory (matrix.chart.directory), for the trace fallback")
 	fs.StringVar(&shortSHA, "short-sha", "", "dev commit short SHA")
 	fs.StringVar(&traceFile, "trace-file", "", "release-please --dry-run --trace log (stable releases scrape this)")
-	fs.BoolVar(&failIfReleased, "fail-if-released", false, "for workflow_dispatch builds: hard-fail if a computed version (or image-override build) already has a release git tag; skip the build (SKIP_BUILD=true) when only the released fallback version was found")
+	fs.BoolVar(&failIfReleased, "fail-if-released", false, "for workflow_dispatch builds: hard-fail if a computed version already has a release git tag (an image-override build bumps to the next unreleased patch instead); skip the build (SKIP_BUILD=true) when only the released fallback version was found")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -80,8 +81,12 @@ func runReleaseVersion(args []string) error {
 		if err != nil {
 			return fmt.Errorf("check release tag %s: %w", tag, err)
 		}
-		if existing != "" {
-			if r.Computed || os.Getenv("HAS_IMAGE_OVERRIDES") == "true" {
+		if existing != "" && os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease {
+			if err := bumpToUnreleasedPatch(&r, chartVersion, shortSHA); err != nil {
+				return err
+			}
+		} else if existing != "" {
+			if r.Computed {
 				return fmt.Errorf("refusing to build: chart version %s is already released (git tag %s exists); a workflow_dispatch must not re-mint an immutable released version", r.ReleaseVersion, tag)
 			}
 			fmt.Fprintf(os.Stderr, "::notice::No new release version computed; %s is already released - skipping dev build\n", tag)
@@ -106,4 +111,30 @@ func runReleaseVersion(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "::notice::Computed version: %s, dev tag: %s, rolling tag: %s-dev-latest\n", r.ReleaseVersion, r.DevTag, r.ChartMajor)
 	return nil
+}
+
+// bumpToUnreleasedPatch moves r to the first patch version above r.ReleaseVersion
+// that has no release git tag, so an image-override dispatch (an image-only
+// train with no chart commit) gets a fresh immutable dev version.
+func bumpToUnreleasedPatch(r *releaseplease.Result, chartVersion, shortSHA string) error {
+	parts := strings.Split(r.ReleaseVersion, ".")
+	if len(parts) != 3 {
+		return fmt.Errorf("cannot bump non-semver chart version %q", r.ReleaseVersion)
+	}
+	patch, err := strconv.Atoi(parts[2])
+	if err != nil {
+		return fmt.Errorf("cannot bump chart version %q: %w", r.ReleaseVersion, err)
+	}
+	for {
+		patch++
+		version := fmt.Sprintf("%s.%s.%d", parts[0], parts[1], patch)
+		existing, err := capture(context.Background(), "git", "tag", "-l", releaseplease.ReleaseTag(chartVersion, version))
+		if err != nil {
+			return err
+		}
+		if existing == "" {
+			r.ReleaseVersion, r.DevTag, r.Computed = version, version+"-dev-"+shortSHA, true
+			return nil
+		}
+	}
 }
