@@ -9,6 +9,7 @@ Standard support until 2028-04-11
 
 | Helm Chart | Camunda | Released | Helm CLI | Helm Values | Release Notes |
 |---|---|---|---|---|---|
+| [15.4.7](#helm-chart-1547) | 8.10.13 | 2026-12-01 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.7?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.7) |
 | [15.4.6](#helm-chart-1546) | 8.10.12 | 2026-11-27 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.6?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.6) |
 | [15.4.5](#helm-chart-1545) | 8.10.11 | 2026-11-25 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.5?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.5) |
 | [15.4.4](#helm-chart-1544) | 8.10.11 | 2026-11-25 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.4?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.4) |
@@ -31,6 +32,24 @@ _Enterprise images replace the matching Non-Camunda (Bitnami OSS) images when us
 
 
 ---
+
+## Helm chart 15.4.7
+
+Supported versions:
+
+- Camunda applications: [8.10](https://github.com/camunda/camunda/releases?q=tag%3A8.10&expanded=true)
+- Camunda version matrix: [8.10](https://helm.camunda.io/camunda-platform/version-matrix/camunda-8.10)
+- Helm values: [15.4.7](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.7?modal=values)
+- Helm CLI: [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2)
+
+Camunda images:
+
+- docker.io/camunda/camunda:8.10.13
+- docker.io/camunda/connectors-bundle:8.10.11
+- docker.io/camunda/hub-websockets:8.10.9
+- docker.io/camunda/hub:8.10.9
+- docker.io/camunda/identity:8.10.7
+- docker.io/camunda/optimize:8.10.13
 
 ## Helm chart 15.4.6
 

@@ -27,13 +27,13 @@ helm search repo camunda/camunda-platform --devel --versions
 
 | Helm Chart | Camunda | Released | Helm CLI | Helm Values | Release Notes |
 |---|---|---|---|---|---|
+| [15.4.7](./camunda-8.10/#helm-chart-1547) | 8.10.13 | 2026-12-01 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.7?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.7) |
 | [15.4.6](./camunda-8.10/#helm-chart-1546) | 8.10.12 | 2026-11-27 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.6?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.6) |
 | [15.4.5](./camunda-8.10/#helm-chart-1545) | 8.10.11 | 2026-11-25 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.5?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.5) |
 | [15.4.4](./camunda-8.10/#helm-chart-1544) | 8.10.11 | 2026-11-25 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.4?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.4) |
 | [15.4.3](./camunda-8.10/#helm-chart-1543) | 8.10.10 | 2026-11-19 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.1](https://github.com/helm/helm/releases/tag/v4.3.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.3?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.3) |
-| [15.4.2](./camunda-8.10/#helm-chart-1542) | 8.10.9 | 2026-11-06 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1), [4.3.1](https://github.com/helm/helm/releases/tag/v4.3.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/15.4.2?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.10-15.4.2) |
 
-[All 17 chart versions for Camunda 8.10 →](./camunda-8.10/)
+[All 18 chart versions for Camunda 8.10 →](./camunda-8.10/)
 
 ## Camunda 8.9 — Standard support until 2027-10-12
 
@@ -51,19 +51,19 @@ helm search repo camunda/camunda-platform --devel --versions
 
 | Helm Chart | Camunda | Released | Helm CLI | Helm Values | Release Notes |
 |---|---|---|---|---|---|
+| [13.14.10](./camunda-8.8/#helm-chart-131410) | 8.8.49 | 2026-12-01 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.10?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.10) |
 | [13.14.9](./camunda-8.8/#helm-chart-13149) | 8.8.48 | 2026-11-27 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.9?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.9) |
 | [13.14.8](./camunda-8.8/#helm-chart-13148) | 8.8.48 | 2026-11-25 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.8?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.8) |
 | [13.14.7](./camunda-8.8/#helm-chart-13147) | 8.8.48 | 2026-11-24 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.7?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.7) |
 | [13.14.6](./camunda-8.8/#helm-chart-13146) | 8.8.47 | 2026-11-19 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.6?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.6) |
-| [13.14.5](./camunda-8.8/#helm-chart-13145) | 8.8.46 | 2026-11-06 | [3.22.1](https://github.com/helm/helm/releases/tag/v3.22.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/13.14.5?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.8-13.14.5) |
 
-[All 62 chart versions for Camunda 8.8 →](./camunda-8.8/)
+[All 63 chart versions for Camunda 8.8 →](./camunda-8.8/)
 
 ## Extended support
 
 | Camunda | Released | Latest chart | Full matrix |
 |---|---|---|---|
-| 8.7 | 2025-04-08 | [12.14.6](./camunda-8.7/#helm-chart-12146) | [camunda-8.7](./camunda-8.7/) |
+| 8.7 | 2025-04-08 | [12.14.7](./camunda-8.7/#helm-chart-12147) | [camunda-8.7](./camunda-8.7/) |
 | 8.6 | 2024-10-08 | [11.12.4](./camunda-8.6/#helm-chart-11124) | [camunda-8.6](./camunda-8.6/) |
 
 ## End of life — no longer supported
