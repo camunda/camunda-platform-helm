@@ -131,12 +131,12 @@ app.kubernetes.io/component: {{ .componentName }}
         (.Values.webModelerPostgresql.auth.database)
       -}}
   {{- else if .Values.webModeler.restapi.externalDatabase.url -}}
-    {{- .Values.webModeler.restapi.externalDatabase.url -}}
+    {{- tpl (toString .Values.webModeler.restapi.externalDatabase.url) . -}}
   {{- else if .Values.webModeler.restapi.externalDatabase.host -}}
     {{- printf "jdbc:postgresql://%s:%s/%s"
-        .Values.webModeler.restapi.externalDatabase.host
+        (tpl (toString .Values.webModeler.restapi.externalDatabase.host) .)
         (toString (.Values.webModeler.restapi.externalDatabase.port))
-        (.Values.webModeler.restapi.externalDatabase.database)
+        (tpl (toString .Values.webModeler.restapi.externalDatabase.database) .)
       -}}
   {{- end -}}
 {{- end -}}
@@ -148,7 +148,7 @@ app.kubernetes.io/component: {{ .componentName }}
   {{- if .Values.webModelerPostgresql.enabled -}}
     {{- .Values.webModelerPostgresql.auth.username -}}
   {{- else -}}
-    {{- .Values.webModeler.restapi.externalDatabase.username | default .Values.webModeler.restapi.externalDatabase.user -}}
+    {{- tpl (toString (.Values.webModeler.restapi.externalDatabase.username | default .Values.webModeler.restapi.externalDatabase.user | default "")) . -}}
   {{- end -}}
 {{- end -}}
 
