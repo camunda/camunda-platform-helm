@@ -37,13 +37,14 @@ func TestReleaseVersionFailIfReleased(t *testing.T) {
 		failIfReleased bool
 		wantErr        bool
 		wantSkip       bool
-		extraTag       string
+		extraTags      []string
 		wantTag        string
 	}{
 		{name: "released fallback skips", current: "15.4.1", tagged: true, failIfReleased: true, wantSkip: true},
 		{name: "released computed version fails", current: "15.4.1-alpha1", tagged: true, failIfReleased: true, wantErr: true},
 		{name: "released fallback with overrides bumps patch", current: "15.4.1", tagged: true, overrides: true, failIfReleased: true, wantTag: "15.4.2-dev-abc1234"},
-		{name: "overrides skip released patches", current: "15.4.1", tagged: true, extraTag: "camunda-platform-8.10-15.4.2", overrides: true, failIfReleased: true, wantTag: "15.4.3-dev-abc1234"},
+		{name: "overrides skip released patches", current: "15.4.1", tagged: true, extraTags: []string{"camunda-platform-8.10-15.4.2"}, overrides: true, failIfReleased: true, wantTag: "15.4.3-dev-abc1234"},
+		{name: "overrides skip many released patches", current: "15.4.1", tagged: true, extraTags: []string{"camunda-platform-8.10-15.4.2", "camunda-platform-8.10-15.4.3", "camunda-platform-8.10-15.4.4"}, overrides: true, failIfReleased: true, wantTag: "15.4.5-dev-abc1234"},
 		{name: "released computed with overrides bumps patch", current: "15.4.1-alpha1", tagged: true, overrides: true, failIfReleased: true, wantTag: "15.4.2-dev-abc1234"},
 		{name: "unreleased fallback builds", current: "15.4.1", failIfReleased: true},
 		{name: "guard off builds", current: "15.4.1", tagged: true},
@@ -62,8 +63,8 @@ func TestReleaseVersionFailIfReleased(t *testing.T) {
 			if tc.tagged {
 				git("tag", "camunda-platform-8.10-15.4.1")
 			}
-			if tc.extraTag != "" {
-				git("tag", tc.extraTag)
+			for _, tag := range tc.extraTags {
+				git("tag", tag)
 			}
 			t.Chdir(repo)
 			envFile := filepath.Join(t.TempDir(), "env")

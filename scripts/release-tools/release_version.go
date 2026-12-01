@@ -81,14 +81,17 @@ func runReleaseVersion(args []string) error {
 		if err != nil {
 			return err
 		}
-		if released && os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease {
+		switch {
+		case !released:
+		case os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease:
+			from := r.ReleaseVersion
 			if err := bumpToUnreleasedPatch(&r, chartVersion, shortSHA); err != nil {
 				return err
 			}
-		} else if released {
-			if r.Computed {
-				return fmt.Errorf("refusing to build: chart version %s is already released (git tag %s exists); a workflow_dispatch must not re-mint an immutable released version", r.ReleaseVersion, tag)
-			}
+			fmt.Fprintf(os.Stderr, "::notice::%s is already released and image overrides are set - bumped chart version %s to %s\n", tag, from, r.ReleaseVersion)
+		case r.Computed:
+			return fmt.Errorf("refusing to build: chart version %s is already released (git tag %s exists); a workflow_dispatch must not re-mint an immutable released version", r.ReleaseVersion, tag)
+		default:
 			fmt.Fprintf(os.Stderr, "::notice::No new release version computed; %s is already released - skipping dev build\n", tag)
 			skip = true
 		}
@@ -115,7 +118,9 @@ func runReleaseVersion(args []string) error {
 
 // bumpToUnreleasedPatch moves r to the first patch version above r.ReleaseVersion
 // that has no release git tag, so an image-override dispatch (an image-only
-// train with no chart commit) gets a fresh immutable dev version.
+// train with no chart commit) gets a fresh immutable dev version. Computed is
+// set so the workflow writes the bumped version into Chart.yaml although
+// release-please never computed it. A patch bump keeps ChartMajor valid.
 func bumpToUnreleasedPatch(r *releaseplease.Result, chartVersion, shortSHA string) error {
 	parts := strings.Split(r.ReleaseVersion, ".")
 	if len(parts) != 3 {
