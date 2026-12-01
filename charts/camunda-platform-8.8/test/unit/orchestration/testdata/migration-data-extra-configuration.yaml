@@ -1,0 +1,11 @@
+orchestration:
+  migration:
+    data:
+      enabled: true
+  extraConfiguration:
+    indices-config.yaml: |-
+      camunda:
+        database:
+          index:
+            shardsByIndexName:
+              list-view: 2
