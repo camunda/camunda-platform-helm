@@ -192,12 +192,12 @@ Define match labels for Web Modeler websockets to be used in matchLabels selecto
         (.Values.webModelerPostgresql.auth.database)
       -}}
   {{- else if .Values.webModeler.restapi.externalDatabase.url -}}
-    {{- .Values.webModeler.restapi.externalDatabase.url -}}
+    {{- tpl (toString .Values.webModeler.restapi.externalDatabase.url) . -}}
   {{- else if .Values.webModeler.restapi.externalDatabase.host -}}
     {{- printf "jdbc:postgresql://%s:%s/%s"
-        .Values.webModeler.restapi.externalDatabase.host
+        (tpl (toString .Values.webModeler.restapi.externalDatabase.host) .)
         (toString (.Values.webModeler.restapi.externalDatabase.port))
-        (.Values.webModeler.restapi.externalDatabase.database)
+        (tpl (toString .Values.webModeler.restapi.externalDatabase.database) .)
       -}}
   {{- end -}}
 {{- end -}}
@@ -206,7 +206,11 @@ Define match labels for Web Modeler websockets to be used in matchLabels selecto
 [web-modeler] Get the database user, depending on whether the postgresql dependency chart is enabled.
 */}}
 {{- define "webModeler.restapi.databaseUser" -}}
-  {{- .Values.webModelerPostgresql.enabled | ternary .Values.webModelerPostgresql.auth.username .Values.webModeler.restapi.externalDatabase.user -}}
+  {{- if .Values.webModelerPostgresql.enabled -}}
+    {{- .Values.webModelerPostgresql.auth.username -}}
+  {{- else -}}
+    {{- tpl (toString (.Values.webModeler.restapi.externalDatabase.user | default "")) . -}}
+  {{- end -}}
 {{- end -}}
 
 {{/*
