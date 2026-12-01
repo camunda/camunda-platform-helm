@@ -77,15 +77,15 @@ func runReleaseVersion(args []string) error {
 	skip := false
 	if failIfReleased {
 		tag := releaseplease.ReleaseTag(chartVersion, r.ReleaseVersion)
-		existing, err := capture(context.Background(), "git", "tag", "-l", tag)
+		released, err := tagExists(tag)
 		if err != nil {
-			return fmt.Errorf("check release tag %s: %w", tag, err)
+			return err
 		}
-		if existing != "" && os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease {
+		if released && os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease {
 			if err := bumpToUnreleasedPatch(&r, chartVersion, shortSHA); err != nil {
 				return err
 			}
-		} else if existing != "" {
+		} else if released {
 			if r.Computed {
 				return fmt.Errorf("refusing to build: chart version %s is already released (git tag %s exists); a workflow_dispatch must not re-mint an immutable released version", r.ReleaseVersion, tag)
 			}
@@ -128,13 +128,21 @@ func bumpToUnreleasedPatch(r *releaseplease.Result, chartVersion, shortSHA strin
 	for {
 		patch++
 		version := fmt.Sprintf("%s.%s.%d", parts[0], parts[1], patch)
-		existing, err := capture(context.Background(), "git", "tag", "-l", releaseplease.ReleaseTag(chartVersion, version))
+		released, err := tagExists(releaseplease.ReleaseTag(chartVersion, version))
 		if err != nil {
 			return err
 		}
-		if existing == "" {
+		if !released {
 			r.ReleaseVersion, r.DevTag, r.Computed = version, version+"-dev-"+shortSHA, true
 			return nil
 		}
 	}
+}
+
+func tagExists(tag string) (bool, error) {
+	out, err := capture(context.Background(), "git", "tag", "-l", tag)
+	if err != nil {
+		return false, fmt.Errorf("check release tag %s: %w", tag, err)
+	}
+	return out != "", nil
 }
