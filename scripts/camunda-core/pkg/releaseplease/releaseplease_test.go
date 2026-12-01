@@ -134,3 +134,16 @@ func TestStillAlpha(t *testing.T) {
 		t.Error("unknown minor must not be treated as a GA transition")
 	}
 }
+
+func TestBumpToUnreleasedPatch(t *testing.T) {
+	released := map[string]bool{"15.4.1": true, "15.4.2": true}
+	r := Result{ReleaseVersion: "15.4.1"}
+	err := r.BumpToUnreleasedPatch("abc1234", func(v string) (bool, error) { return released[v], nil })
+	if err != nil || r.ReleaseVersion != "15.4.3" || r.DevTag != "15.4.3-dev-abc1234" || !r.Computed {
+		t.Errorf("got %+v err=%v, want 15.4.3 computed", r, err)
+	}
+	bad := Result{ReleaseVersion: "15.4.1-rc1"}
+	if bad.BumpToUnreleasedPatch("abc1234", func(string) (bool, error) { return false, nil }) == nil {
+		t.Error("non-semver version must fail")
+	}
+}

@@ -82,18 +82,46 @@ func Compute(currentVersion string, stillAlpha bool, traceLog, chartDir, shortSH
 		}
 	}
 
-	if r.Computed || r.ReleaseVersion != "" {
-		r.DevTag = r.ReleaseVersion + "-dev-" + shortSHA
-	} else {
+	if !r.Computed && r.ReleaseVersion == "" {
 		// Fallback to the current version when release-please couldn't compute.
 		r.ReleaseVersion = currentVersion
-		r.DevTag = currentVersion + "-dev-" + shortSHA
 	}
+	r.DevTag = devTag(r.ReleaseVersion, shortSHA)
 	r.ChartMajor = r.ReleaseVersion
 	if i := strings.Index(r.ChartMajor, "."); i >= 0 {
 		r.ChartMajor = r.ChartMajor[:i] // ${RELEASE_VERSION%%.*}
 	}
 	return r
+}
+
+func devTag(version, shortSHA string) string { return version + "-dev-" + shortSHA }
+
+// BumpToUnreleasedPatch moves r to the first patch above r.ReleaseVersion for
+// which released reports false, so an image-only build with no chart commit gets
+// a fresh immutable version. It sets Computed (release-please never computed
+// this version, but the workflow must still write it into Chart.yaml). A patch
+// bump keeps ChartMajor valid.
+func (r *Result) BumpToUnreleasedPatch(shortSHA string, released func(version string) (bool, error)) error {
+	parts := strings.Split(r.ReleaseVersion, ".")
+	if len(parts) != 3 {
+		return fmt.Errorf("cannot bump non-semver chart version %q", r.ReleaseVersion)
+	}
+	patch, err := strconv.Atoi(parts[2])
+	if err != nil {
+		return fmt.Errorf("cannot bump chart version %q: %w", r.ReleaseVersion, err)
+	}
+	for {
+		patch++
+		version := fmt.Sprintf("%s.%s.%d", parts[0], parts[1], patch)
+		done, err := released(version)
+		if err != nil {
+			return err
+		}
+		if !done {
+			r.ReleaseVersion, r.DevTag, r.Computed = version, devTag(version, shortSHA), true
+			return nil
+		}
+	}
 }
 
 func keepMajor(current, next string) string {

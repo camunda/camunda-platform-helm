@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"strings"
 
 	"scripts/camunda-core/pkg/releaseplease"
 )
@@ -85,7 +84,7 @@ func runReleaseVersion(args []string) error {
 		case !released:
 		case os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease:
 			from := r.ReleaseVersion
-			if err := bumpToUnreleasedPatch(&r, chartVersion, shortSHA); err != nil {
+			if err := r.BumpToUnreleasedPatch(shortSHA, func(v string) (bool, error) { return tagExists(releaseplease.ReleaseTag(chartVersion, v)) }); err != nil {
 				return err
 			}
 			fmt.Fprintf(os.Stderr, "::notice::%s is already released and image overrides are set - bumped chart version %s to %s\n", tag, from, r.ReleaseVersion)
@@ -114,34 +113,6 @@ func runReleaseVersion(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "::notice::Computed version: %s, dev tag: %s, rolling tag: %s-dev-latest\n", r.ReleaseVersion, r.DevTag, r.ChartMajor)
 	return nil
-}
-
-// bumpToUnreleasedPatch moves r to the first patch version above r.ReleaseVersion
-// that has no release git tag, so an image-override dispatch (an image-only
-// train with no chart commit) gets a fresh immutable dev version. Computed is
-// set so the workflow writes the bumped version into Chart.yaml although
-// release-please never computed it. A patch bump keeps ChartMajor valid.
-func bumpToUnreleasedPatch(r *releaseplease.Result, chartVersion, shortSHA string) error {
-	parts := strings.Split(r.ReleaseVersion, ".")
-	if len(parts) != 3 {
-		return fmt.Errorf("cannot bump non-semver chart version %q", r.ReleaseVersion)
-	}
-	patch, err := strconv.Atoi(parts[2])
-	if err != nil {
-		return fmt.Errorf("cannot bump chart version %q: %w", r.ReleaseVersion, err)
-	}
-	for {
-		patch++
-		version := fmt.Sprintf("%s.%s.%d", parts[0], parts[1], patch)
-		released, err := tagExists(releaseplease.ReleaseTag(chartVersion, version))
-		if err != nil {
-			return err
-		}
-		if !released {
-			r.ReleaseVersion, r.DevTag, r.Computed = version, version+"-dev-"+shortSHA, true
-			return nil
-		}
-	}
 }
 
 func tagExists(tag string) (bool, error) {
