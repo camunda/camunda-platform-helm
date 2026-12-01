@@ -1393,16 +1393,16 @@ webModeler:
 
     ## @extra webModeler.restapi.externalDatabase can be used to configure a connection to an external database for Web Modeler
     externalDatabase:
-      ## @param webModeler.restapi.externalDatabase.url defines the JDBC url of the database instance.
+      ## @param webModeler.restapi.externalDatabase.url defines the JDBC url of the database instance. Supports Helm template expressions, for example the release namespace.
       # Note: If url is provided, it takes precedence over individual connection parameters (host, port, database)
       url: ""
-      ## @param webModeler.restapi.externalDatabase.host Database host (used when url is not provided)
+      ## @param webModeler.restapi.externalDatabase.host Database host (used when url is not provided). Supports Helm template expressions
       host: ""
       ## @param webModeler.restapi.externalDatabase.port Database port number (used when url is not provided)
       port: 5432
-      ## @param webModeler.restapi.externalDatabase.database The database name (used when url is not provided)
+      ## @param webModeler.restapi.externalDatabase.database The database name (used when url is not provided). Supports Helm template expressions
       database: "web-modeler"
-      ## @param webModeler.restapi.externalDatabase.username defines the database user
+      ## @param webModeler.restapi.externalDatabase.username defines the database user. Supports Helm template expressions
       username: ""
       ## @extra webModeler.restapi.externalDatabase.secret configuration to provide the database password secret.
       secret:
