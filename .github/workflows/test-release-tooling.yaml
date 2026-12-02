@@ -24,6 +24,7 @@ concurrency:
 jobs:
   test:
     name: Go lint + test
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

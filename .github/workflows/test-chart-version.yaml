@@ -93,6 +93,7 @@ permissions:
 jobs:
   init:
     name: Generate chart matrix
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -102,7 +103,7 @@ jobs:
       statuses: read
     outputs:
       matrix: ${{ steps.annotate-cache.outputs.matrix || steps.generate-chart-versions.outputs.matrix }}
-      camunda-versions: ${{ steps.generate-chart-versions.outputs.camunda-versions }}
+      camunda-versions: ${{ steps.release-only.outputs.release-only == 'true' && '[]' || steps.generate-chart-versions.outputs.camunda-versions }}
       workspace: ${{ github.workspace }}
       pr-head-sha: ${{ steps.resolve-pr-sha.outputs.pr-head-sha }}
       e2e-test-suite-version: ${{ steps.resolve-e2e-suite.outputs.version }}
@@ -111,6 +112,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      - name: Detect a merge group of only release-please PRs
+        id: release-only
+        if: github.event_name == 'merge_group'
+        env:
+          BASE_BRANCH: ${{ github.event.merge_group.base_ref }}
+        run: |
+          range="origin/${BASE_BRANCH#refs/heads/}..HEAD"
+          commits=$(git log --format='%an %s' "$range")
+          files=$(git diff --name-only "$range")
+          if grep -qv '^distro-ci\[bot\] chore(release): ' <<< "$commits" ||
+            grep -qvE '^(\.github/config/release-please/\.release-please-manifest\.json|charts/[^/]+/(Chart\.yaml|CHANGELOG\.md|RELEASE-NOTES\.md)|version-matrix/.+)$' <<< "$files"; then
+            echo "release-only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release-only=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Generate chart versions
         id: generate-chart-versions
@@ -209,7 +226,7 @@ jobs:
           echo "matrix=${ANNOTATED}" >> "$GITHUB_OUTPUT"
 
   unit-testing:
-    if: ${{ needs.init.outputs.camunda-versions != '[]' && !contains(github.head_ref, 'release-please--branches--') }}
+    if: ${{ needs.init.outputs.camunda-versions != '[]' }}
     name: ${{ matrix.version }} - Unit Test
     needs: [init]
     strategy:
@@ -232,6 +249,7 @@ jobs:
 
   unit-testing-scripts:
     name: UnitTest Scripts
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -277,7 +295,7 @@ jobs:
       camunda-helm-git-ref: "${{ github.sha }}"
 
   kind-testing:
-    if: ${{ needs.init.outputs.camunda-versions != '[]' && !contains(github.head_ref, 'release-please--branches--') }}
+    if: ${{ needs.init.outputs.camunda-versions != '[]' }}
     name: Local cluster - KIND ${{ matrix.version }}
     needs: [init, validation]
     strategy:
@@ -319,7 +337,6 @@ jobs:
     if: >-
       ${{
         needs.init.outputs.camunda-versions != '[]' &&
-        !contains(github.head_ref, 'release-please--branches--') &&
         !(startsWith(github.head_ref, 'renovate/') && (
           contains(github.head_ref, 'camunda-platform-images') ||
           contains(github.head_ref, 'camunda-platform-digests')
