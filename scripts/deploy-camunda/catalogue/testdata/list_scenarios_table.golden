@@ -1,0 +1,3 @@
+NAME           CHART  IDENTITY  AUTH      DEPENDENCIES                DESCRIPTION
+elasticsearch  8.9    keycloak  keycloak  elasticsearch,multitenancy  registry scenario elasticsearch (shortname es, tier 1, enabled true)
+opensearch     8.10   -         -         opensearch                  first line
