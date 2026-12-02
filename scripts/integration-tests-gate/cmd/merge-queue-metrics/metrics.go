@@ -63,6 +63,9 @@ type Summary struct {
 	TTMLastP50     time.Duration
 	TTMLastP90     time.Duration
 	RunnerMinutes  float64
+	// RunnerSample is the number of runs whose jobs were read; RunnerMinutes
+	// is extrapolated to all runs when it is below Runs.
+	RunnerSample int
 }
 
 var queueBranchRe = regexp.MustCompile(`^gh-readonly-queue/.+/pr-(\d+)-[0-9a-f]+$`)
@@ -138,6 +141,27 @@ func JobMinutes(jobs []Job) float64 {
 	return total.Minutes()
 }
 
+// SampleRuns picks n runs spread evenly over the runs ordered by creation.
+func SampleRuns(runs []Run, n int) []Run {
+	if n <= 0 || n >= len(runs) {
+		return runs
+	}
+	s := append([]Run(nil), runs...)
+	sort.Slice(s, func(i, j int) bool { return s[i].CreatedAt.Before(s[j].CreatedAt) })
+	sample := make([]Run, 0, n)
+	for i := range n {
+		sample = append(sample, s[i*len(s)/n])
+	}
+	return sample
+}
+
+func Extrapolate(sampleMinutes float64, sampled, total int) float64 {
+	if sampled == 0 {
+		return 0
+	}
+	return sampleMinutes / float64(sampled) * float64(total)
+}
+
 func Summarize(runs []Run, timelines []PRTimeline, runnerMinutes float64) Summary {
 	s := Summary{Runs: len(runs), DistinctPRs: len(DistinctPRs(runs)), RunnerMinutes: runnerMinutes}
 	var okDurations []time.Duration
@@ -193,5 +217,10 @@ func (s Summary) Print(w io.Writer) {
 	fmt.Fprintf(w, "  successful run duration p90:  %s\n", minutes(s.SuccessP90))
 	fmt.Fprintf(w, "  time to merge (first add) p50/p90: %s / %s\n", minutes(s.TTMFirstP50), minutes(s.TTMFirstP90))
 	fmt.Fprintf(w, "  time to merge (last add)  p50/p90: %s / %s\n", minutes(s.TTMLastP50), minutes(s.TTMLastP90))
-	fmt.Fprintf(w, "  runner-minutes:               %.0f\n", s.RunnerMinutes)
+	if s.RunnerSample < s.Runs {
+		fmt.Fprintf(w, "  runner-minutes:               %.0f (estimate: jobs of %d sampled runs, mean %.0f per run, times %d runs)\n",
+			s.RunnerMinutes, s.RunnerSample, Extrapolate(s.RunnerMinutes, s.Runs, 1), s.Runs)
+	} else {
+		fmt.Fprintf(w, "  runner-minutes:               %.0f (jobs of all runs)\n", s.RunnerMinutes)
+	}
 }

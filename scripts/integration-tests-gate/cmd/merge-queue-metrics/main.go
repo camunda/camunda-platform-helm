@@ -34,6 +34,8 @@ func run(args []string) error {
 	workflow := fs.String("workflow", "test-chart-version.yaml", "workflow file whose merge_group runs are measured")
 	fromFlag := fs.String("from", "", "first day of the window, YYYY-MM-DD (UTC)")
 	toFlag := fs.String("to", "", "last day of the window, YYYY-MM-DD (UTC, inclusive)")
+	sample := fs.Int("runner-sample", 20, "number of runs, spread over the window, whose job pages give the runner-minutes estimate")
+	allJobs := fs.Bool("all-job-pages", false, "read the job pages of every run for exact runner-minutes instead of a sample")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -53,20 +55,21 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	var timelines []PRTimeline
-	for _, n := range DistinctPRs(runs) {
-		tl, err := fetchTimeline(*repo, n)
-		if err != nil {
-			return err
-		}
-		timelines = append(timelines, tl)
+	timelines, err := fetchTimelines(*repo, DistinctPRs(runs), 25)
+	if err != nil {
+		return err
 	}
-	runnerMinutes, err := fetchRunnerMinutes(*repo, runs, 4)
+	measured := runs
+	if !*allJobs {
+		measured = SampleRuns(runs, *sample)
+	}
+	sampleMinutes, err := fetchRunnerMinutes(*repo, measured, 4)
 	if err != nil {
 		return err
 	}
 
-	s := Summarize(runs, timelines, runnerMinutes)
+	s := Summarize(runs, timelines, Extrapolate(sampleMinutes, len(measured), len(runs)))
+	s.RunnerSample = len(measured)
 	s.Workflow, s.From, s.To = *workflow, *fromFlag, *toFlag
 	s.Print(os.Stdout)
 	return nil

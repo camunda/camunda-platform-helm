@@ -160,3 +160,31 @@ func TestSummarize(t *testing.T) {
 		}
 	}
 }
+
+func TestSampleRuns(t *testing.T) {
+	start := ts("2026-11-20T00:00:00Z")
+	var runs []Run
+	for i := 9; i >= 0; i-- {
+		runs = append(runs, Run{ID: int64(i), CreatedAt: start.Add(time.Duration(i) * time.Hour)})
+	}
+	got := SampleRuns(runs, 4)
+	var ids []int64
+	for _, r := range got {
+		ids = append(ids, r.ID)
+	}
+	if len(ids) != 4 || ids[0] != 0 || ids[1] != 2 || ids[2] != 5 || ids[3] != 7 {
+		t.Errorf("SampleRuns ids = %v; want [0 2 5 7]", ids)
+	}
+	if len(SampleRuns(runs, 20)) != 10 || len(SampleRuns(runs, 0)) != 10 {
+		t.Error("SampleRuns does not return every run when n is 0 or at least len(runs)")
+	}
+}
+
+func TestExtrapolate(t *testing.T) {
+	if got := Extrapolate(100, 20, 166); got != 830 {
+		t.Errorf("Extrapolate = %v; want 830", got)
+	}
+	if got := Extrapolate(100, 0, 166); got != 0 {
+		t.Errorf("Extrapolate with no sample = %v; want 0", got)
+	}
+}

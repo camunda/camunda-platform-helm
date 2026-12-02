@@ -119,9 +119,9 @@ repository.
 |---|---|
 | runs | `GET /repos/{repo}/actions/runs?event=merge_group&created=<day>`, one query per day, filtered on the workflow path |
 | distinct PRs | PR numbers in the run's `gh-readonly-queue/<base>/pr-<n>-<sha>` head branch; a group of several PRs counts as its last PR |
-| merged PRs, time to merge | GraphQL `mergedAt` and `AddedToMergeQueueEvent` of each distinct PR; time to merge from the first and from the last add before the merge |
+| merged PRs, time to merge | GraphQL `mergedAt` and `AddedToMergeQueueEvent` of each distinct PR, 25 PRs per query; time to merge from the first and from the last add before the merge |
 | merge groups per merged PR | runs divided by merged PRs |
 | succeeded / failed / cancelled / other | run `conclusion`; other is every run that is still running or has another conclusion |
 | not-success rate | (failed + cancelled) divided by (succeeded + failed + cancelled) |
 | successful run duration p50 / p90 | `updated_at - created_at` of successful runs, all attempts and queueing included, nearest-rank percentile |
-| runner-minutes | sum of `completed_at - started_at` of every job of every attempt (`jobs?filter=all`), not rounded up per job as billing does |
+| runner-minutes | sum of `completed_at - started_at` of every job of every attempt (`jobs?filter=all`), not rounded up per job as billing does. By default only `--runner-sample` runs (20) spread evenly over the window are read and the mean per run is multiplied by the number of runs; `--all-job-pages` reads every run, which costs about 7 requests per run |

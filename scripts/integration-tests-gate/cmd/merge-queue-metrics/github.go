@@ -30,7 +30,7 @@ const runsSearchCap = 1000
 
 func gh(args ...string) ([]byte, error) {
 	var err error
-	for attempt := 1; attempt <= 6; attempt++ {
+	for attempt := 1; attempt <= 3; attempt++ {
 		cmd := exec.Command("gh", args...)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout = &stdout
@@ -200,4 +200,58 @@ func fetchTimeline(repo string, number int) (PRTimeline, error) {
 		}
 		after = pr.TimelineItems.PageInfo.EndCursor
 	}
+}
+
+type batchedPR struct {
+	MergedAt      *time.Time
+	TimelineItems struct {
+		TotalCount int
+		Nodes      []struct{ CreatedAt time.Time }
+	}
+}
+
+// fetchTimelines asks for batchSize pull requests per GraphQL query and
+// pages one pull request on its own only when it has more than 100 adds.
+func fetchTimelines(repo string, numbers []int, batchSize int) ([]PRTimeline, error) {
+	owner, name, _ := strings.Cut(repo, "/")
+	var timelines []PRTimeline
+	for start := 0; start < len(numbers); start += batchSize {
+		batch := numbers[start:min(start+batchSize, len(numbers))]
+		var q strings.Builder
+		fmt.Fprintf(&q, "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){")
+		for _, n := range batch {
+			fmt.Fprintf(&q, "p%d:pullRequest(number:%d){mergedAt timelineItems(first:100,itemTypes:[ADDED_TO_MERGE_QUEUE_EVENT]){totalCount nodes{... on AddedToMergeQueueEvent{createdAt}}}}", n, n)
+		}
+		q.WriteString("}}")
+		out, err := gh("api", "graphql", "-f", "query="+q.String(), "-f", "owner="+owner, "-f", "name="+name)
+		if err != nil {
+			return nil, err
+		}
+		var resp struct {
+			Data struct{ Repository map[string]batchedPR }
+		}
+		if err := json.Unmarshal(out, &resp); err != nil {
+			return nil, err
+		}
+		for _, n := range batch {
+			pr := resp.Data.Repository["p"+strconv.Itoa(n)]
+			if pr.TimelineItems.TotalCount > len(pr.TimelineItems.Nodes) {
+				tl, err := fetchTimeline(repo, n)
+				if err != nil {
+					return nil, err
+				}
+				timelines = append(timelines, tl)
+				continue
+			}
+			tl := PRTimeline{Number: n}
+			if pr.MergedAt != nil {
+				tl.MergedAt = *pr.MergedAt
+			}
+			for _, node := range pr.TimelineItems.Nodes {
+				tl.Added = append(tl.Added, node.CreatedAt)
+			}
+			timelines = append(timelines, tl)
+		}
+	}
+	return timelines, nil
 }
