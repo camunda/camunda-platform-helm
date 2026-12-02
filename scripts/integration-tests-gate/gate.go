@@ -106,10 +106,13 @@ func (g *Gate) Discover(sha, event string) (runID, runURL string, err error) {
 		if err == nil && runID != "" {
 			break
 		}
-		g.Logf("matrix run not yet visible (%d/%d)", i+1, g.DiscoveryTries)
+		g.Logf("matrix run not yet visible (%d/%d): %v", i+1, g.DiscoveryTries, err)
 		g.Sleep(g.DiscoveryInterval)
 	}
 	if runID == "" {
+		if err != nil {
+			return "", "", fmt.Errorf("no matrix run for %s @ %s: %w", g.Workflow, sha, err)
+		}
 		return "", "", fmt.Errorf("no matrix run for %s @ %s", g.Workflow, sha)
 	}
 	runURL, urlErr := g.Client.RunURL(runID)
