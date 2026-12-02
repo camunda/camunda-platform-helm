@@ -103,7 +103,7 @@ jobs:
       statuses: read
     outputs:
       matrix: ${{ steps.annotate-cache.outputs.matrix || steps.generate-chart-versions.outputs.matrix }}
-      camunda-versions: ${{ steps.release-only.outputs.release-only == 'true' && '[]' || steps.generate-chart-versions.outputs.camunda-versions }}
+      camunda-versions: ${{ steps.skip-matrix.outputs.skip == 'true' && '[]' || steps.generate-chart-versions.outputs.camunda-versions }}
       workspace: ${{ github.workspace }}
       pr-head-sha: ${{ steps.resolve-pr-sha.outputs.pr-head-sha }}
       e2e-test-suite-version: ${{ steps.resolve-e2e-suite.outputs.version }}
@@ -113,8 +113,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect a merge group of only release-please PRs
-        id: release-only
+      - name: Detect a merge group that needs no matrix
+        id: skip-matrix
         if: github.event_name == 'merge_group'
         env:
           BASE_BRANCH: ${{ github.event.merge_group.base_ref }}
@@ -122,12 +122,18 @@ jobs:
           range="origin/${BASE_BRANCH#refs/heads/}..HEAD"
           commits=$(git log --format='%an %s' "$range")
           files=$(git diff --name-only "$range")
-          if grep -qv '^distro-ci\[bot\] chore(release): ' <<< "$commits" ||
-            grep -qvE '^(\.github/config/release-please/\.release-please-manifest\.json|charts/[^/]+/(Chart\.yaml|CHANGELOG\.md|RELEASE-NOTES\.md)|version-matrix/.+)$' <<< "$files"; then
-            echo "release-only=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release-only=true" >> "$GITHUB_OUTPUT"
+          only() {
+            ! grep -qvE "$1" <<< "$commits" && ! grep -qvE "$2" <<< "$files"
+          }
+          release_files='^(\.github/config/release-please/\.release-please-manifest\.json|charts/[^/]+/(Chart\.yaml|CHANGELOG\.md|RELEASE-NOTES\.md)|version-matrix/.+)$'
+          # The queue squashes each Renovate PR into one commit that keeps the renovate[bot] author.
+          renovate_files='^charts/(camunda-platform-[^/]+/values[^/]*\.yaml|[^/]+/(README\.md|values[^/]*\.schema\.json)|[^/]+/test/unit/.+/golden/[^/]+\.golden\.yaml)$'
+          skip=false
+          if only '^distro-ci\[bot\] chore\(release\): ' "$release_files" ||
+            only '^renovate\[bot\] deps: update camunda-platform-(images|digests)\b' "$renovate_files"; then
+            skip=true
           fi
+          echo "skip=${skip}" >> "$GITHUB_OUTPUT"
 
       - name: Generate chart versions
         id: generate-chart-versions
