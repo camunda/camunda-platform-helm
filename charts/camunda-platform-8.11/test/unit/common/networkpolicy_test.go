@@ -750,6 +750,65 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 				require.Contains(t, err.Error(), "global.networkPolicy.egress.allowedNamespaces has an entry with an empty namespaceSelector")
 			},
 		},
+		{
+			Name:        "TestEgressFailOnGlobalPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-egress-allowed-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "missing property 'port'")
+			},
+		},
+		{
+			Name:                    "TestEgressFailOnGlobalPortMissingWithoutSchema",
+			RenderTemplateExtraArgs: []string{"--skip-schema-validation"},
+			Values:                  networkPolicyValues(nil),
+			ValuesFiles:             []string{"testdata/networkpolicy-egress-allowed-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "global.networkPolicy.egress.allowedNamespaces has a ports entry without port")
+			},
+		},
+		{
+			Name:        "TestEgressFailOnComponentPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-egress-allowed-component-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "missing property 'port'")
+			},
+		},
+		{
+			Name:                    "TestEgressFailOnComponentPortMissingWithoutSchema",
+			RenderTemplateExtraArgs: []string{"--skip-schema-validation"},
+			Values:                  networkPolicyValues(nil),
+			ValuesFiles:             []string{"testdata/networkpolicy-egress-allowed-component-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "connectors.networkPolicy.egress.allowedNamespaces has a ports entry without port")
+			},
+		},
+		{
+			Name:        "TestEgressFailOnLegacyWebModelerPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-egress-allowed-legacy-webmodeler-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "camundaHub.restapi.networkPolicy.egress.allowedNamespaces has a ports entry without port")
+			},
+		},
+		{
+			Name:        "TestEgressNamedPortAndEndPort",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-egress-allowed-named-port.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				zeebe := networkPolicyDoc(t, output, "camunda-platform-test-zeebe")
+				egress := zeebe[strings.Index(zeebe, "  egress:\n"):]
+				require.Contains(t, egress, "kubernetes.io/metadata.name: \"monitoring\"\n      ports:\n        - port: metrics\n          protocol: TCP\n")
+				require.Contains(t, egress, "kubernetes.io/metadata.name: \"elastic-system\"\n      ports:\n        - endPort: 9300\n          port: 9200\n          protocol: TCP\n")
+			},
+		},
 	}
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
