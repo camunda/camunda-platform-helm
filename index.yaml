@@ -3,6 +3,89 @@ entries:
   camunda-platform:
   - annotations:
       artifacthub.io/changes: |
+        - kind: fixed
+          description: "Skip the gRPC upstream TLS ingress-nginx warning on openshift-default"
+        - kind: fixed
+          description: "Apply global pullPolicy to optimize migration init container"
+        - kind: fixed
+          description: "Keep the 8.11 connectors headless Service as ClusterIP when connectors.service.type changes"
+        - kind: fixed
+          description: "Render Optimize client-id-claim so the public API accepts API clients [AlwaysGreen: sm-smoke-e2e]"
+      artifacthub.io/containsSecurityUpdates: "false"
+      artifacthub.io/images: |
+        - image: docker.io/camunda/camunda:8.11.0-alpha2
+        - image: docker.io/camunda/connectors-bundle:8.11.0-alpha2
+        - image: docker.io/camunda/hub-websockets:8.11.0-alpha2
+        - image: docker.io/camunda/hub:8.11.0-alpha2
+        - image: docker.io/camunda/identity:8.10.7
+        - image: docker.io/camunda/optimize:8.11.0-alpha2
+      artifacthub.io/links: |
+        - name: Camunda 8 docs
+          url: https://docs.camunda.io/
+        - name: Camunda 8 Self-Managed docs
+          url: https://docs.camunda.io/docs/self-managed/about-self-managed/
+        - name: Camunda 8 Self-Managed Helm charts
+          url: https://github.com/camunda/camunda-platform-helm
+      artifacthub.io/prerelease: "true"
+      camunda.io/chart-images: |
+        docker.io/camunda/camunda:8.11.0-alpha2
+        docker.io/camunda/connectors-bundle:8.11.0-alpha2
+        docker.io/camunda/hub-websockets:8.11.0-alpha2
+        docker.io/camunda/hub:8.11.0-alpha2
+        docker.io/camunda/identity:8.10.7
+        docker.io/camunda/optimize:8.11.0-alpha2
+      camunda.io/component-image-versions: |
+        camunda: 8.11.0-alpha2
+        managementIdentity: 8.10.7
+        optimize: 8.11.0-alpha2
+        hub: 8.11.0-alpha2
+        connectors: 8.11.0-alpha2
+      camunda.io/helmCLIVersion: 4.3.2
+      camunda.io/imageOverrides: |
+        orchestration: 8.11.0-alpha2
+        modeler: 8.11.0-alpha2
+        connectors: 8.11.0-alpha2
+        optimize: 8.11.0-alpha2
+        identity: 8.10.7
+    apiVersion: v2
+    appVersion: 8.11.x
+    created: "2026-12-02T15:52:59.657777192Z"
+    dependencies:
+    - name: common
+      repository: file://../common-2
+      version: 2.x.x
+    description: 'Camunda 8 Self-Managed Helm charts. Camunda''s process automation
+      platform allows developers to design, automate and improve processes. '
+    digest: f9c16f1d108e34e18c8252c573eb47a9d428885a63a004480bab45de6f37cc64
+    home: https://docs.camunda.io/docs/self-managed/about-self-managed/
+    icon: https://helm.camunda.io/imgs/camunda.svg
+    keywords:
+    - automation
+    - business-rules
+    - bpm
+    - bpmn
+    - camunda-platform
+    - decision-engine
+    - dmn
+    - modeling
+    - orchestration
+    - process-automation
+    - process-engine
+    - process-orchestration
+    - workflow
+    - workflow-engine
+    maintainers:
+    - name: camunda
+      url: https://camunda.com
+    name: camunda-platform
+    sources:
+    - https://github.com/camunda/camunda-platform-helm
+    type: application
+    urls:
+    - https://github.com/camunda/camunda-platform-helm/releases/download/camunda-platform-8.11-16.0.0-alpha2/camunda-platform-16.0.0-alpha2.tgz
+    version: 16.0.0-alpha2
+  - annotations:
+      artifacthub.io/changes: |
         - kind: added
           description: "Add quick install values with embedded H2"
         - kind: added
@@ -38056,4 +38139,4 @@ entries:
     urls:
     - https://github.com/camunda-community-hub/camunda-cloud-helm/releases/download/zeebe-zeeqs-helm-1.0.0/zeebe-zeeqs-helm-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-01T19:38:28.35251163Z"
+generated: "2026-12-02T15:52:59.658622302Z"
