@@ -359,6 +359,17 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
+			Name:        "TestEntryNamedPort",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-named-port.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				orchestration := networkPolicyDoc(t, output, "camunda-platform-test-zeebe")
+				rule := orchestration[strings.Index(orchestration, "namespaceSelector"):]
+				require.Contains(t, rule, "- port: metrics\n          protocol: TCP\n")
+			},
+		},
+		{
 			Name: "TestComponentListReplacesGlobal",
 			Values: networkPolicyValues(map[string]string{
 				"connectors.networkPolicy.ingress.allowedNamespaces[0]": "connectors-only",
@@ -410,6 +421,33 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			Verifier: func(t *testing.T, output string, err error) {
 				require.Error(t, err)
 				require.Contains(t, err.Error(), "ports")
+			},
+		},
+		{
+			Name:        "TestFailOnGlobalPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "missing property 'port'")
+			},
+		},
+		{
+			Name:        "TestFailOnComponentPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-component-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "missing property 'port'")
+			},
+		},
+		{
+			Name:        "TestFailOnLegacyWebModelerPortMissing",
+			Values:      networkPolicyValues(nil),
+			ValuesFiles: []string{"testdata/networkpolicy-allowed-legacy-webmodeler-port-missing.yaml"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "ports entry without port")
 			},
 		},
 		{

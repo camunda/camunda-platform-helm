@@ -1447,6 +1447,11 @@ The following values inside your values.yaml need to be set but were not:
         {{- if and (hasKey $entry "ports") (empty $entry.ports) }}
           {{- fail (printf "[camunda][error] %s has an entry with an empty ports list, which would allow every port; omit ports or list at least one port." $key) }}
         {{- end }}
+        {{- range $port := $entry.ports | default list }}
+          {{- if or (not (kindIs "map" $port)) (not $port.port) }}
+            {{- fail (printf "[camunda][error] %s has a ports entry without port, which would allow every port of its protocol; set port on each ports entry." $key) }}
+          {{- end }}
+        {{- end }}
       {{- end }}
     {{- end }}
   {{- end }}
