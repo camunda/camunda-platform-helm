@@ -238,3 +238,44 @@ func TestFormatAndParseRoundTrip(t *testing.T) {
 		t.Errorf("timestamp: got %v, want %v", entry.Timestamp, ts)
 	}
 }
+
+func TestCheckAll_RequeueAfterEviction(t *testing.T) {
+	recorded := time.Now().Add(-2 * time.Hour)
+	contexts := []string{
+		StatusContext("8.10", "eske", "install", "gke"),
+		StatusContext("8.10", "eske", "install", "eks"),
+	}
+	statuses := []commitStatus{
+		{State: "success", Context: contexts[0], Description: FormatDescription("hash_a", recorded)},
+		{State: "success", Context: contexts[1], Description: FormatDescription("hash_a", recorded)},
+	}
+
+	tests := []struct {
+		name     string
+		statuses []commitStatus
+		hash     string
+		ttl      time.Duration
+		want     bool
+	}{
+		{name: "requeued with the same content hash", statuses: statuses, hash: "hash_a", ttl: 24 * time.Hour, want: true},
+		{name: "requeued after the base changed hashed content", statuses: statuses, hash: "hash_b", ttl: 24 * time.Hour, want: false},
+		{name: "requeued after the TTL", statuses: statuses, hash: "hash_a", ttl: time.Hour, want: false},
+		{
+			name: "a later build of the same head recorded another hash",
+			statuses: append([]commitStatus{
+				{State: "success", Context: contexts[1], Description: FormatDescription("hash_b", time.Now())},
+			}, statuses...),
+			hash: "hash_a",
+			ttl:  24 * time.Hour,
+			want: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CheckAll(tc.statuses, contexts, tc.hash, tc.ttl); got != tc.want {
+				t.Errorf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
