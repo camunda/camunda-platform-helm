@@ -99,3 +99,29 @@ The gate logic lives in `gate.go` behind a `ghClient` interface;
 `gh.go` is the production implementation that shells out to the
 `gh` CLI. `gate_test.go` uses a fake client to exercise the state
 machine without touching the GitHub API.
+
+## Merge queue metrics
+
+`cmd/merge-queue-metrics` prints metrics for the `merge_group` runs of
+`Test - Chart Version` (`test-chart-version.yaml`), the workflow that this
+gate waits for, over a window of whole UTC days:
+
+```bash
+cd scripts/integration-tests-gate
+go run ./cmd/merge-queue-metrics --from 2026-11-19 --to 2026-12-02
+```
+
+It needs an authenticated `gh` CLI that can read Actions runs, run jobs and
+pull requests. `--workflow` and `--repo` select another workflow file or
+repository.
+
+| Metric | Source and definition |
+|---|---|
+| runs | `GET /repos/{repo}/actions/runs?event=merge_group&created=<day>`, one query per day, filtered on the workflow path |
+| distinct PRs | PR numbers in the run's `gh-readonly-queue/<base>/pr-<n>-<sha>` head branch; a group of several PRs counts as its last PR |
+| merged PRs, time to merge | GraphQL `mergedAt` and `AddedToMergeQueueEvent` of each distinct PR; time to merge from the first and from the last add before the merge |
+| merge groups per merged PR | runs divided by merged PRs |
+| succeeded / failed / cancelled / other | run `conclusion`; other is every run that is still running or has another conclusion |
+| not-success rate | (failed + cancelled) divided by (succeeded + failed + cancelled) |
+| successful run duration p50 / p90 | `updated_at - created_at` of successful runs, all attempts and queueing included, nearest-rank percentile |
+| runner-minutes | sum of `completed_at - started_at` of every job of every attempt (`jobs?filter=all`), not rounded up per job as billing does |
