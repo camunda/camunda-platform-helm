@@ -261,12 +261,41 @@ func TestCheckAll_RequeueAfterEviction(t *testing.T) {
 		{name: "requeued after the base changed hashed content", statuses: statuses, hash: "hash_b", ttl: 24 * time.Hour, want: false},
 		{name: "requeued after the TTL", statuses: statuses, hash: "hash_a", ttl: time.Hour, want: false},
 		{
-			name: "a later build of the same head recorded another hash",
+			name: "an overlapping build of the same head recorded another hash later",
 			statuses: append([]commitStatus{
 				{State: "success", Context: contexts[1], Description: FormatDescription("hash_b", time.Now())},
 			}, statuses...),
 			hash: "hash_a",
 			ttl:  24 * time.Hour,
+			want: true,
+		},
+		{
+			name: "invalidated after the matching result",
+			statuses: append([]commitStatus{
+				{State: "error", Context: contexts[1], Description: "invalidated"},
+			}, statuses...),
+			hash: "hash_a",
+			ttl:  24 * time.Hour,
+			want: false,
+		},
+		{
+			name: "matching result recorded after an invalidation",
+			statuses: []commitStatus{
+				{State: "success", Context: contexts[0], Description: FormatDescription("hash_a", recorded)},
+				{State: "success", Context: contexts[1], Description: FormatDescription("hash_a", recorded)},
+				{State: "error", Context: contexts[1], Description: "invalidated"},
+			},
+			hash: "hash_a",
+			ttl:  24 * time.Hour,
+			want: true,
+		},
+		{
+			name: "matching result behind another hash has expired",
+			statuses: append([]commitStatus{
+				{State: "success", Context: contexts[1], Description: FormatDescription("hash_b", time.Now())},
+			}, statuses...),
+			hash: "hash_a",
+			ttl:  time.Hour,
 			want: false,
 		},
 	}
