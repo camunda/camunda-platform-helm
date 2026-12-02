@@ -70,3 +70,9 @@ teardown() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"::warning::Cannot read nodes or CSINodes"* ]]
 }
+
+@test "skips without waiting when no CSINode registers the driver" {
+  CSI_DRIVER=ebs.csi.aws.com CSI_TOPOLOGY_TIMEOUT=0 run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"No CSINode registers ebs.csi.aws.com"* ]]
+}

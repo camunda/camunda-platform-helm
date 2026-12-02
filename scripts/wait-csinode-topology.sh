@@ -16,6 +16,7 @@
 # Waits until every schedulable node reports topology keys for a CSI driver in its CSINode.
 # Exits 1 with a list of the nodes still missing them once the timeout expires.
 # Exits 0 with a warning when the caller cannot read nodes or CSINodes.
+# Exits 0 when no CSINode registers the driver, such as on a cluster without that driver.
 #
 # Env vars:
 #   CSI_DRIVER            CSI driver name (default pd.csi.storage.gke.io)
@@ -34,6 +35,7 @@ trap 'rm -rf "$tmp"' EXIT
 missing_nodes() {
   kubectl get nodes -o json > "$tmp/nodes.json" || return 2
   kubectl get csinodes -o json > "$tmp/csinodes.json" || return 2
+  jq -e --arg d "$driver" 'any(.items[].spec.drivers[]?; .name == $d)' "$tmp/csinodes.json" > /dev/null || return 3
   jq -rn --arg d "$driver" --slurpfile n "$tmp/nodes.json" --slurpfile c "$tmp/csinodes.json" '
     $n[0] as $n | $c[0] as $c
     | ([$c.items[]
@@ -49,6 +51,10 @@ deadline=$((SECONDS + timeout))
 while true; do
   rc=0
   missing="$(missing_nodes)" || rc=$?
+  if [[ $rc -eq 3 ]]; then
+    echo "No CSINode registers ${driver}; skipping the topology check."
+    exit 0
+  fi
   if [[ $rc -ne 0 ]]; then
     echo "::warning::Cannot read nodes or CSINodes; skipping the ${driver} topology check."
     exit 0
