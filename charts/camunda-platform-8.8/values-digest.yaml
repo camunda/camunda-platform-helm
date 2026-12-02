@@ -7,7 +7,7 @@ console:
   image:
     repository: camunda/console
     tag: latest
-    digest: "sha256:532d06524542f6a6eed504ac4719b6b7ad667d8d71aac1a3f5f5f385e44ffb72"
+    digest: "sha256:60a1ea9fa3bfa232459a92c181e07be2c25311a95afa31172c7fd1031addce80"
 
 connectors:
   # https://hub.docker.com/r/camunda/connectors-bundle/tags
@@ -33,21 +33,21 @@ webModeler:
     image:
       repository: camunda/web-modeler-restapi
       tag: 8.8
-      digest: "sha256:2dd3d25a113b2cb2a7842ae48014bfee87564b04c66ec2e8ad30c2997e7c578b"
+      digest: "sha256:1c0d442691f3362f6d2cefbf6a7161ce5eb9dec77ac06dd4c8a4f8aef6369637"
 
   # https://hub.docker.com/r/camunda/web-modeler-webapp/tags
   webapp:
     image:
       repository: camunda/web-modeler-webapp
       tag: 8.8
-      digest: "sha256:8eb1c568fca6a48764f8b0744ef08deeb57a3e38511cf94331a908d780d58185"
+      digest: "sha256:347795ef335cc71daefa9e309ed448c9ba8550edd5b5e954603845e9ca917ebb"
 
   # https://hub.docker.com/r/camunda/web-modeler-websockets/tags
   websockets:
     image:
       repository: camunda/web-modeler-websockets
       tag: 8.8
-      digest: "sha256:baacba31529b65359c0c54ae88e720ff0351c32f93e0939f7ebd32cbf6e0e3d9"
+      digest: "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
 
 #
 # Orchestration Cluster
