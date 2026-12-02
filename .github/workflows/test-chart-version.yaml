@@ -122,16 +122,17 @@ jobs:
           range="origin/${BASE_BRANCH#refs/heads/}..HEAD"
           commits=$(git log --format='%an %s' "$range")
           files=$(git diff --name-only "$range")
-          release_commit='^distro-ci\[bot\] chore\(release\): '
+          only() {
+            ! grep -qvE "$1" <<< "$commits" && ! grep -qvE "$2" <<< "$files"
+          }
           release_files='^(\.github/config/release-please/\.release-please-manifest\.json|charts/[^/]+/(Chart\.yaml|CHANGELOG\.md|RELEASE-NOTES\.md)|version-matrix/.+)$'
           # The queue squashes each Renovate PR into one commit that keeps the renovate[bot] author.
-          renovate_commit='^renovate\[bot\] deps: update camunda-platform-(images|digests)\b'
           renovate_files='^charts/(camunda-platform-[^/]+/values[^/]*\.yaml|[^/]+/(README\.md|values[^/]*\.schema\.json)|[^/]+/test/unit/.+/golden/[^/]+\.golden\.yaml)$'
           skip=false
-          for kind in release renovate; do
-            c="${kind}_commit"; f="${kind}_files"
-            if ! grep -qvE "${!c}" <<< "$commits" && ! grep -qvE "${!f}" <<< "$files"; then skip=true; fi
-          done
+          if only '^distro-ci\[bot\] chore\(release\): ' "$release_files" ||
+            only '^renovate\[bot\] deps: update camunda-platform-(images|digests)\b' "$renovate_files"; then
+            skip=true
+          fi
           echo "skip=${skip}" >> "$GITHUB_OUTPUT"
 
       - name: Generate chart versions
