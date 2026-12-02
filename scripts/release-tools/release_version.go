@@ -69,10 +69,8 @@ func runReleaseVersion(args []string) error {
 
 	r := releaseplease.Compute(currentVersion, stillAlpha, trace, chartDir, shortSHA)
 
-	// A computed version that is already tagged would re-mint an immutable
-	// release: fail. A fallback to the already-released Chart.yaml version (no new
-	// version computed) is a no-op build: skip it, unless image overrides ask for
-	// a real build.
+	// For a released version, bump stable image-override builds, fail prerelease
+	// image-override builds and other computed versions, and skip fallback builds.
 	skip := false
 	if failIfReleased {
 		tag := releaseplease.ReleaseTag(chartVersion, r.ReleaseVersion)
@@ -82,7 +80,9 @@ func runReleaseVersion(args []string) error {
 		}
 		switch {
 		case !released:
-		case os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && !r.IsPrerelease:
+		case os.Getenv("HAS_IMAGE_OVERRIDES") == "true" && r.IsPrerelease:
+			return fmt.Errorf("refusing to build: prerelease chart version %s is already released (git tag %s exists); cannot bump prerelease versions for image overrides", r.ReleaseVersion, tag)
+		case os.Getenv("HAS_IMAGE_OVERRIDES") == "true":
 			from := r.ReleaseVersion
 			if err := r.BumpToUnreleasedPatch(shortSHA, func(v string) (bool, error) { return tagExists(releaseplease.ReleaseTag(chartVersion, v)) }); err != nil {
 				return err

@@ -41,9 +41,10 @@ var (
 type Result struct {
 	ReleaseVersion string
 	IsPrerelease   bool
-	Computed       bool
-	DevTag         string
-	ChartMajor     string
+	// Computed also includes versions set by the patch bump.
+	Computed   bool
+	DevTag     string
+	ChartMajor string
 }
 
 // Compute derives the release version, prerelease flag and dev tag.
@@ -101,6 +102,7 @@ func devTag(version, shortSHA string) string { return version + "-dev-" + shortS
 // a fresh immutable version. It sets Computed (release-please never computed
 // this version, but the workflow must still write it into Chart.yaml). A patch
 // bump keeps ChartMajor valid.
+// shortcut: checks only release tags, coordinate with release-please when version drift must be prevented.
 func (r *Result) BumpToUnreleasedPatch(shortSHA string, released func(version string) (bool, error)) error {
 	parts := strings.Split(r.ReleaseVersion, ".")
 	if len(parts) != 3 {
