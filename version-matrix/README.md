@@ -14,9 +14,10 @@ helm search repo camunda/camunda-platform --devel --versions
 
 | Helm Chart | Camunda | Released | Helm CLI | Helm Values | Release Notes |
 |---|---|---|---|---|---|
+| [16.0.0-alpha2](./camunda-8.11/#helm-chart-1600-alpha2) | 8.11.0-alpha2 | _pending_ | [4.3.2](https://github.com/helm/helm/releases/tag/v4.3.2) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/16.0.0-alpha2?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.11-16.0.0-alpha2) |
 | [16.0.0-alpha1](./camunda-8.11/#helm-chart-1600-alpha1) | 8.11.0-alpha1 | 2026-11-03 | [4.3.1](https://github.com/helm/helm/releases/tag/v4.3.1) | [ArtifactHub](https://artifacthub.io/packages/helm/camunda/camunda-platform/16.0.0-alpha1?modal=values) | [Changelog](https://github.com/camunda/camunda-platform-helm/releases/tag/camunda-platform-8.11-16.0.0-alpha1) |
 
-[All 1 chart versions for Camunda 8.11 →](./camunda-8.11/)
+[All 2 chart versions for Camunda 8.11 →](./camunda-8.11/)
 
 ## Camunda 8.10 — Standard support until 2028-04-11
 
