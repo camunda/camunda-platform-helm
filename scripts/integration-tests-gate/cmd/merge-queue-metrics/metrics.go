@@ -19,6 +19,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -98,11 +99,8 @@ func Percentile(ds []time.Duration, p float64) time.Duration {
 		return 0
 	}
 	s := append([]time.Duration(nil), ds...)
-	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
-	idx := int(math.Ceil(p*float64(len(s)))) - 1
-	if idx < 0 {
-		idx = 0
-	}
+	slices.Sort(s)
+	idx := max(int(math.Ceil(p*float64(len(s))))-1, 0)
 	return s[idx]
 }
 

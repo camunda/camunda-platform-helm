@@ -122,9 +122,7 @@ func fetchRunnerMinutes(repo string, runs []Run, workers int) (float64, error) {
 	)
 	ids := make(chan int64)
 	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for id := range ids {
 				jobs, err := fetchJobs(repo, id)
 				mu.Lock()
@@ -134,7 +132,7 @@ func fetchRunnerMinutes(repo string, runs []Run, workers int) (float64, error) {
 				total += JobMinutes(jobs)
 				mu.Unlock()
 			}
-		}()
+		})
 	}
 	for _, r := range runs {
 		ids <- r.ID
