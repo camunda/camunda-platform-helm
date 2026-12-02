@@ -2958,6 +2958,8 @@ optimize:
       oidc:
         ## @param optimize.security.authentication.oidc.clientId can be used to override `global.identity.auth.optimize.clientId`. Set it on the release running Optimize so an Optimize-only release owns its own client without the shared global key.
         clientId: ""
+        ## @param optimize.security.authentication.oidc.clientIdClaim the token claim Optimize reads to classify a bearer token as a machine-to-machine client (Keycloak: client_id). A client token missing this claim is treated as a user and rejected by the public API.
+        clientIdClaim: client_id
         ## @param optimize.security.authentication.oidc.type can be used to override `global.identity.auth.type` for this Optimize release.
         type: ""
         ## @param optimize.security.authentication.oidc.issuer can be used to override `global.identity.auth.issuer` (or `global.identity.auth.publicIssuerUrl`) for this Optimize release. Set it to the exact "iss" claim the provider mints.

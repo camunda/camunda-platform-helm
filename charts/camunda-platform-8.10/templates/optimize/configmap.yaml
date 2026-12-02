@@ -32,6 +32,7 @@ data:
           method: "oidc"
           oidc:
             client-id: {{ include "optimize.authClientId" . | quote }}
+            client-id-claim: {{ .Values.optimize.security.authentication.oidc.clientIdClaim | quote }}
             client-secret: ${VALUES_OPTIMIZE_CLIENT_SECRET:}
             audiences:
               - {{ include "optimize.authClientId" . | quote }}
