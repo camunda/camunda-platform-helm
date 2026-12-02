@@ -1,5 +1,27 @@
 # Changelog
 
+## [16.0.0-alpha2](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.11-16.0.0-alpha1...camunda-platform-8.11-16.0.0-alpha2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **8.10,8.11:** skip the gRPC upstream TLS ingress-nginx warning on openshift-default [ready] ([#7823](https://github.com/camunda/camunda-platform-helm/issues/7823)) ([c974fde](https://github.com/camunda/camunda-platform-helm/commit/c974fde29c74a67ffe36fc899af237fd9ea60392))
+* apply global pullPolicy to optimize migration init container ([#7882](https://github.com/camunda/camunda-platform-helm/issues/7882)) ([42b9ab1](https://github.com/camunda/camunda-platform-helm/commit/42b9ab159aa6b4720a0be521180c6b863fab5c5c))
+* keep the 8.11 connectors headless Service as ClusterIP when connectors.service.type changes ([#7860](https://github.com/camunda/camunda-platform-helm/issues/7860)) ([d64872d](https://github.com/camunda/camunda-platform-helm/commit/d64872d2e30c8fb201e99da6bacd0e7e96a0f5d3))
+* render Optimize client-id-claim so the public API accepts API clients [AlwaysGreen: sm-smoke-e2e] ([#7968](https://github.com/camunda/camunda-platform-helm/issues/7968)) ([834a36f](https://github.com/camunda/camunda-platform-helm/commit/834a36f7f7949c5a1d73136afa20e7fd434f8291))
+
+
+### Documentation
+
+* correct the legacy exporter removal procedure in the chart READMEs ([#7900](https://github.com/camunda/camunda-platform-helm/issues/7900)) ([fcfe3f1](https://github.com/camunda/camunda-platform-helm/commit/fcfe3f1a98ea84bb837a6524c97789c7bcd8ef68))
+
+
+### Dependencies
+
+* sync 8.7 image tags with the released 12.14.4 chart ([#7975](https://github.com/camunda/camunda-platform-helm/issues/7975)) ([dfe8375](https://github.com/camunda/camunda-platform-helm/commit/dfe8375113be1777b8a2c725bf0f4e458d804e0d))
+* update camunda/camunda 8.11-SNAPSHOT digest to 3dc60b9 ([#7931](https://github.com/camunda/camunda-platform-helm/issues/7931)) ([abf30d5](https://github.com/camunda/camunda-platform-helm/commit/abf30d59a44c28091e14b3fec5b528c765c7b484))
+* update golang to v1.27.4 ([#7923](https://github.com/camunda/camunda-platform-helm/issues/7923)) ([856feb8](https://github.com/camunda/camunda-platform-helm/commit/856feb8927a4ae1680c0014adbf10102c09cd204))
+
 ## [16.0.0-alpha1](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.11-16.0.0-alpha0...camunda-platform-8.11-16.0.0-alpha1) (2026-11-03)
 
 
