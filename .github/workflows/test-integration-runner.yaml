@@ -630,6 +630,12 @@ jobs:
           harbor_login
           echo "TEST_CHART_VERSION=${INPUTS_HELMCHARTVERSION}" >> "$GITHUB_ENV"
 
+      - name: Cluster Setup - Wait for CSI node topology
+        if: inputs.flow == 'install'
+        env:
+          CSI_TOPOLOGY_TIMEOUT: "300"
+        run: ./scripts/wait-csinode-topology.sh
+
       - name: Helm - Install - 🌟 Install Camunda chart 🌟
         # For upgrade flows, the upgrade job runs the full two-step orchestration
         # (install previous version + upgrade to current) via deploy-camunda matrix run.
@@ -1050,6 +1056,11 @@ jobs:
 
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
           harbor_login
+
+      - name: Cluster Setup - Wait for CSI node topology
+        env:
+          CSI_TOPOLOGY_TIMEOUT: "300"
+        run: ./scripts/wait-csinode-topology.sh
 
       - name: Helm - Upgrade - 🌟 Upgrade Camunda chart 🌟
         env:
