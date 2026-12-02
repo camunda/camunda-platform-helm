@@ -346,6 +346,7 @@ jobs:
     needs: [init]
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'merge_group' && fromJSON(vars.MERGE_QUEUE_INTEGRATION_MAX_PARALLEL || '30') || 256 }}
       matrix: ${{ fromJson(needs.init.outputs.matrix) }}
     permissions:
       contents: read
