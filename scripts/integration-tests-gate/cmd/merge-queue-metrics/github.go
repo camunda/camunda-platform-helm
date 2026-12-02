@@ -30,7 +30,7 @@ const runsSearchCap = 1000
 
 func gh(args ...string) ([]byte, error) {
 	var err error
-	for attempt := 1; attempt <= 4; attempt++ {
+	for attempt := 1; attempt <= 6; attempt++ {
 		cmd := exec.Command("gh", args...)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout = &stdout
@@ -93,6 +93,26 @@ func fetchRuns(repo, workflow string, from, to time.Time) ([]Run, error) {
 	return runs, nil
 }
 
+func fetchJobs(repo string, runID int64) ([]Job, error) {
+	var jobs []Job
+	for page := 1; ; page++ {
+		out, err := gh("api",
+			fmt.Sprintf("repos/%s/actions/runs/%d/jobs?filter=all&per_page=100&page=%d", repo, runID, page),
+			"--jq", ".jobs[] | {started_at, completed_at}")
+		if err != nil {
+			return nil, err
+		}
+		pageJobs, err := decodeLines[Job](out)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, pageJobs...)
+		if len(pageJobs) < 100 {
+			return jobs, nil
+		}
+	}
+}
+
 func fetchRunnerMinutes(repo string, runs []Run, workers int) (float64, error) {
 	var (
 		mu       sync.Mutex
@@ -106,13 +126,7 @@ func fetchRunnerMinutes(repo string, runs []Run, workers int) (float64, error) {
 		go func() {
 			defer wg.Done()
 			for id := range ids {
-				out, err := gh("api", "--paginate",
-					fmt.Sprintf("repos/%s/actions/runs/%d/jobs?filter=all&per_page=100", repo, id),
-					"--jq", ".jobs[] | {started_at, completed_at}")
-				var jobs []Job
-				if err == nil {
-					jobs, err = decodeLines[Job](out)
-				}
+				jobs, err := fetchJobs(repo, id)
 				mu.Lock()
 				if err != nil && firstErr == nil {
 					firstErr = err

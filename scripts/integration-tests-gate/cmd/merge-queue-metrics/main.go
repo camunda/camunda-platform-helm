@@ -61,7 +61,7 @@ func run(args []string) error {
 		}
 		timelines = append(timelines, tl)
 	}
-	runnerMinutes, err := fetchRunnerMinutes(*repo, runs, 8)
+	runnerMinutes, err := fetchRunnerMinutes(*repo, runs, 4)
 	if err != nil {
 		return err
 	}
