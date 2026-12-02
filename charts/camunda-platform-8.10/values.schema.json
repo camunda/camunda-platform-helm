@@ -6483,6 +6483,11 @@
                                             "description": "can be used to override `global.identity.auth.optimize.clientId`. Set it on the release running Optimize so an Optimize-only release owns its own client without the shared global key.",
                                             "default": ""
                                         },
+                                        "clientIdClaim": {
+                                            "type": "string",
+                                            "description": "the token claim Optimize reads to classify a bearer token as a machine-to-machine client (Keycloak: client_id). A client token missing this claim is treated as a user and rejected by the public API.",
+                                            "default": "client_id"
+                                        },
                                         "type": {
                                             "type": "string",
                                             "description": "can be used to override `global.identity.auth.type` for this Optimize release.",
