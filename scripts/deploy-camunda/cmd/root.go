@@ -248,9 +248,11 @@ func runDeploy(cmd *cobra.Command, _ []string) error {
 	defer stop()
 	if compactOutput {
 		printDeployPlan(os.Stdout, &flags)
-	} else {
-		format.PrintFlags(cmd.Flags())
+		return runQuietly(ctx, os.Stdout, orDefault(flags.Deployment.Release, flags.Deployment.Scenario), flags.Deployment.Namespace, func(ctx context.Context) error {
+			return deploy.Execute(ctx, &flags)
+		})
 	}
+	format.PrintFlags(cmd.Flags())
 	return deploy.Execute(ctx, &flags)
 }
 
