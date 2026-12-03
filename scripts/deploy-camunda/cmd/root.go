@@ -449,6 +449,7 @@ func Execute() error {
 	rootCmd.AddCommand(newVersionCommand())
 	rootCmd.AddCommand(newAcceptanceCommand())
 	rootCmd.AddCommand(newCatalogueListCommand())
+	rootCmd.AddCommand(newDeployCommand(rootCmd))
 
 	err := rootCmd.Execute()
 	if err != nil {
