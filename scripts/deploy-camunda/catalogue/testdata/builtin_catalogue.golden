@@ -3175,7 +3175,6 @@
       - identity:keycloak
       - persistence:elasticsearch
       - feature:enterprise
-      - feature:keycloak-admin-audience-off
     requires:
       - slot: platform
         oneOf:
@@ -3577,7 +3576,6 @@
       - identity:keycloak
       - persistence:elasticsearch
       - feature:enterprise
-      - feature:keycloak-admin-audience-off
     requires:
       - slot: platform
         oneOf:
@@ -4580,7 +4578,6 @@
       - identity:keycloak
       - persistence:elasticsearch
       - feature:enterprise
-      - feature:keycloak-admin-audience-off
     requires:
       - slot: platform
         oneOf:
