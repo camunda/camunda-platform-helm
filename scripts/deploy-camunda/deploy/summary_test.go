@@ -84,11 +84,37 @@ func TestDeploymentSummaryPrintsAccessInstructions(t *testing.T) {
 			"http://localhost:8080/orchestration/tasklist",
 			"http://localhost:8080/orchestration/v2",
 			"localhost:26500",
-			"integration-test-credentials",
-			"identity-user-password",
+			"user: demo",
+			"orchestration.security.initialization.users",
 		} {
+			if terminal && want == "user: demo" {
+				continue
+			}
 			require.Contains(t, output.String(), want)
 		}
+		for _, unwanted := range []string{"integration-test-credentials", "get secret", "base64", "--context"} {
+			require.NotContains(t, output.String(), unwanted)
+		}
+		require.NotRegexp(t, `(?i)password\W+demo`, output.String())
+	}
+}
+
+func TestDeploymentSummaryAccessPortForwardUsesKubeContext(t *testing.T) {
+	result := &ScenarioResult{Namespace: "ns", Release: "integration"}
+	flags := &config.RuntimeFlags{}
+	flags.Test.KubeContext = "kind-demo"
+
+	for _, terminal := range []bool{false, true} {
+		originalIsTerminal := isTerminal
+		isTerminal = func(uintptr) bool { return terminal }
+		t.Cleanup(func() { isTerminal = originalIsTerminal })
+
+		var output bytes.Buffer
+		require.NoError(t, logging.Setup(logging.Options{Writer: &output, ColorEnabled: false}))
+
+		printDeploymentSummary(result, flags)
+
+		require.Contains(t, output.String(), "kubectl --context kind-demo port-forward -n ns svc/integration-zeebe-gateway 8080:8080 26500:26500")
 	}
 }
 
