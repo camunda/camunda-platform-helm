@@ -1,0 +1,11 @@
+prometheusServiceMonitor:
+  enabled: false
+global:
+  ingress:
+    enabled: false
+orchestration:
+  ingress:
+    grpc:
+      enabled: false
+optimize:
+  enabled: false
