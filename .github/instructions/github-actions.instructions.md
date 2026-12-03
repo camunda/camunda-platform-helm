@@ -106,9 +106,12 @@ fails with "is not on main branch", use the dev tag of the last `main` build.
 - Build Dev runs the steps behind `HAS_IMAGE_OVERRIDES` only when the run sets an `*-image-tag` input.
   If you change one of these steps, set one input, for example
   `-f orchestration-image-tag=<tag from values.yaml>`.
-- A dry run of `chart-release-public.yaml` skips the `post-release` and `ensure-release-pr-merges`
-  jobs. A dry run cannot test a change in these jobs. Tell the user. Do not mark the PR ready
-  until the user gives a test plan.
+- A dry run of `chart-release-public.yaml` skips the `post-release` job. A dry run cannot test a
+  change in this job. Tell the user. Do not mark the PR ready until the user gives a test plan.
+- `post-release` starts `chart-release-pr-merge.yaml`. To test a change in that workflow after it is
+  on `main`, run it on the branch for a merged release-please PR:
+  `gh workflow run chart-release-pr-merge.yaml --ref <branch> -f pr-number=<PR> -f chart-version=<version>`.
+  The shepherd step reports `merged` on its first poll and sends no Slack message.
 - If a release workflow has a `dry-run` input, always test it with `dry-run=true`. Never test it
   with `dry-run=false`.
 
