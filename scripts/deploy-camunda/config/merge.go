@@ -21,7 +21,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"scripts/camunda-core/pkg/logging"
 )
+
+// DefaultRelease is the Helm release name a deploy uses when -r/--release is not set.
+const DefaultRelease = "integration"
 
 // DebugConfig holds debug configuration for a component.
 type DebugConfig struct {
@@ -465,7 +470,8 @@ func Validate(flags *RuntimeFlags, cfgRes ...*ConfigResolution) error {
 		return missingFieldError("namespace not set", "namespace", "-n/--namespace", res)
 	}
 	if strings.TrimSpace(flags.Deployment.Release) == "" {
-		return missingFieldError("release not set", "release", "-r/--release", res)
+		flags.Deployment.Release = DefaultRelease
+		logging.Logger.Warn().Str("release", DefaultRelease).Msg("-r/--release not set; the release is named " + DefaultRelease)
 	}
 
 	if strings.TrimSpace(flags.Deployment.Scenario) == "" {

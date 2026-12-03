@@ -182,8 +182,9 @@ How the pieces fit, checked against the code:
 - `--ingress-hostname` is still needed: `values/base.yaml` uses
   `$CAMUNDA_HOSTNAME`, and the values step fails without it. Any name works,
   because the preset turns off the ingresses.
-- `-r/--release` is required (`config/merge.go:468`), but a single-scenario
-  deploy always uses the release name `integration` (`deploy/scenario.go:153`).
+- `-r/--release` is optional: without it the deploy warns and names the
+  release `integration`. A single-scenario deploy always uses the release name
+  `integration` (`deploy/scenario.go:153`).
 
 What has been seen and what is only inferred:
 
