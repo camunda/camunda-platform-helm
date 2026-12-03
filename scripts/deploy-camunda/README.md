@@ -862,7 +862,13 @@ reason. Two guards produce this:
   When the same container reports `ErrImagePull`/`ImagePullBackOff` with a
   `not found` / `manifest unknown` registry message on two consecutive
   polls, the wait is aborted and the error names the pod, container and
-  image.
+  image. A pod `Unschedulable` is terminal only once the cluster
+  autoscaler reports `NotTriggerScaleUp` for it; on a cluster without an
+  autoscaler (kind, for example) it waits for the Helm timeout. Pass
+  `--fail-on-unschedulable` to abort after 4 consecutive polls (about 1
+  minute) of the same pod `Unschedulable`, unless its latest autoscaler event
+  is `TriggeredScaleUp`. The error names the pod, the `Unschedulable` reason
+  and the scheduler message.
 
 Auth failures are *not* treated as terminal — they are covered by the
 credential preflight and a retry can still fix them.

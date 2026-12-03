@@ -193,6 +193,44 @@ func terminalUnschedulable(pod *corev1.Pod, verdicts map[string]autoscalerVerdic
 	return nil, false
 }
 
+// stuckUnschedulable reports an Unschedulable pod without an autoscaler
+// refusal. A pod whose latest autoscaler verdict is TriggeredScaleUp is skipped.
+func stuckUnschedulable(pod *corev1.Pod, verdicts map[string]autoscalerVerdict) (*PodFailure, bool) {
+	if verdict, ok := verdicts[pod.Name]; ok && verdict.reason == reasonTriggeredScaleUp {
+		return nil, false
+	}
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type != corev1.PodScheduled || condition.Status != corev1.ConditionFalse {
+			continue
+		}
+		if condition.Reason != corev1.PodReasonUnschedulable {
+			continue
+		}
+		return &PodFailure{
+			Pod:     pod.Name,
+			Reason:  condition.Reason,
+			Message: strings.TrimSpace(condition.Message) + "; no cluster autoscaler scale-up pending (--fail-on-unschedulable)",
+		}, true
+	}
+	return nil, false
+}
+
+// firstStuckUnschedulable returns the stuck Unschedulable failure of the
+// alphabetically first affected pod.
+func firstStuckUnschedulable(pods *corev1.PodList, verdicts map[string]autoscalerVerdict) terminalPodFailure {
+	var chosen *PodFailure
+	for i := range pods.Items {
+		failure, ok := stuckUnschedulable(&pods.Items[i], verdicts)
+		if ok && (chosen == nil || failure.Pod < chosen.Pod) {
+			chosen = failure
+		}
+	}
+	if chosen == nil {
+		return nil
+	}
+	return chosen
+}
+
 // terminalPodStateFailure runs the detectors in a fixed order so a pod with more
 // than one problem always reports the same one, keeping the streak key stable
 // across polls.

@@ -433,6 +433,7 @@ func executeDeployment(ctx context.Context, prepared *PreparedScenario, flags *c
 		Wait:                   true,
 		Atomic:                 false, // Intentionally not atomic: failed pods must stay alive for post-failure diagnostics. Namespace cleanup handles teardown.
 		Timeout:                time.Duration(timeoutMinutes) * time.Minute,
+		FailOnUnschedulable:    flags.Deployment.FailOnUnschedulable,
 		ValuesFiles:            prepared.ValuesFiles,
 		EnsureDockerRegistry:   flags.Docker.EnsureDockerRegistry,
 		SkipDependencyUpdate:   flags.Chart.SkipDependencyUpdate,

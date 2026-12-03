@@ -64,6 +64,8 @@ type DeploymentFlags struct {
 	ImageOverrides []string
 	// AllowDigestShadow keeps a pinned digest when a later layer changes only registry/repository.
 	AllowDigestShadow bool
+	// FailOnUnschedulable aborts the Helm wait on a pod stuck Unschedulable without an autoscaler refusal.
+	FailOnUnschedulable bool
 	// Extra helm arguments for advanced use cases (e.g., upgrade flows).
 	// These are appended to the helm command after all other arguments.
 	ExtraHelmArgs []string
