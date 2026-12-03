@@ -769,19 +769,30 @@ func checkClusterPrereqs(ctx context.Context, kubeContext string, needs clusterN
 		}
 	}
 	if needs.ServiceMonitor {
-		checks = append(checks, crdCheck(ctx, probe, "monitoring.coreos.com", "ServiceMonitor", StatusFail,
-			"prometheusServiceMonitor.enabled is true, so helm install fails",
-			"install the Prometheus Operator CRDs (kube-prometheus-stack), or pass --extra-values with prometheusServiceMonitor.enabled: false"))
+		checks = append(checks, crdCheck(ctx, probe, crdRequirement{
+			group: "monitoring.coreos.com", kind: "ServiceMonitor", missingStatus: StatusFail,
+			impact:      "prometheusServiceMonitor.enabled is true, so helm install fails",
+			remediation: "install the Prometheus Operator CRDs (kube-prometheus-stack), or pass --extra-values with prometheusServiceMonitor.enabled: false",
+		}))
 	}
 	if needs.ExternalSecret {
-		checks = append(checks, crdCheck(ctx, probe, "external-secrets.io", "ExternalSecret", StatusWarn,
-			"external secrets are enabled; the deploy will skip them and TLS/infra credentials must be created by hand",
-			"install External Secrets Operator, or disable external secrets and provide the secrets yourself"))
+		checks = append(checks, crdCheck(ctx, probe, crdRequirement{
+			group: "external-secrets.io", kind: "ExternalSecret", missingStatus: StatusWarn,
+			impact:      "external secrets are enabled; the deploy will skip them and TLS/infra credentials must be created by hand",
+			remediation: "install External Secrets Operator, or disable external secrets and provide the secrets yourself",
+		}))
 	}
 	return checks
 }
 
-func crdCheck(ctx context.Context, probe clusterProbe, group, kind string, missingStatus CheckStatus, impact, remediation string) Check {
+type crdRequirement struct {
+	group, kind         string
+	missingStatus       CheckStatus
+	impact, remediation string
+}
+
+func crdCheck(ctx context.Context, probe clusterProbe, req crdRequirement) Check {
+	group, kind := req.group, req.kind
 	name := clusterCheckPrefix + "CRD " + kind
 	found, err := probe.HasCRD(ctx, group, kind)
 	switch {
@@ -790,7 +801,7 @@ func crdCheck(ctx context.Context, probe clusterProbe, group, kind string, missi
 	case found:
 		return Check{Name: name, Status: StatusOK, Detail: kind + "." + group + " installed"}
 	default:
-		return Check{Name: name, Status: missingStatus, Detail: fmt.Sprintf("%s.%s CRD not installed; %s", kind, group, impact), Remediation: remediation}
+		return Check{Name: name, Status: req.missingStatus, Detail: fmt.Sprintf("%s.%s CRD not installed; %s", kind, group, req.impact), Remediation: req.remediation}
 	}
 }
 
