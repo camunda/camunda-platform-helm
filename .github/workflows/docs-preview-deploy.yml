@@ -65,14 +65,24 @@ jobs:
           private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
+      - name: Reject Jekyll front matter
+        run: |
+          set -euo pipefail
+          files=$(find preview -type f -exec awk 'FNR == 1 && /^---[[:space:]]*$/ { print FILENAME } { nextfile }' {} +)
+          if [ -n "${files}" ]; then
+            echo "::error::GitHub Pages would run these preview files through Jekyll: ${files}"
+            exit 1
+          fi
+
       - name: Deploy PR preview
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
-          github_token: ${{ steps.generate-github-token.outputs.token }}
-          publish_dir: ./preview
-          destination_dir: camunda-platform-helm/pr-preview/pr-${{ env.PR_NUMBER }}
-          enable_jekyll: true
-          full_commit_message: "chore(ci): deploy the docs preview of PR ${{ env.PR_NUMBER }}"
+          token: ${{ steps.generate-github-token.outputs.token }}
+          branch: gh-pages
+          folder: preview
+          target-folder: camunda-platform-helm/pr-preview/pr-${{ env.PR_NUMBER }}
+          commit-message: "chore(ci): deploy the docs preview of PR ${{ env.PR_NUMBER }}"
+          force: false
 
       - name: Comment preview URL
         env:
