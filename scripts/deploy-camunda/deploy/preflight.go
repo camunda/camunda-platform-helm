@@ -145,8 +145,12 @@ func Preflight(ctx context.Context, flags *config.RuntimeFlags, opts PreflightOp
 		r.Checks = append(r.Checks, checkPinnedImages(ctx, resolvedScenarioValues(flags)))
 	}
 	if !opts.SkipClusterPrereqs && !flags.Deployment.RenderTemplates {
-		files := append(resolvedScenarioValues(flags), flags.Deployment.ExtraValues...)
-		needs := scenarioClusterNeeds(files, flags.Deployment.ExtraHelmSets, flags.Secrets.ExternalSecrets)
+		docs := readValuesFiles(resolvedScenarioValues(flags))
+		if preset, ok := localPresets[flags.Deployment.LocalPreset]; ok {
+			docs = append(docs, preset)
+		}
+		docs = append(docs, readValuesFiles(flags.Deployment.ExtraValues)...)
+		needs := scenarioClusterNeedsFromDocs(docs, flags.Deployment.ExtraHelmSets, flags.Secrets.ExternalSecrets)
 		r.Checks = append(r.Checks, checkClusterPrereqs(ctx, flags.Test.KubeContext, needs)...)
 	}
 
@@ -675,13 +679,23 @@ func (n clusterNeeds) empty() bool {
 // prometheusServiceMonitor.enabled value (last file wins, then --set) from
 // the values files a deploy composes. Unreadable files are skipped.
 func scenarioClusterNeeds(files []string, sets map[string]string, externalSecrets bool) clusterNeeds {
+	return scenarioClusterNeedsFromDocs(readValuesFiles(files), sets, externalSecrets)
+}
+
+func readValuesFiles(files []string) [][]byte {
+	var docs [][]byte
+	for _, f := range files {
+		if data, err := os.ReadFile(f); err == nil {
+			docs = append(docs, data)
+		}
+	}
+	return docs
+}
+
+func scenarioClusterNeedsFromDocs(docs [][]byte, sets map[string]string, externalSecrets bool) clusterNeeds {
 	needs := clusterNeeds{ExternalSecret: externalSecrets}
 	seen := map[[2]string]struct{}{}
-	for _, f := range files {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
+	for _, data := range docs {
 		var doc map[string]any
 		if yaml.Unmarshal(data, &doc) != nil {
 			continue

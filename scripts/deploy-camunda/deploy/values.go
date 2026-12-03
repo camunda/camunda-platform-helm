@@ -716,7 +716,10 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		scenarioFiles = legacyVals[len(processedCommonFiles):]
 	}
 
-	extraValues := flags.Deployment.ExtraValues
+	extraValues, err := extraValuesWithLocalPreset(flags, tempDir)
+	if err != nil {
+		return nil, err
+	}
 	if len(flags.Deployment.ImageOverrides) > 0 {
 		overridesFile, overrideErr := writeImageOverrides(flags.Deployment.ImageOverrides, flags.Chart.ChartPath, tempDir)
 		if overrideErr != nil {
