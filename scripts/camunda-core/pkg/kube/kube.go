@@ -660,6 +660,18 @@ func (c *Client) DeleteNamespace(ctx context.Context, namespace string) error {
 	})
 }
 
+// HasNodeWithLabel reports whether at least one node carries key=value.
+func (c *Client) HasNodeWithLabel(ctx context.Context, key, value string) (bool, error) {
+	nodes, err := c.clientset.CoreV1().Nodes().List(ctx, metav1.ListOptions{
+		LabelSelector: key + "=" + value,
+		Limit:         1,
+	})
+	if err != nil {
+		return false, fmt.Errorf("failed to list nodes: %w", err)
+	}
+	return len(nodes.Items) > 0, nil
+}
+
 func (c *Client) HasCRD(ctx context.Context, group, kind string) (bool, error) {
 	_, apiResourceLists, err := c.discoveryClient.ServerGroupsAndResources()
 	if err != nil {
