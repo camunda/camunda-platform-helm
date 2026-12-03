@@ -103,6 +103,9 @@ func runFailFastPreflight(ctx context.Context, flags *config.RuntimeFlags) error
 		SkipKubeReachability: true,
 	})
 	if report.OK() {
+		if warnings := report.clusterWarnings(); warnings != "" {
+			logging.Logger.Warn().Msgf("preflight cluster warnings:\n%s", warnings)
+		}
 		return nil
 	}
 
