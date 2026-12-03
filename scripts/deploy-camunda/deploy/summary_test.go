@@ -25,18 +25,20 @@ import (
 )
 
 func TestDeploymentSummariesDoNotOutputCredentials(t *testing.T) {
+	const sentinel = "s3ntinel-secret-value"
 	result := &ScenarioResult{
 		Scenario:  "canary",
 		Namespace: "canary-namespace",
 		Release:   "canary-release",
 	}
-	flags := &config.RuntimeFlags{}
+	flags := &config.RuntimeFlags{Docker: config.DockerFlags{DockerPassword: sentinel, DockerHubPassword: sentinel}}
 
 	for _, testCase := range []struct {
-		name  string
-		print func()
+		name      string
+		print     func()
+		hasAccess bool
 	}{
-		{name: "single scenario", print: func() { printDeploymentSummary(result, flags) }},
+		{name: "single scenario", print: func() { printDeploymentSummary(result, flags) }, hasAccess: true},
 		{name: "multiple scenarios", print: func() { printMultiScenarioSummary([]*ScenarioResult{result}, flags) }},
 	} {
 		for _, terminal := range []bool{false, true} {
@@ -51,10 +53,54 @@ func TestDeploymentSummariesDoNotOutputCredentials(t *testing.T) {
 				testCase.print()
 
 				require.Contains(t, output.String(), "canary-namespace")
+				require.NotContains(t, output.String(), sentinel)
+				if testCase.hasAccess {
+					return
+				}
 				require.NotContains(t, output.String(), "credential")
 				require.NotContains(t, output.String(), "password")
 				require.NotContains(t, output.String(), "secret")
 			})
 		}
 	}
+}
+
+func TestDeploymentSummaryPrintsAccessInstructions(t *testing.T) {
+	result := &ScenarioResult{Scenario: "canary", Namespace: "canary-namespace", Release: "integration"}
+
+	for _, terminal := range []bool{false, true} {
+		originalIsTerminal := isTerminal
+		isTerminal = func(uintptr) bool { return terminal }
+		t.Cleanup(func() { isTerminal = originalIsTerminal })
+
+		var output bytes.Buffer
+		require.NoError(t, logging.Setup(logging.Options{Writer: &output, ColorEnabled: false}))
+
+		printDeploymentSummary(result, &config.RuntimeFlags{})
+
+		for _, want := range []string{
+			"kubectl port-forward -n canary-namespace svc/integration-zeebe-gateway 8080:8080 26500:26500",
+			"http://localhost:8080/orchestration/operate",
+			"http://localhost:8080/orchestration/tasklist",
+			"http://localhost:8080/orchestration/v2",
+			"localhost:26500",
+			"integration-test-credentials",
+			"identity-user-password",
+		} {
+			require.Contains(t, output.String(), want)
+		}
+	}
+}
+
+func TestPlainDeploymentSummaryKeepsExistingLinesFirst(t *testing.T) {
+	originalIsTerminal := isTerminal
+	isTerminal = func(uintptr) bool { return false }
+	t.Cleanup(func() { isTerminal = originalIsTerminal })
+
+	var output bytes.Buffer
+	require.NoError(t, logging.Setup(logging.Options{Writer: &output, ColorEnabled: false}))
+
+	printDeploymentSummary(&ScenarioResult{Namespace: "ns", Release: "integration", KeycloakRealm: "r", OptimizeIndexPrefix: "o", OrchestrationIndexPrefix: "c"}, &config.RuntimeFlags{})
+
+	require.Contains(t, output.String(), "deployment: success\nnamespace: ns\nrealm: r\noptimizeIndexPrefix: o\norchestrationIndexPrefix: c\naccess:\n")
 }
