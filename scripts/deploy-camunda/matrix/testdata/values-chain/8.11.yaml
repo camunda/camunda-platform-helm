@@ -17,8 +17,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: a13e98b7a207d9225a44a35de0c34a32cbc0b7af23d4c46cfbf6e50d3d79aae5
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 411bdcb9ab9235bd28a431cc057f883645865ce139282ccdabc75ac05f26bc37
 - entry: estls/orchestration-tls/install/gke
   selection:
     identity: keycloak
@@ -40,8 +40,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 8de513ce3326e29d692511273997f1a32420884a3f455bf1cbe1729cd03a6392
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 63b651a15669dce408601d81b3bf559b218dbb500c93a1431b7b131de516bc06
 - entry: estlr/orchestration-tls-rest/install/gke
   selection:
     identity: keycloak
@@ -63,8 +63,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 09540dc9ec91436c27db2797e15bdd24c01207aa788fbdb1575f50d61c685669
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 6c49fed873171d834ff26e8f02ce2480edccd0e56eb66bd8839e8f757d3a2d0f
 - entry: estlc/orchestration-tls-rest-appconfig/install/gke
   selection:
     identity: keycloak
@@ -86,8 +86,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 066da5e6a394f5939474a60d93ed0800478da1ebce6d01ccc01e65501526d76b
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: bb82241926648ef2bfc1162f1fb0c1f1e0c3ac521e5a27d56d2e061f97c76f7d
 - entry: cotls/connectors-tls/install/gke
   selection:
     identity: keycloak
@@ -109,8 +109,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 1cc80b7c29e89ee7762b551f94c33f5411238ec32c3dc9f2caac5c0d1ee4a133
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 0b27a168af959e697631049f7408590b4f690b9ef5fd520fd3ea5f80cf3d3883
 - entry: optls/optimize-tls/install/gke
   selection:
     identity: keycloak
@@ -132,8 +132,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: a12c9abfb9cdb1447901a63f234d69dc108d9c25a4d7426d0836be6c19abe314
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 31728803376c2424a8a6b7420e4ee5146b91bbdc20c82fe037e6e211320ef39d
 - entry: oske/opensearch/install/gke
   selection:
     identity: keycloak
@@ -153,8 +153,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: b17a672a7d4e03daa1d8c395a18fc907b7b1dbedfe4732bd56024df7a791a9c4
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 1206e573f4d0d7a707d06c7db05f8eb24808409d97bd85bcb8b00fb6aaada47f
 - entry: osss/opensearch-self-signed/install/gke
   selection:
     identity: keycloak
@@ -174,8 +174,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 580350461f9ee69d7db7351af57eca226c7592dcd09a34ead1a6f4c1953f1187
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 3518f4755837f710ce5b671cbfd8fa03e419e9f41e169391122cff9d306af135
 - entry: osot/opensearch-self-signed-os-trust/install/gke
   selection:
     identity: keycloak
@@ -195,8 +195,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 85a9d91431b8f6609ca1af6524cf84632a8ff21a25e5268dfa8ca0886eae3b84
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 25e8ab1e143fb93bbe63c7a07f00d670a4a27b3592a2f86cbbfcc8360ca4584c
 - entry: esoi/oidc/install/gke
   selection:
     identity: oidc
@@ -220,8 +220,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: b2570b88671d28ce94239329435afc8952f94ca77a5c7387c3c49614dd965be0
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 3777dfb629d16a8401e84ce2b299d6629e7484085c75661bfc71d0a3d606c243
 - entry: esoid/oidc-defaults/install/gke
   selection:
     identity: oidc
@@ -243,8 +243,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: dd118f26bb49ca340c28826ae8057583057f382f30b7021f22d2f1a76b905b22
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 188394a8da90f52aba4eb6c4821cbad4554c4e475ac6ff304ea2beff87776856
 - entry: esa0/auth0/install/gke
   selection:
     identity: auth0
@@ -266,8 +266,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: a62ace2c90bf42693224633644a278f30d3e7734e26ca5ddf23b2419bdafd062
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: bed5c116deb5820ab42478218a771db1492c56cdd25e3df3f79e3ee14f2bed2c
 - entry: ocen/orchestration-entra/install/gke
   selection:
     identity: oidc
@@ -289,8 +289,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 56e11fcdd98e7e2453366a688526c6e251948c006cb4d6555b2d96b12f555284
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: be4d69411518867316b9d372cc65979f5c9fc1625949dbaf6a299750dc640e13
 - entry: kemt/keycloak-mt/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -312,8 +312,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 03c1ecce5531e925f5e15a99c349a6ceeaa92e6214d04363bedb1a5deb4d7eb3
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 5e7eab5f587fc449c84ce81568fde9e76e4867b08599587c51223a25f1d3bb24
 - entry: kerba/keycloak-rba/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -335,8 +335,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: eaaa458c867ef07e5d087809dcac7ed33791d3d7b168f42e48ac937903abced1
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: f2a95cb759811b9e52abb0c360bf60af3765174967ba8a1a3fe8067beb50af2b
 - entry: gatkc/gateway-keycloak/install/gke
   selection:
     identity: keycloak
@@ -358,8 +358,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 1a6134654908923b6ee0b5e4d91d26920287221f2f1d0e9725e51b6f1f43cbfa
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: f4e1027c1009f16b808018d83247c30b9fc0e790c2b8bf3428d217d145472b4d
 - entry: esarm/elasticsearch-arm/install/gke
   selection:
     identity: keycloak
@@ -381,8 +381,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 0f9d9c85498d924b2d4073c033b9cc26c04a420925dc6e5c8bed377fb971b78a
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: ff106cacd8b72e30f261a24a4fe52e2b03d6af91a6d61a43029beee0b60fa066
 - entry: nosec/noSecondaryStorage/install/gke
   selection:
     identity: keycloak
@@ -404,8 +404,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 24fd5491acc085171d2cb3fab6eaaa8c031e34b87f94a246ec7f219d46820212
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: b5bf2912e679eff503dfa7b0b3be3a4a9d9bf2bf82b07b2de24286e7dd838bb7
 - entry: docstr/documentstore/install/eks
   selection:
     identity: keycloak
@@ -429,8 +429,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 9fa40979f28498d2e16f97d27b4c62b87598185a0b3d5f0cfffa46c07f212317
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: a7584a618bfc26fa1865d5b16005ba11adaaa5bb18680f7e4822b40e6217c20b
 - entry: docs3/documentstore-s3-compatible/install/gke
   selection:
     identity: basic
@@ -452,8 +452,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 1d5b7722f7862d73d7cf086398420918d227f90266424dadeca5c22b7b6a5002
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 3b37733b1cc1ae5a4f009709f4776fa9ca1d6d209394c265adf28c94ec59efbd
 - entry: secfl/secretstore-file/install/gke
   selection:
     identity: basic
@@ -475,8 +475,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: fc3646deb993a65f6f473e146b23bb3634fb6969045ce596dbc163eb973b830c
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 444769ded751665957f936c308ce5cad253861e45c94a91977a587e0066047ac
 - entry: secgc/secretstore-gcp/install/gke
   selection:
     identity: basic
@@ -498,8 +498,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 9d856e571a5e9f09af19d0d14f49506e6f594f82ab28866479bf384509a4fe49
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 223aae5e8f60b8ec91239b544bbe015cb18248c3b15f8e4e157a212dd8c45508
 - entry: rdbss/rdbms-self-signed/install/gke
   selection:
     identity: keycloak
@@ -519,8 +519,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 586bffa83ff7d91e1632d3ccc6d3277898753323867f64d2df77a2087eea9469
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 4302975ba8d8f952db24675ee5d65adc7a38be6ccc87d7193515268fbeb56ef3
 - entry: rdbms/rdbms/install/gke
   selection:
     identity: keycloak
@@ -540,8 +540,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 370027cef6d46c6b959dff60179ff302d364f232ef060cf128c8464be01dbd59
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: afe6e9a03b9e8cab09ab766b5346a940c1e7700360e326637008184d046ade9f
 - entry: cprst/component-persistence/install/gke
   selection:
     identity: keycloak
@@ -563,8 +563,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 0286d86bfcf6b0fa0d7deaf1fb019b3610d97b455995f8ba74465254195a807a
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: ad95f2d852041511172f7bd5fab0bbf165a5a4d8d63fd9873d95d4ad4a4027cf
 - entry: cprsu/component-persistence-upgrade/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -589,8 +589,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: b6d2186a1b70765c238944bed67be1250ad3db36b175e4e50bfefffda2e13b65
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 8ff8ffc5605e836bbe2a3cd4f932a38411bb00cfeb82a8069e20b9fc919d2937
 - entry: huble/hub-legacy/install/gke
   selection:
     identity: keycloak
@@ -612,8 +612,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 78b6ef3a41f5b15f2ee218e9d75638dba4266ae9b5c16f65a136f847a400f4f7
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 625c363224d94fa3d04511cb78f82774a05db96444eb05e94da81926e09bd0b0
 - entry: shde2/shadow-e2e/install/gke
   selection:
     identity: keycloak
@@ -633,8 +633,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 1966169a9ba663ccc394c68728facca950e42e4a5b62e607867c9fbd3d14f049
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: b9ef838d5f9aa75f4c81ae4e2c93a6b7b7e24bf22ec76164aae879c79812b528
 - entry: hublu/hub-legacy/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -658,8 +658,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: fdb295c00c895a1c3abe787ab955e68659f5a4cdcf94ed46a743a4f4c6a56159
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 9eaa65c648a133799e804e0ab69fa7efd229e76e00db533901f1194a32e681c0
 - entry: hubmu/hub-mixed/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -683,8 +683,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: d1c7c09638508501a578d106cf6a3a5a23f5546b57a9002ce5ad050f0623f34d
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 9e877aa1e83eec0650c0c24ed79d4373f730cf1dac7fa5b3db792f909f19ad01
 - entry: hubwo/hub-webmodeler-only/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -706,8 +706,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 05afe9e106db1f11dd81d7f4240b4007c88984c98751ddaab99c8333cb53cd91
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 1aa34e03b536ec5f19d120eb220875a2b0b67db2bb688ec2252bfd4d78a2a61f
 - entry: hubco/hub-console-only/upgrade-minor/gke
   selection:
     identity: keycloak
@@ -729,8 +729,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 53b71a40e7e13fdc38a2ecb7566d8e8429df95063d8734d7c0f4d4eb94333b8c
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 12d5c7dc49616e107806d3b9097b4508e1211da8aeb4fca45df03efcf1297176
 - entry: hubdb/hub-external-db/install/gke
   selection:
     identity: keycloak
@@ -752,8 +752,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 35be55897e8fe2797da526a6894c77a9189987a1a02113c1568294c914972c44
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 8edcbd6ff456960bfa8136daba3465ed3af5e7e09e1d4327acd677297d6a3f56
 - entry: keyco/keycloak-original/install/gke
   selection:
     identity: keycloak
@@ -777,8 +777,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 25884a072b432a2e43c67b0fa9186e33776b8915dc3702b15687d5c277ba1206
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 2aca42d422ed5414c81e2185cfd71dcb4e41f7743633658804b980a5391ad706
 - entry: mns/multinamespace/install/gke
   selection:
     identity: keycloak
@@ -798,8 +798,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 3c42c449bd90641fad59467f128c978383d46d583ed1a51055acec9861732625
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 4ad0e66f736298e28c5cb7e019de9e0ddc92d2e22d538e15d0b019ec71dff421
 - entry: mns2/multinamespace-2orch/install/gke
   selection:
     identity: keycloak
@@ -819,8 +819,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: fad450a47ed7e1209ca85fe5ceb762e8c28eb2ee5dbf739254866f796eb672b9
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 4c4c91f3fd4f3f307221f1aa4c575e82f970fd9a5be699727b37da99271e7804
 - entry: mnop/multinamespace-optimize/install/gke
   selection:
     identity: keycloak
@@ -840,8 +840,8 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 31aec151fe2fb295f7b81e5f8604a75cb83f958d9ad006f8f6df698e5d92800b
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: 9422f09297436256f00b6914714f2090ad8bdd8e74010b37dbf5e098f5b47ae9
 - entry: ptnt/physicaltenants/install/gke
   selection:
     identity: keycloak
@@ -861,5 +861,5 @@
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
-  resolvedImagesSha256: 87202a6ebbc7b2bd1edf5e46e752039d336d5f9b782c2d65f00bb3c9fd942268
-  mergedValuesSha256: 76fb343123b26c4eccfd7f1999555fb5284f458e48350d2478598b814c5a9036
+  resolvedImagesSha256: d2d1ed03ddaa662a61bacdfffd7f55a5f758aae9169ec94a36f76365436f137d
+  mergedValuesSha256: fbe15fb984845e9462885ab0fe474ee33a46fa415ea846a9126a5929bb2e24db
