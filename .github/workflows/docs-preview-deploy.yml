@@ -5,10 +5,6 @@ on:
     workflows: ["Docs - PR Preview"]
     types: [completed]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.workflow_run.pull_requests[0].number }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
@@ -20,6 +16,9 @@ jobs:
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.pull_requests[0].number
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.workflow_run.pull_requests[0].number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -65,10 +64,11 @@ jobs:
           private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
-      - name: Reject Jekyll front matter
+      - name: Reject files that Jekyll would process
         run: |
           set -euo pipefail
-          files=$(find preview -type f -exec awk 'FNR == 1 && /^---[[:space:]]*$/ { print FILENAME } { nextfile }' {} +)
+          files=$(find preview -mindepth 1 \( -name '_*' -o -iname '*.md' -o -iname '*.markdown' -o -iname '*.mkdown' -o -iname '*.mkdn' -o -iname '*.mkd' \) -print \
+            -o -type f -exec awk 'FNR == 1 && /^---[[:space:]]*$/ { print FILENAME } { nextfile }' {} +)
           if [ -n "${files}" ]; then
             echo "::error::GitHub Pages would run these preview files through Jekyll: ${files}"
             exit 1
