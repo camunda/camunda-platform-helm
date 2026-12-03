@@ -165,7 +165,7 @@ func rootFlagGroups() map[string][]string {
 			"upgrade-flow",
 		},
 		grpLogging: {
-			"log-level",
+			"log-level", "compact-output",
 		},
 	}
 }
