@@ -122,6 +122,7 @@ func NewRootCommand() *cobra.Command {
 	f.StringSliceVar(&flags.Deployment.ExtraValues, "extra-values", nil, "Additional Helm values files to apply last (comma-separated or repeatable)")
 	f.StringArrayVar(&flags.Deployment.ImageOverrides, "image-override", nil, "Pin one component's image above every values file (repeatable), e.g. orchestration=registry.camunda.cloud/team-camunda/camunda:8.10.0-SNAPSHOT or connectors=camunda/connectors-bundle@sha256:...")
 	f.BoolVar(&flags.Deployment.AllowDigestShadow, "allow-digest-shadow", false, "Keep a pinned digest when a later values file changes only the image registry/repository (e.g. a pull-through mirror)")
+	f.StringVar(&flags.Deployment.LocalPreset, "local-preset", "", "Built-in values file for a local cluster, applied before --extra-values: kind (disables ServiceMonitor, ingress and Optimize; CAMUNDA_HOSTNAME defaults to camunda.localtest.me)")
 	f.StringSliceVar(&flags.Chart.ChartRootOverlays, "values-preset", nil, "Chart-root overlay files to apply (comma-separated or repeatable): enterprise, digest, latest, local, bitnami-legacy (resolves to values-{name}.yaml)")
 	f.StringVar(&flags.Ingress.IngressSubdomain, "ingress-subdomain", "", "Ingress subdomain (requires --ingress-base-domain)")
 	f.StringVar(&flags.Ingress.IngressBaseDomain, "ingress-base-domain", "", "Base DNS zone used to compute the deploy's public URL — deploy-camunda joins <ingress-subdomain>.<base> (or the namespace if no subdomain is set) into CAMUNDA_HOSTNAME, which feeds Keycloak issuers, callback URLs, and every scenario values file. Set to the DNS zone your cluster's ingress controller serves, e.g. `ci.distro.ultrawombat.com` (Camunda CI) or `apps.mycompany.example`. Required for anything that reaches the cluster over HTTPS.")
@@ -147,6 +148,7 @@ func NewRootCommand() *cobra.Command {
 	f.BoolVar(&flags.Selection.QA, "qa", false, "Enable QA configuration (test users, etc.)")
 	f.BoolVar(&flags.Selection.ImageTags, "image-tags", false, "Enable image tag overrides from env vars")
 	f.BoolVar(&flags.Selection.UpgradeFlow, "upgrade-flow", false, "Enable upgrade flow configuration")
+	f.BoolVar(&compactOutput, compactOutputFlag, false, "Print a short deploy plan instead of the full flag dump, and a one-line error for flag mistakes")
 
 	// Register completions using config-aware completion function
 	registerScenarioCompletion(rootCmd, "scenario")
@@ -244,7 +246,11 @@ func resolveDeployChartPath(chart *config.ChartFlags) error {
 func runDeploy(cmd *cobra.Command, _ []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	format.PrintFlags(cmd.Flags())
+	if compactOutput {
+		printDeployPlan(os.Stdout, &flags)
+	} else {
+		format.PrintFlags(cmd.Flags())
+	}
 	return deploy.Execute(ctx, &flags)
 }
 
@@ -454,7 +460,9 @@ func Execute() error {
 	err := rootCmd.Execute()
 	if err != nil {
 		// Only show usage/help for usage errors, not runtime errors
-		if isUsageError(err) {
+		if isUsageError(err) && compactRequested(os.Args[1:]) {
+			printCompactUsageError(os.Stderr, err, rootCmd.Name())
+		} else if isUsageError(err) {
 			// Print error and then show usage
 			fmt.Fprintf(os.Stderr, "Error: %v\n\n", err)
 			_ = rootCmd.Usage()

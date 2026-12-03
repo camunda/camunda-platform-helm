@@ -155,7 +155,7 @@ func rootFlagGroups() map[string][]string {
 		},
 		grpScenario: {
 			"chart-path", "chart", "version", "scenario", "scenario-path",
-			"extra-values", "image-override", "allow-digest-shadow", "values-preset", "identity", "persistence",
+			"extra-values", "image-override", "allow-digest-shadow", "values-preset", "local-preset", "identity", "persistence",
 			"test-platform", "features", "qa", "image-tags",
 		},
 		grpDeployment: {
@@ -165,7 +165,7 @@ func rootFlagGroups() map[string][]string {
 			"upgrade-flow",
 		},
 		grpLogging: {
-			"log-level",
+			"log-level", "compact-output",
 		},
 	}
 }
