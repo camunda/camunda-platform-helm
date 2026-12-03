@@ -379,7 +379,7 @@ func ResolveScenario(flags *config.RuntimeFlags, root *config.RootConfig) error 
 	defaults := config.SelectionFlags{
 		Identity: config.FirstNonEmpty(matched.Identity, legacy.Identity), Persistence: config.FirstNonEmpty(matched.Persistence, legacy.Persistence),
 		Features:  append([]string(nil), matched.Features...),
-		InfraType: resolveInfraType(matched.InfraType, platform),
+		InfraType: directInfraType(flags, matched.InfraType, platform),
 		QA:        matched.QA, ImageTags: matched.ImageTags, UpgradeFlow: matched.Upgrade,
 	}
 	if err := config.ApplySelectionDefaults(flags, defaults, root); err != nil {
@@ -404,6 +404,14 @@ func ResolveScenario(flags *config.RuntimeFlags, root *config.RootConfig) error 
 // RejectDirectQAEntra refuses a direct deploy on the oidc-qa identity layer,
 // whether it came from --identity or a registry scenario: only matrix run
 // provisions the deployment's own Entra login app and ENTRA_PARENT_CLIENT_ID.
+// directInfraType returns no infra type under --local-preset.
+func directInfraType(flags *config.RuntimeFlags, infraTypeMap map[string]string, platform string) string {
+	if flags.Deployment.LocalPreset != "" {
+		return ""
+	}
+	return resolveInfraType(infraTypeMap, platform)
+}
+
 func RejectDirectQAEntra(flags *config.RuntimeFlags) error {
 	if flags.Selection.Identity != qaEntraIdentity {
 		return nil
