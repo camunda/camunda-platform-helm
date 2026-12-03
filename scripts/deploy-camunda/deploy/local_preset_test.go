@@ -81,6 +81,32 @@ func TestExtraValuesWithLocalPreset(t *testing.T) {
 	require.Equal(t, []string{filepath.Join(dir, "local-preset-kind.yaml"), "mine.yaml"}, got)
 }
 
+func TestUserExtraValuesOrder(t *testing.T) {
+	chart := t.TempDir()
+	writeTempYAML(t, chart, "values.yaml", "orchestration: {image: {repository: camunda/camunda}}\n")
+	dir := t.TempDir()
+	flags := &config.RuntimeFlags{
+		Chart:      config.ChartFlags{ChartPath: chart},
+		Deployment: config.DeploymentFlags{ExtraValues: []string{"mine.yaml"}},
+	}
+	got, err := userExtraValues(flags, dir)
+	require.NoError(t, err)
+	require.Equal(t, []string{"mine.yaml"}, got)
+
+	flags.Deployment.LocalPreset = "kind"
+	flags.Deployment.ImageOverrides = []string{"orchestration=localhost:5000/camunda:dev"}
+	got, err = userExtraValues(flags, dir)
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	require.Equal(t, []string{filepath.Join(dir, "local-preset-kind.yaml"), "mine.yaml"}, got[:2])
+	require.Equal(t, dir, filepath.Dir(got[2]))
+	require.Equal(t, []string{"mine.yaml"}, flags.Deployment.ExtraValues)
+
+	flags.Deployment.ImageOverrides = []string{"bogus"}
+	_, err = userExtraValues(flags, dir)
+	require.Error(t, err)
+}
+
 func TestLocalPresetKindValuesChain810ElasticsearchBasic(t *testing.T) {
 	chartPath, err := filepath.Abs("../../../charts/camunda-platform-8.10")
 	require.NoError(t, err)
