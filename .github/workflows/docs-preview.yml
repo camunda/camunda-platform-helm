@@ -1,5 +1,6 @@
 # Build a preview of the Docusaurus docs site for every PR that touches
-# docs/** or helm-docs-site/**, then post the preview URL as a PR comment.
+# docs/** or helm-docs-site/**, then upload it as an artifact.
+# docs-preview-deploy.yml deploys it and posts the preview URL as a PR comment.
 #
 # Preview URL pattern:
 #   https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-<number>/
@@ -11,24 +12,28 @@ name: "Docs - PR Preview"
 on:
   pull_request:
     paths:
+      - ".github/workflows/docs-preview.yml"
       - "docs/**"
       - "helm-docs-site/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   preview:
-    name: Build and deploy PR preview
+    name: Build PR preview
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
-      - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -47,22 +52,10 @@ jobs:
         env:
           BASE_URL: /camunda-platform-helm/pr-preview/pr-${{ github.event.number }}/
 
-      - name: Deploy PR preview
-        uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1
+      - name: Upload preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          source-dir: helm-docs-site/build
-          preview-branch: gh-pages
-          # Scope previews to the camunda-platform-helm sub-path so they don't
-          # collide with the Helm chart index at the gh-pages root.
-          umbrella-dir: camunda-platform-helm/pr-preview
-
-      - name: Observe build status
-        if: always()
-        continue-on-error: true
-        uses: ./.github/actions/observe-build-status
-        with:
-          build_status: ${{ job.status }}
-          secret_vault_address: ${{ secrets.VAULT_ADDR }}
-          secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
-          secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          name: docs-preview
+          path: helm-docs-site/build
+          retention-days: 3
+          if-no-files-found: error
