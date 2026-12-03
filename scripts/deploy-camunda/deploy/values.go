@@ -419,6 +419,9 @@ func buildScenarioEnv(scenarioCtx *ScenarioContext, flags *config.RuntimeFlags) 
 	// environment and .env (steps 1–2) override them, and OIDC/Entra entries
 	// override with the real app GUIDs via flags.ExtraEnv (step 4).
 	envMap := scenarioEnvSeeds()
+	if host, ok := localPresetHosts[flags.Deployment.LocalPreset]; ok {
+		envMap["CAMUNDA_HOSTNAME"] = host
+	}
 
 	// 1. Snapshot the current process environment as the baseline.
 	for _, entry := range os.Environ() {

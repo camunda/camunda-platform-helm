@@ -90,12 +90,18 @@ func TestLocalPresetKindValuesChain810ElasticsearchBasic(t *testing.T) {
 	}
 	for _, preset := range []string{"", "kind"} {
 		t.Run("preset="+preset, func(t *testing.T) {
+			t.Setenv("CAMUNDA_HOSTNAME", "")
+			require.NoError(t, os.Unsetenv("CAMUNDA_HOSTNAME"))
 			flags := &config.RuntimeFlags{
 				Chart:      config.ChartFlags{ChartPath: chartPath},
 				Deployment: config.DeploymentFlags{ScenarioPath: scenarioDir, Platform: "gke", LocalPreset: preset},
 				EnvFile:    filepath.Join(t.TempDir(), "absent.env"),
 			}
-			prepared, err := prepareScenarioValues(context.Background(), &ScenarioContext{ScenarioName: "elasticsearch-basic", Namespace: "test", Release: "integration", IngressHost: "camunda.local"}, flags)
+			scenarioCtx := &ScenarioContext{ScenarioName: "elasticsearch-basic", Namespace: "test", Release: "integration"}
+			if preset == "" {
+				scenarioCtx.IngressHost = "camunda.local"
+			}
+			prepared, err := prepareScenarioValues(context.Background(), scenarioCtx, flags)
 			require.NoError(t, err)
 			t.Cleanup(prepared.Cleanup)
 			require.Equal(t, []string{
@@ -115,6 +121,34 @@ func TestLocalPresetKindValuesChain810ElasticsearchBasic(t *testing.T) {
 				want = append(want, "local-preset-kind.yaml")
 			}
 			require.Equal(t, want, names)
+		})
+	}
+}
+
+func TestLocalPresetKindSeedsHostname(t *testing.T) {
+	envFile := filepath.Join(t.TempDir(), "absent.env")
+	for _, tc := range []struct {
+		name, preset, processEnv, ingressHost, want string
+		wantSet                                     bool
+	}{
+		{name: "no preset", wantSet: false},
+		{name: "kind", preset: "kind", want: "camunda.localtest.me", wantSet: true},
+		{name: "kind with env", preset: "kind", processEnv: "env.example", want: "env.example", wantSet: true},
+		{name: "kind with ingress host", preset: "kind", processEnv: "env.example", ingressHost: "flag.example", want: "flag.example", wantSet: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.processEnv != "" {
+				t.Setenv("CAMUNDA_HOSTNAME", tc.processEnv)
+			} else {
+				t.Setenv("CAMUNDA_HOSTNAME", "")
+				require.NoError(t, os.Unsetenv("CAMUNDA_HOSTNAME"))
+			}
+			flags := &config.RuntimeFlags{Deployment: config.DeploymentFlags{LocalPreset: tc.preset}, EnvFile: envFile}
+			env, err := buildScenarioEnv(&ScenarioContext{IngressHost: tc.ingressHost}, flags)
+			require.NoError(t, err)
+			got, ok := env["CAMUNDA_HOSTNAME"]
+			require.Equal(t, tc.wantSet, ok)
+			require.Equal(t, tc.want, got)
 		})
 	}
 }
