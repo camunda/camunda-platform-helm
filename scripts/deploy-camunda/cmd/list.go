@@ -23,7 +23,7 @@ import (
 	"scripts/deploy-camunda/config"
 )
 
-func newListCommand() *cobra.Command {
+func newCatalogueListCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List read-only catalogue content",
