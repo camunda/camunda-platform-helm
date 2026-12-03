@@ -431,12 +431,10 @@ jobs:
     if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-latest
     permissions:
+      actions: write
       contents: read
       id-token: write
       pull-requests: write
-    outputs:
-      pr-number: ${{ steps.mark-published.outputs.pr_number }}
-      auto-merge-enabled: ${{ steps.auto-merge.outputs.enabled }}
     steps:
       - name: Import Vault secrets for Harbor
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
@@ -628,6 +626,18 @@ jobs:
           gh pr merge "${PR_NUMBER}" --auto --squash --match-head-commit "${PR_SHA}"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
+      - name: Start the release-please PR merge-queue shepherd
+        if: ${{ !cancelled() && steps.auto-merge.outputs.enabled == 'true' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.mark-published.outputs.pr_number }}
+          CHART_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run chart-release-pr-merge.yaml --ref "${GITHUB_REF_NAME}" \
+            -f pr-number="${PR_NUMBER}" -f chart-version="${CHART_VERSION}"
+
       - name: Summary
         if: ${{ !cancelled() && steps.mark-published.outcome == 'success' && steps.mark-published.outputs.pr_number != '' }}
         env:
@@ -711,113 +721,6 @@ jobs:
                     <!subteam^S0CEY294VGC> :rotating_light:
                     *Helm Chart ${{ needs.release.outputs.version }}* was published, but auto-merge was *not* enabled for its release-please PR. Check the workflow log first: confirm the PR targets this version and that the release date stamp succeeded (re-run the job if not). Then label the PR `autorelease: published`, approve and merge it. Until it merges, the next dev build of this chart fails.
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
-  ensure-release-pr-merged:
-    name: Ensure release-please PR merges
-    needs: [release, post-release]
-    # The artifact is already published; this job only shepherds the release-please PR
-    # through the merge queue. A PR that does not merge is a `main`-sync gap, NOT a release
-    # failure: this job raises its own distinct alert and is deliberately excluded from
-    # `notify-on-failure` (below) so it never fires the "Chart Public Release Failed" alert.
-    if: ${{ !cancelled() && needs.post-release.outputs.auto-merge-enabled == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: write
-      id-token: write
-    steps:
-      - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
-      - name: Import Vault secrets
-        id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
-        with:
-          url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
-          path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
-
-      - name: Shepherd release-please PR through merge queue
-        id: merge-queue
-        continue-on-error: true
-        uses: camunda/infra-global-github-actions/ensure-pr-passes-merge-queue@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
-        with:
-          pr-number: ${{ needs.post-release.outputs.pr-number }}
-          app-id: ${{ steps.secrets.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.secrets.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
-          repository-owner: ${{ github.repository_owner }}
-          repository-name: ${{ github.event.repository.name }}
-          merge-method: squash
-          timeout-minutes: "58"
-          max-evictions: "3"
-
-      - name: Notice if monitor ended with PR still queued
-        if: >-
-          ${{ steps.merge-queue.outputs.result == 'timeout' &&
-              steps.merge-queue.outputs.queue-state != 'NOT_IN_QUEUE' &&
-              steps.merge-queue.outputs.queue-state != 'UNKNOWN' }}
-        continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
-            blocks:
-              - type: section
-                text:
-                  type: mrkdwn
-                  text: |
-                    :hourglass_flowing_sand: *Helm Chart ${{ needs.release.outputs.version }}* was published; its release-please PR was still in the merge queue (state: `${{ steps.merge-queue.outputs.queue-state }}`, position: `${{ steps.merge-queue.outputs.queue-position }}`) when the 58-minute monitor window ended. It should merge on its own — verify it landed so `main` syncs with the released artifact.
-                    <${{ github.server_url }}/${{ github.repository }}/pull/${{ needs.post-release.outputs.pr-number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
-      - name: Alert if release-please PR did not merge
-        if: >-
-          ${{ steps.merge-queue.outputs.result != 'merged' &&
-              (steps.merge-queue.outputs.result != 'timeout' ||
-               steps.merge-queue.outputs.queue-state == 'NOT_IN_QUEUE' ||
-               steps.merge-queue.outputs.queue-state == 'UNKNOWN') }}
-        continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
-            blocks:
-              - type: section
-                text:
-                  type: mrkdwn
-                  text: |
-                    <!subteam^S0CEY294VGC> :rotating_light:
-                    *Helm Chart ${{ needs.release.outputs.version }}* was published, but its release-please PR did *not* merge (result: `${{ steps.merge-queue.outputs.result || 'unknown' }}`, last queue state: `${{ steps.merge-queue.outputs.queue-state || 'unknown' }}`).
-                    Please merge it so `main` syncs with the released artifact.
-                    <${{ github.server_url }}/${{ github.repository }}/pull/${{ needs.post-release.outputs.pr-number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
-      - name: Import build status secrets
-        id: build-status-secrets
-        if: always()
-        continue-on-error: true
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
-        with:
-          url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
-          path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          exportEnv: false
-          secrets: |
-            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key;
-
-      - uses: camunda/infra-global-github-actions/submit-build-status@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # submit-build-status-1.3.3
-        if: ${{ always() && steps.build-status-secrets.outputs.gcloud_sa_key != '' }}
-        continue-on-error: true
-        with:
-          build_status: "${{ job.status }}"
-          gcp_credentials_json: "${{ steps.build-status-secrets.outputs.gcloud_sa_key }}"
 
   notify-on-failure:
     name: Notify on Failure
