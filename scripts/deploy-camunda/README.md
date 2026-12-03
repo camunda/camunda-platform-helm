@@ -148,6 +148,54 @@ deploy-camunda matrix run \
 
 (Note the plural `--versions` — accepts a comma-separated list.)
 
+## Local kind
+
+`--local-preset kind` (config key `localPreset: kind`) adds a built-in values
+file that turns off the Prometheus ServiceMonitor, the ingresses and Optimize.
+It is opt-in: without it the values chain is unchanged.
+
+```bash
+deploy-camunda config init
+deploy-camunda --chart-path charts/camunda-platform-8.10 \
+  --scenario elasticsearch-basic \
+  --kube-context kind-kind --namespace camunda --release integration \
+  --ingress-hostname camunda.local \
+  --local-preset kind
+```
+
+How the pieces fit, checked against the code:
+
+- The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
+  `--extra-values` (`deploy/local_preset.go:52`, `deploy/values.go:719`), and
+  extra values come after the scenario layers (`deploy/chain.go:36`). Your own
+  `--extra-values` still win over the preset.
+- Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
+  platform: platforms come from `values/platform/*.yaml` in the chart
+  (`camunda-core/pkg/scenarios/scenarios.go:102`), and the 8.10 `gke.yaml` is `{}`.
+- No node label is needed while `--infra-type` is unset: the infra layer that
+  sets `nodeSelector` is added only when an infra type is given
+  (`camunda-core/pkg/scenarios/scenarios.go:192`).
+- Without the ExternalSecret CRD, the deploy logs a warning and skips
+  ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
+- The preflight reads the preset too, so it does not ask for the ServiceMonitor
+  CRD (`deploy/preflight.go:150`).
+- `--ingress-hostname` is still needed: `values/base.yaml` uses
+  `$CAMUNDA_HOSTNAME`, and the values step fails without it. Any name works,
+  because the preset turns off the ingresses.
+- `-r/--release` is required (`config/merge.go:468`), but a single-scenario
+  deploy always uses the release name `integration` (`deploy/scenario.go:153`).
+
+What has been seen and what is only inferred:
+
+- Seen: an earlier kind run of 8.10 `elasticsearch-basic` needed these three
+  overrides. A unit test (`deploy/local_preset_test.go`) shows the values
+  files in order for that scenario, with and without the preset. On 8.10,
+  `helm template` with the preset renders no Ingress, no ServiceMonitor and
+  no Optimize.
+- Inferred: that a deploy with `--local-preset kind` succeeds on kind, and that
+  other chart versions or scenarios work. Scenarios with Keycloak, OIDC, TLS
+  or companion charts may need more than this preset.
+
 ## Scenario catalog
 
 Scenarios live under
