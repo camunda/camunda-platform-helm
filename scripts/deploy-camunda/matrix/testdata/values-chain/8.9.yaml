@@ -49,14 +49,13 @@
     - values/platform/gke.yaml
     - ../infra/values-infra-distroci.yaml
     - values/features/enterprise.yaml
-    - values/features/keycloak-admin-audience-off.yaml
   chain:
     - charts/camunda-platform-8.9/values-digest.yaml
     - $TMP/merged-scenario-values.yaml
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: 721b8329da1b82135d08ee861d9ab2009f8ca71c6bc3fe591bfd8ada15ea9a5f
-  mergedValuesSha256: d3b38d97a1a9599a983d9575caea267af82c90b40cdd2071e7f4b67b54b355f2
+  mergedValuesSha256: c2439e1c67fff2253744836938b32035003e64bdd87651a7a455b01895709018
 - entry: oske/opensearch/install/gke
   layers:
     - values/base.yaml
