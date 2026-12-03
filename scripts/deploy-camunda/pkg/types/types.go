@@ -35,10 +35,12 @@ type Options struct {
 	Kubeconfig  string
 	KubeContext string
 
-	Timeout     time.Duration
-	Wait        bool
-	Atomic      bool
-	IngressHost string
+	Timeout time.Duration
+	Wait    bool
+	Atomic  bool
+	// FailOnUnschedulable makes a pod stuck Unschedulable terminal without an autoscaler refusal.
+	FailOnUnschedulable bool
+	IngressHost         string
 
 	ValuesFiles []string
 	SetPairs    map[string]string
