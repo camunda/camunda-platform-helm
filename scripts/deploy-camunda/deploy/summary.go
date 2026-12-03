@@ -124,6 +124,7 @@ func printDeploymentSummary(result *ScenarioResult, flags *config.RuntimeFlags) 
 				}
 			}
 		}
+		writePlainAccessInstructions(&out, namespace, release)
 		logging.Logger.Info().Msg(out.String())
 		return
 	}
@@ -178,7 +179,59 @@ func printDeploymentSummary(result *ScenarioResult, flags *config.RuntimeFlags) 
 		}
 	}
 
+	writePrettyAccessInstructions(&out, namespace, release, maxKey)
+
 	logging.Logger.Info().Msg(out.String())
+}
+
+const (
+	orchestrationHTTPPort    = 8080
+	orchestrationGRPCPort    = 26500
+	orchestrationContextPath = "/orchestration"
+	credentialsSecretName    = "integration-test-credentials"
+	credentialsUserKey       = "identity-user-password"
+	credentialsDefaultUser   = "demo"
+)
+
+func accessPortForwardCommand(namespace, release string) string {
+	return fmt.Sprintf("kubectl port-forward -n %s svc/%s-zeebe-gateway %d:%d %d:%d",
+		namespace, release, orchestrationHTTPPort, orchestrationHTTPPort, orchestrationGRPCPort, orchestrationGRPCPort)
+}
+
+func accessURL(path string) string {
+	return fmt.Sprintf("http://localhost:%d%s%s", orchestrationHTTPPort, orchestrationContextPath, path)
+}
+
+func credentialsLookupCommand(namespace string) string {
+	return fmt.Sprintf("kubectl get secret -n %s %s -o jsonpath='{.data.%s}' | base64 -d",
+		namespace, credentialsSecretName, credentialsUserKey)
+}
+
+func writePlainAccessInstructions(out *strings.Builder, namespace, release string) {
+	fmt.Fprintf(out, "access:\n")
+	fmt.Fprintf(out, "  portForwardCommand: %s\n", accessPortForwardCommand(namespace, release))
+	fmt.Fprintf(out, "  operateURL: %s\n", accessURL("/operate"))
+	fmt.Fprintf(out, "  tasklistURL: %s\n", accessURL("/tasklist"))
+	fmt.Fprintf(out, "  restAPIURL: %s\n", accessURL("/v2"))
+	fmt.Fprintf(out, "  grpcAddress: localhost:%d\n", orchestrationGRPCPort)
+	fmt.Fprintf(out, "  user: %s\n", credentialsDefaultUser)
+	fmt.Fprintf(out, "  passwordSecret: %s\n", credentialsSecretName)
+	fmt.Fprintf(out, "  passwordSecretKey: %s\n", credentialsUserKey)
+	fmt.Fprintf(out, "  passwordLookupCommand: %s\n", credentialsLookupCommand(namespace))
+}
+
+func writePrettyAccessInstructions(out *strings.Builder, namespace, release string, maxKey int) {
+	out.WriteString("\n")
+	out.WriteString(styleHead("Access (no ingress needed)"))
+	out.WriteString("\n")
+	fmt.Fprintf(out, "  %s\n", styleVal(accessPortForwardCommand(namespace, release)))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Operate")), styleVal(accessURL("/operate")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Tasklist")), styleVal(accessURL("/tasklist")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "REST API")), styleVal(accessURL("/v2")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "gRPC API")), styleVal(fmt.Sprintf("localhost:%d", orchestrationGRPCPort)))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "User")), styleVal(credentialsDefaultUser))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Password secret / key")), styleVal(credentialsSecretName+" / "+credentialsUserKey))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Password lookup")), styleVal(credentialsLookupCommand(namespace)))
 }
 
 // printMultiScenarioSummary outputs the deployment results for multiple scenarios.
