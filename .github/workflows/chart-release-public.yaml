@@ -626,6 +626,7 @@ jobs:
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Start the release-please PR merge-queue shepherd
+        id: start-shepherd
         if: ${{ !cancelled() && steps.auto-merge.outputs.enabled == 'true' }}
         continue-on-error: true
         env:
@@ -634,7 +635,7 @@ jobs:
           CHART_VERSION: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
-          gh workflow run chart-release-pr-merge.yaml --ref "${GITHUB_REF_NAME}" \
+          gh workflow run chart-release-pr-merge.yaml --repo "${GITHUB_REPOSITORY}" --ref "${GITHUB_REF_NAME}" \
             -f pr-number="${PR_NUMBER}" -f chart-version="${CHART_VERSION}"
 
       - name: Summary
@@ -720,6 +721,23 @@ jobs:
                     <!subteam^S0CEY294VGC> :rotating_light:
                     *Helm Chart ${{ needs.release.outputs.version }}* was published, but auto-merge was *not* enabled for its release-please PR. Check the workflow log first: confirm the PR targets this version and that the release date stamp succeeded (re-run the job if not). Then label the PR `autorelease: published`, approve and merge it. Until it merges, the next dev build of this chart fails.
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
+
+      - name: Alert if the merge-queue shepherd did not start
+        if: ${{ !cancelled() && steps.start-shepherd.outcome == 'failure' }}
+        continue-on-error: true
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        with:
+          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          webhook-type: incoming-webhook
+          payload: |
+            blocks:
+              - type: section
+                text:
+                  type: mrkdwn
+                  text: |
+                    <!subteam^S0CEY294VGC> :rotating_light:
+                    *Helm Chart ${{ needs.release.outputs.version }}* was published and auto-merge is enabled for its release-please PR, but `chart-release-pr-merge.yaml` did not start. Nothing re-queues the PR after a merge-queue eviction. Run that workflow with `pr-number: ${{ steps.mark-published.outputs.pr_number }}` and `chart-version: ${{ needs.release.outputs.version }}`.
+                    <${{ github.server_url }}/${{ github.repository }}/pull/${{ steps.mark-published.outputs.pr_number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
 
   notify-on-failure:
     name: Notify on Failure
