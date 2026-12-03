@@ -30,6 +30,12 @@ var localPresets = map[string][]byte{
 	"kind": localPresetKindYAML,
 }
 
+// localPresetHosts seeds CAMUNDA_HOSTNAME at the lowest precedence: the
+// process environment, .env and a resolved ingress hostname override it.
+var localPresetHosts = map[string]string{
+	"kind": "camunda.localtest.me",
+}
+
 // localPresetFile writes the named preset into dir and returns its path.
 // An empty name returns "".
 func localPresetFile(name, dir string) (string, error) {
