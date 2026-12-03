@@ -23,14 +23,13 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"scripts/deploy-camunda/pkg/types"
 )
 
 func unschedulablePod(name string) corev1.Pod {
 	return corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Labels: map[string]string{"app.kubernetes.io/instance": "integration"}},
+		Name: name, Labels: map[string]string{"app.kubernetes.io/instance": "integration"},
 		Status: corev1.PodStatus{
 			Phase: corev1.PodPending,
 			Conditions: []corev1.PodCondition{{
@@ -47,7 +46,7 @@ func runningPod(name string, ready bool) corev1.Pod {
 		status = corev1.ConditionTrue
 	}
 	return corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
+		Name: name,
 		Status: corev1.PodStatus{
 			Phase:      corev1.PodRunning,
 			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: status}},
@@ -65,8 +64,7 @@ func TestWatchWaitProgressIntervalAndFormat(t *testing.T) {
 	clock := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	var sleeps []time.Duration
 	var lines []string
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	deps := waitProgressDeps{
 		list: func(context.Context, string) (*corev1.PodList, error) {
