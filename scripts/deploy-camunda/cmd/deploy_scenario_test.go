@@ -139,7 +139,7 @@ func renderChain(t *testing.T, repoRoot, workdir string, args []string) renderRe
 	require.NoError(t, err)
 	var rec renderRecord
 	prev := ""
-	for _, a := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+	for a := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
 		if prev == "-f" {
 			a = filepath.Base(a)
 		}
