@@ -665,21 +665,8 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		if err != nil {
 			return nil, err
 		}
-	} else {
-		// Legacy path: process auth and main scenario, then let BuildValuesList resolve
-		effectiveAuth := flags.Auth.Auth
-		if effectiveAuth != "" && effectiveAuth != scenarioCtx.ScenarioName {
-			logging.Logger.Info().Str("auth", effectiveAuth).Str("scenario", scenarioCtx.ScenarioName).Msg("Preparing auth scenario")
-			if err := processScenarioValues(ctx, effectiveAuth, opts); err != nil {
-				return nil, fmt.Errorf("failed to prepare auth scenario: %w", err)
-			}
-		}
-
-		// Process main scenario
-		logging.Logger.Info().Str("scenario", scenarioCtx.ScenarioName).Msg("Preparing main scenario")
-		if err := processScenarioValues(ctx, scenarioCtx.ScenarioName, opts); err != nil {
-			return nil, fmt.Errorf("failed to prepare main scenario: %w", err)
-		}
+	} else if err := processLegacyScenarioValues(ctx, scenarioCtx.ScenarioName, flags.Auth.Auth, opts); err != nil {
+		return nil, err
 	}
 
 	secrets, vaultSecretPath, err := prepareScenarioSecrets(flags, opts, scenarioCtx.ScenarioName)
@@ -708,27 +695,15 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		// For layered values, we already have the processed scenario files.
 		scenarioFiles = scenarioValueFiles
 	} else {
-		// Legacy path: let BuildValuesList resolve scenario files from tempDir.
-		// Pass nil for userValues — we handle ExtraValues in BuildValuesChain.
-		legacyVals, legacyErr := deployer.BuildValuesList(tempDir, []string{scenarioCtx.ScenarioName}, flags.Auth.Auth, false, false, nil, processedCommonFiles)
-		if legacyErr != nil {
-			return nil, fmt.Errorf("failed to build values list: %w", legacyErr)
+		scenarioFiles, err = legacyScenarioFiles(tempDir, scenarioCtx.ScenarioName, flags.Auth.Auth, processedCommonFiles)
+		if err != nil {
+			return nil, err
 		}
-		// BuildValuesList returns: common + auth + scenario.
-		// Extract the scenario portion (everything after common files).
-		scenarioFiles = legacyVals[len(processedCommonFiles):]
 	}
 
-	extraValues, err := extraValuesWithLocalPreset(flags, tempDir)
+	extraValues, err := userExtraValues(flags, tempDir)
 	if err != nil {
 		return nil, err
-	}
-	if len(flags.Deployment.ImageOverrides) > 0 {
-		overridesFile, overrideErr := writeImageOverrides(flags.Deployment.ImageOverrides, flags.Chart.ChartPath, tempDir)
-		if overrideErr != nil {
-			return nil, overrideErr
-		}
-		extraValues = append(append([]string(nil), extraValues...), overridesFile)
 	}
 	vals := BuildValuesChain(processedCommonFiles, chartRootOverlayFiles, extraValues, scenarioFiles, debugValuesFile)
 	resolvedImages, err := resolveImages(vals, len(processedCommonFiles)+len(chartRootOverlayFiles), flags.Deployment.AllowDigestShadow, tempDir)
@@ -890,4 +865,48 @@ func prepareLayeredValues(ctx context.Context, opts values.Options, scenario str
 		Strs("mergedFiles", scenarioValueFiles).
 		Msg("📋 [prepareScenarioValues] layered values merged")
 	return scenarioValueFiles, shortFiles, nil
+}
+
+// legacyScenarioFiles resolves the auth and scenario files of a non-layered
+// scenario. Pass nil for userValues — ExtraValues are handled in BuildValuesChain.
+func legacyScenarioFiles(tempDir, scenarioName, auth string, processedCommonFiles []string) ([]string, error) {
+	legacyVals, err := deployer.BuildValuesList(tempDir, []string{scenarioName}, auth, false, false, nil, processedCommonFiles)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build values list: %w", err)
+	}
+	// BuildValuesList returns: common + auth + scenario.
+	return legacyVals[len(processedCommonFiles):], nil
+}
+
+// userExtraValues returns the local preset file (if any), the user's
+// --extra-values files and, last, the image overrides file (if any).
+func userExtraValues(flags *config.RuntimeFlags, tempDir string) ([]string, error) {
+	extraValues, err := extraValuesWithLocalPreset(flags, tempDir)
+	if err != nil {
+		return nil, err
+	}
+	if len(flags.Deployment.ImageOverrides) == 0 {
+		return extraValues, nil
+	}
+	overridesFile, err := writeImageOverrides(flags.Deployment.ImageOverrides, flags.Chart.ChartPath, tempDir)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]string(nil), extraValues...), overridesFile), nil
+}
+
+// processLegacyScenarioValues processes the auth scenario (if distinct) and
+// then the main scenario into opts.OutputDir.
+func processLegacyScenarioValues(ctx context.Context, scenarioName, auth string, opts values.Options) error {
+	if auth != "" && auth != scenarioName {
+		logging.Logger.Info().Str("auth", auth).Str("scenario", scenarioName).Msg("Preparing auth scenario")
+		if err := processScenarioValues(ctx, auth, opts); err != nil {
+			return fmt.Errorf("failed to prepare auth scenario: %w", err)
+		}
+	}
+	logging.Logger.Info().Str("scenario", scenarioName).Msg("Preparing main scenario")
+	if err := processScenarioValues(ctx, scenarioName, opts); err != nil {
+		return fmt.Errorf("failed to prepare main scenario: %w", err)
+	}
+	return nil
 }
