@@ -24,7 +24,7 @@ orchestration-tls/estls flow=install platform=gke
   - charts/camunda-platform-8.9/test/integration/scenarios/infra/values-infra-distroci.yaml
   - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/features/orchestration-tls.yaml
 enterprise-values/entv flow=install platform=gke
-  identity=keycloak persistence=elasticsearch platform=gke infra=distroci features=enterprise,keycloak-admin-audience-off
+  identity=keycloak persistence=elasticsearch platform=gke infra=distroci features=enterprise
   - charts/camunda-platform-8.9/values-digest.yaml
   - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/base.yaml
   - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/identity/keycloak.yaml
@@ -32,7 +32,6 @@ enterprise-values/entv flow=install platform=gke
   - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/platform/gke.yaml
   - charts/camunda-platform-8.9/test/integration/scenarios/infra/values-infra-distroci.yaml
   - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/features/enterprise.yaml
-  - charts/camunda-platform-8.9/test/integration/scenarios/chart-full-setup/values/features/keycloak-admin-audience-off.yaml
 opensearch/oske flow=install platform=gke
   identity=keycloak persistence=opensearch-embedded platform=gke infra=distroci features=
   - charts/camunda-platform-8.9/values-digest.yaml
