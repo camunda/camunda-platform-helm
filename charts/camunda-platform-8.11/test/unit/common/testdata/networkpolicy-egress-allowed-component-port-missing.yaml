@@ -1,0 +1,12 @@
+global:
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+connectors:
+  networkPolicy:
+    egress:
+      allowedNamespaces:
+        - name: monitoring
+          ports:
+            - protocol: TCP

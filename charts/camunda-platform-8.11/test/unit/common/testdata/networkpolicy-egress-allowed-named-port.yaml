@@ -1,0 +1,15 @@
+global:
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+      allowedNamespaces:
+        - name: monitoring
+          ports:
+            - protocol: TCP
+              port: metrics
+        - name: elastic-system
+          ports:
+            - protocol: TCP
+              port: 9200
+              endPort: 9300
