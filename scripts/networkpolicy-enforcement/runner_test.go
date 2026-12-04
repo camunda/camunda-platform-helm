@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // nodeIP is the InternalIP the fake cluster reports for its single node; it is
@@ -454,6 +455,25 @@ func TestParseConfigCNI(t *testing.T) {
 		if err != nil || cfg.cni != tc.cni || cfg.installCNI != tc.install {
 			t.Fatalf("%v: got cni=%s install=%t err=%v", tc.args, cfg.cni, cfg.installCNI, err)
 		}
+	}
+}
+
+func TestParseConfigEnforcementBudget(t *testing.T) {
+	none := func(string) string { return "" }
+	calico, err := parseConfig(nil, none, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calico.retries != 10 || calico.retryInterval != 3*time.Second {
+		t.Fatalf("calico budget changed: retries=%d interval=%s", calico.retries, calico.retryInterval)
+	}
+	cilium, err := parseConfig([]string{"-cni", "cilium"}, none, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget := func(c config) time.Duration { return time.Duration(c.retries-1) * c.retryInterval }
+	if cilium.retryInterval != calico.retryInterval || budget(cilium) <= budget(calico) || budget(cilium) < 33*time.Second {
+		t.Fatalf("cilium budget %s not longer than calico %s and 33s", budget(cilium), budget(calico))
 	}
 }
 
