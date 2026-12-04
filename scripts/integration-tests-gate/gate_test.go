@@ -35,6 +35,7 @@ type fakeClient struct {
 
 	jobConclusionsByAttempt map[int][]string
 	jobConclusionsErr       map[int]error
+	jobsByAttempt           map[int][]Job
 	rerunQueue              []error
 	rerunCalls              int
 	queue                   []queueResp
@@ -102,11 +103,18 @@ func (f *fakeClient) AttemptConclusion(_ string, attempt int) (string, error) {
 	}
 	return c, nil
 }
-func (f *fakeClient) AttemptJobConclusions(_ string, attempt int) ([]string, error) {
+func (f *fakeClient) AttemptJobs(_ string, attempt int) ([]Job, error) {
 	if err, ok := f.jobConclusionsErr[attempt]; ok {
 		return nil, err
 	}
-	return f.jobConclusionsByAttempt[attempt], nil
+	if jobs, ok := f.jobsByAttempt[attempt]; ok {
+		return jobs, nil
+	}
+	var jobs []Job
+	for i, c := range f.jobConclusionsByAttempt[attempt] {
+		jobs = append(jobs, Job{Name: fmt.Sprintf("job-%d", i), Conclusion: c})
+	}
+	return jobs, nil
 }
 func (f *fakeClient) Rerun(string) error {
 	f.rerunCalls++
@@ -1056,5 +1064,126 @@ func TestWatchAndDecide_JobInspectionErrorIsNotRetryable(t *testing.T) {
 	err := newTestGate(c).watchAndDecide("r", "url", 1)
 	if !errors.Is(err, ErrNotRetryable) {
 		t.Fatalf("expected ErrNotRetryable, got %v", err)
+	}
+}
+
+func TestFailedJobLines(t *testing.T) {
+	jobs := []Job{
+		{Name: "ok", Conclusion: "success"},
+		{Name: "8.8 - Integration (es, upgrade)", Conclusion: "failure", Steps: []Step{
+			{Name: "Checkout", Conclusion: "success"},
+			{Name: "Run e2e", Conclusion: "failure"},
+			{Name: "Cleanup", Conclusion: "failure"},
+		}},
+		{Name: "timeout", Conclusion: "cancelled"},
+		{Name: "skipped", Conclusion: "skipped"},
+	}
+	got := FailedJobLines(jobs)
+	want := []string{
+		"8.8 - Integration (es, upgrade) | failure | step: Run e2e",
+		"timeout | cancelled | step: -",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestRun_AnnotatesFailedJobsOfEachAttempt(t *testing.T) {
+	failed := func(name string) []Job {
+		return []Job{
+			{Name: "fine", Conclusion: "success"},
+			{Name: name, Conclusion: "failure", Steps: []Step{{Name: "Run tests", Conclusion: "failure"}}},
+		}
+	}
+	c := &fakeClient{
+		t:             t,
+		findRunQueue:  []findRunResp{{id: "100"}},
+		runURL:        "url",
+		attemptsQueue: attemptList(1, 2),
+		statusByAttempt: map[int][]statusResp{
+			1: statusList("completed"),
+			2: statusList("completed"),
+		},
+		conclusionByAttempt: map[int]string{1: "failure", 2: "failure"},
+		jobsByAttempt:       map[int][]Job{1: failed("a%b\nc"), 2: failed("b")},
+	}
+	var cmds []string
+	g := newTestGate(c)
+	g.Cmdf = func(format string, args ...any) {
+		cmds = append(cmds, fmt.Sprintf(format, args...))
+	}
+	_ = g.Run("pull_request", "sha", "")
+	want := []string{
+		"::notice title=failed matrix jobs attempt 1 (1)::a%25b%0Ac | failure | step: Run tests",
+		"::notice title=failed matrix jobs attempt 2 (1)::b | failure | step: Run tests",
+	}
+	var got []string
+	for _, line := range cmds {
+		if strings.HasPrefix(line, "::notice") {
+			got = append(got, line)
+		}
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestWatchAndDecide_CancelledAnnotatesTimedOutJob(t *testing.T) {
+	c := newCompletedFake(t, "cancelled", []string{"success", "cancelled"})
+	var cmds []string
+	g := newTestGate(c)
+	g.Cmdf = func(format string, args ...any) {
+		cmds = append(cmds, fmt.Sprintf(format, args...))
+	}
+	_ = g.watchAndDecide("r", "url", 1)
+	if len(cmds) != 1 || cmds[0] != "::notice title=failed matrix jobs attempt 1 (1)::job-1 | cancelled | step: -" {
+		t.Fatalf("got %q", cmds)
+	}
+}
+
+func TestRun_JobListErrorDoesNotChangeOutcome(t *testing.T) {
+	c := &fakeClient{
+		t:             t,
+		findRunQueue:  []findRunResp{{id: "100"}},
+		runURL:        "url",
+		attemptsQueue: attemptList(1, 2),
+		statusByAttempt: map[int][]statusResp{
+			1: statusList("completed"),
+			2: statusList("completed"),
+		},
+		conclusionByAttempt: map[int]string{1: "failure", 2: "success"},
+		jobConclusionsErr:   map[int]error{1: errors.New("502")},
+	}
+	if err := newTestGate(c).Run("pull_request", "sha", ""); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestAnnotateFailedJobs_Truncates(t *testing.T) {
+	var jobs []Job
+	for i := range maxAnnotatedJobs + 3 {
+		jobs = append(jobs, Job{Name: fmt.Sprintf("j%d", i), Conclusion: "failure"})
+	}
+	var cmds []string
+	g := newTestGate(nil)
+	g.Cmdf = func(format string, args ...any) {
+		cmds = append(cmds, fmt.Sprintf(format, args...))
+	}
+	g.annotateFailedJobs(1, jobs)
+	if len(cmds) != 1 || !strings.HasSuffix(cmds[0], "%0A... and 3 more") ||
+		!strings.Contains(cmds[0], fmt.Sprintf("(%d)::", maxAnnotatedJobs+3)) {
+		t.Fatalf("got %q", cmds)
+	}
+}
+
+func TestParseJobs(t *testing.T) {
+	out := `{"name":"a","conclusion":"failure","steps":[{"name":"s1","conclusion":"success"},{"name":"s2","conclusion":"failure"}]}
+{"name":"b","conclusion":"success","steps":[]}`
+	jobs, err := parseJobs(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs) != 2 || jobs[0].Steps[1] != (Step{Name: "s2", Conclusion: "failure"}) || jobs[1].Name != "b" {
+		t.Fatalf("got %+v", jobs)
 	}
 }
