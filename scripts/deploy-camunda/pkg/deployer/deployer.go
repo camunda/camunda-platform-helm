@@ -110,6 +110,12 @@ func Deploy(ctx context.Context, o types.Options) error {
 		}
 	}
 
+	if o.IntegrationCredentialsFile != "" {
+		if err := applyIntegrationCredentialsFile(ctx, kubeClient, o.Namespace, o.IntegrationCredentialsFile); err != nil {
+			return err
+		}
+	}
+
 	if o.VaultSecretPath != "" {
 		data, err := os.ReadFile(o.VaultSecretPath)
 		if err != nil {

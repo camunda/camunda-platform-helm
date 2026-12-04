@@ -151,7 +151,7 @@ func rootFlagGroups() map[string][]string {
 		},
 		grpAuth: {
 			"auth", "keycloak-host", "keycloak-protocol", "keycloak-realm",
-			"use-vault-backed-secrets",
+			"use-vault-backed-secrets", "integration-test-credentials-file",
 		},
 		grpScenario: {
 			"chart-path", "chart", "version", "scenario", "scenario-path",

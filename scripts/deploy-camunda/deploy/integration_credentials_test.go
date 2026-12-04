@@ -1,0 +1,186 @@
+// Copyright 2026 Camunda Services GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package deploy
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"scripts/deploy-camunda/config"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type fakeCredsProbe struct {
+	eso         bool
+	secret      map[string]string
+	secretReads int
+}
+
+func (f *fakeCredsProbe) HasCRD(context.Context, string, string) (bool, error) { return f.eso, nil }
+
+func (f *fakeCredsProbe) GetSecretData(context.Context, string, string) (map[string]string, error) {
+	f.secretReads++
+	return f.secret, nil
+}
+
+const credsValues = `
+identity:
+  firstUser:
+    secret:
+      existingSecret: integration-test-credentials
+      existingSecretKey: identity-user-password
+  env:
+    - name: SMTP
+      valueFrom:
+        secretKeyRef:
+          name: integration-test-credentials
+          key: smtp-password
+    - name: OTHER
+      valueFrom:
+        secretKeyRef:
+          name: other-secret
+          key: ignored
+`
+
+func writeCredsValues(t *testing.T, content string) []string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "values.yaml")
+	require.NoError(t, os.WriteFile(p, []byte(content), 0o600))
+	return []string{p}
+}
+
+func useFakeProbe(t *testing.T, p *fakeCredsProbe) {
+	t.Helper()
+	orig := newIntegrationCredentialsProbe
+	newIntegrationCredentialsProbe = func(string) (integrationCredentialsProbe, error) { return p, nil }
+	t.Cleanup(func() { newIntegrationCredentialsProbe = orig })
+}
+
+func TestIntegrationCredentialsKeys(t *testing.T) {
+	keys, err := IntegrationCredentialsKeys(writeCredsValues(t, credsValues))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"identity-user-password", "smtp-password"}, keys)
+}
+
+func TestIntegrationCredentialsKeysFromChartBase(t *testing.T) {
+	base := filepath.Join("..", "..", "..", "charts", "camunda-platform-8.10", "test", "integration", "scenarios", "chart-full-setup", "values", "base.yaml")
+	if _, err := os.Stat(base); err != nil {
+		t.Skipf("chart base values not found: %v", err)
+	}
+	keys, err := IntegrationCredentialsKeys([]string{base})
+	require.NoError(t, err)
+	assert.Contains(t, keys, "identity-user-password")
+	assert.Contains(t, keys, "identity-admin-client-password")
+}
+
+func TestCheckIntegrationCredentials(t *testing.T) {
+	files := writeCredsValues(t, credsValues)
+
+	tests := []struct {
+		name            string
+		probe           *fakeCredsProbe
+		externalSecrets bool
+		wantErr         []string
+		wantSecretReads int
+	}{
+		{
+			name:            "ESO present and enabled: unchanged, secret not read",
+			probe:           &fakeCredsProbe{eso: true},
+			externalSecrets: true,
+		},
+		{
+			name:            "ESO absent and secret missing: fails naming secret and keys",
+			probe:           &fakeCredsProbe{eso: false},
+			externalSecrets: true,
+			wantErr:         []string{`Secret "integration-test-credentials" does not exist in namespace "ns1"`, "not installed", "identity-user-password, smtp-password", "--integration-test-credentials-file"},
+			wantSecretReads: 1,
+		},
+		{
+			name:            "ESO present but --external-secrets=false and secret missing: fails",
+			probe:           &fakeCredsProbe{eso: true},
+			externalSecrets: false,
+			wantErr:         []string{"--external-secrets=false", "identity-user-password, smtp-password"},
+			wantSecretReads: 1,
+		},
+		{
+			name:            "ESO absent and secret exists: passes",
+			probe:           &fakeCredsProbe{eso: false, secret: map[string]string{"identity-user-password": "s3cret-value"}},
+			externalSecrets: true,
+			wantSecretReads: 1,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			useFakeProbe(t, tc.probe)
+			flags := &config.RuntimeFlags{}
+			flags.Secrets.ExternalSecrets = tc.externalSecrets
+			err := checkIntegrationCredentials(context.Background(), flags, "ns1", files)
+			if len(tc.wantErr) == 0 {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+				for _, s := range tc.wantErr {
+					assert.Contains(t, err.Error(), s)
+				}
+				assert.NotContains(t, err.Error(), "s3cret-value")
+			}
+			assert.Equal(t, tc.wantSecretReads, tc.probe.secretReads)
+		})
+	}
+}
+
+func TestCheckIntegrationCredentialsFile(t *testing.T) {
+	files := writeCredsValues(t, credsValues)
+	probe := &fakeCredsProbe{}
+	useFakeProbe(t, probe)
+	dir := t.TempDir()
+
+	complete := filepath.Join(dir, "complete.env")
+	require.NoError(t, os.WriteFile(complete, []byte("identity-user-password=pw-value\nsmtp-password=smtp-value\n"), 0o600))
+	partial := filepath.Join(dir, "partial.env")
+	require.NoError(t, os.WriteFile(partial, []byte("identity-user-password=pw-value\n"), 0o600))
+
+	flags := &config.RuntimeFlags{}
+	flags.Secrets.IntegrationCredentialsFile = complete
+	require.NoError(t, checkIntegrationCredentials(context.Background(), flags, "ns1", files))
+
+	flags.Secrets.IntegrationCredentialsFile = partial
+	err := checkIntegrationCredentials(context.Background(), flags, "ns1", files)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "smtp-password")
+	assert.NotContains(t, err.Error(), "pw-value")
+
+	flags.Secrets.IntegrationCredentialsFile = filepath.Join(dir, "missing.env")
+	require.Error(t, checkIntegrationCredentials(context.Background(), flags, "ns1", files))
+
+	assert.Zero(t, probe.secretReads)
+}
+
+func TestCheckIntegrationCredentialsSkips(t *testing.T) {
+	useFakeProbe(t, &fakeCredsProbe{})
+	flags := &config.RuntimeFlags{}
+	require.NoError(t, checkIntegrationCredentials(context.Background(), flags, "ns1", writeCredsValues(t, "a: 1\n")))
+
+	files := writeCredsValues(t, credsValues)
+	flags.SkipPreflight = true
+	require.NoError(t, checkIntegrationCredentials(context.Background(), flags, "ns1", files))
+	flags.SkipPreflight = false
+	flags.Deployment.RenderTemplates = true
+	require.NoError(t, checkIntegrationCredentials(context.Background(), flags, "ns1", files))
+}
