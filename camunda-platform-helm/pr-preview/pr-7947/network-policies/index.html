@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network policies | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/network-policies"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network policies | Camunda Helm Charts"><meta data-rh="true" name="description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><meta data-rh="true" property="og:description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-7947/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/network-policies"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/network-policies" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/network-policies" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Network Policies","item":"https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-7947/network-policies"}]}</script><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-7947/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-7947/assets/js/runtime~main.3a30917c.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-7947/assets/js/main.2aeae16e.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-7947/assets/js/runtime~main.8b2670e7.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-7947/assets/js/main.4e17caf6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -335,7 +335,7 @@ enabled, set <code>allowDNS: false</code> and add an <code>egress.allowedNamespa
 <li class="">Admin policies: a namespace-scoped egress default-deny does not cap the chart&#x27;s egress rules, because
 NetworkPolicies are additive. Use AdminNetworkPolicy or EgressFirewall to cap egress.</li>
 </ul>
-<p>Verified on kind with Calico in an OpenShift-shaped setup, not on OpenShift. See
+<p>Verified only on kind with Calico v3.30.3 in the runner&#x27;s <code>-env openshift</code> mode (seven scenarios); live OpenShift has not been run. See
 <code>charts/camunda-platform-8.11/test/integration/scenarios/networkpolicy/OPENSHIFT.md</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="helpers-and-tests">Helpers and tests<a href="#helpers-and-tests" class="hash-link" aria-label="Direct link to Helpers and tests" title="Direct link to Helpers and tests" translate="no">​</a></h2>
 <p>The shared helpers <code>camundaPlatform.networkPolicyEnabled</code>,
