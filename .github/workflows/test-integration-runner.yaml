@@ -1806,6 +1806,7 @@ jobs:
 
       - name: Merge into HTML Report
         run: |
+          set -euo pipefail
           # Check if there are any valid reports to merge
           if [[ ! -d "all-blob-reports" ]] || [[ -z "$(ls -A all-blob-reports/*.zip 2>/dev/null)" ]]; then
             echo "No valid blob reports found, skipping merge"
@@ -1814,7 +1815,15 @@ jobs:
             exit 0
           fi
 
-          npm install -g playwright@1.63.0
+          for attempt in 1 2 3; do
+            npm install -g playwright@1.63.0 && break
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "npm install failed after ${attempt} attempts" >&2
+              exit 1
+            fi
+            echo "npm install attempt ${attempt} failed; retrying in 10s" >&2
+            sleep 10
+          done
           # Topology legs run suites from different chart test directories (8.10, 8.9, ...), and
           # Playwright refuses to merge blob reports recorded under different testDirs unless a
           # merge config names one. The checkout root contains every chart's test directory.
