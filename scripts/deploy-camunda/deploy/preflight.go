@@ -29,6 +29,9 @@ import (
 	"sort"
 	"strings"
 
+	"gopkg.in/yaml.v3"
+
+	"scripts/camunda-core/pkg/kube"
 	"scripts/camunda-core/pkg/scenarios"
 	"scripts/camunda-core/pkg/utils"
 	"scripts/deploy-camunda/config"
@@ -99,6 +102,8 @@ type PreflightOptions struct {
 	// SkipImageManifests skips the registry round-trips that assert pinned images
 	// are pullable. Also honored via DEPLOY_CAMUNDA_SKIP_IMAGE_MANIFEST_CHECK.
 	SkipImageManifests bool
+	// SkipClusterPrereqs skips the node label and CRD checks against the cluster.
+	SkipClusterPrereqs bool
 }
 
 // skipImageManifestsEnvVar lets an operator bypass the image manifest check
@@ -138,6 +143,11 @@ func Preflight(ctx context.Context, flags *config.RuntimeFlags, opts PreflightOp
 	r.Checks = append(r.Checks, checkCompanionEnv(flags, deployEnv))
 	if !opts.SkipImageManifests && !envFlagEnabled(skipImageManifestsEnvVar) {
 		r.Checks = append(r.Checks, checkPinnedImages(ctx, resolvedScenarioValues(flags)))
+	}
+	if !opts.SkipClusterPrereqs && !flags.Deployment.RenderTemplates {
+		files := append(resolvedScenarioValues(flags), flags.Deployment.ExtraValues...)
+		needs := scenarioClusterNeeds(files, flags.Deployment.ExtraHelmSets, flags.Secrets.ExternalSecrets)
+		r.Checks = append(r.Checks, checkClusterPrereqs(ctx, flags.Test.KubeContext, needs)...)
 	}
 
 	return r
@@ -636,4 +646,178 @@ func (r *Report) Render(w *bytes.Buffer) {
 			fmt.Fprintf(w, "  %-*s  → %s\n", width, "", c.Remediation)
 		}
 	}
+}
+
+// clusterProbe is the read-only cluster access the cluster prerequisite checks need.
+type clusterProbe interface {
+	HasNodeWithLabel(ctx context.Context, key, value string) (bool, error)
+	HasCRD(ctx context.Context, group, kind string) (bool, error)
+}
+
+var newClusterProbe = func(kubeContext string) (clusterProbe, error) {
+	return kube.NewClient("", kubeContext)
+}
+
+const clusterCheckPrefix = "cluster "
+
+// clusterNeeds is what the composed values and flags require from the cluster.
+type clusterNeeds struct {
+	NodeLabels     [][2]string
+	ServiceMonitor bool
+	ExternalSecret bool
+}
+
+func (n clusterNeeds) empty() bool {
+	return len(n.NodeLabels) == 0 && !n.ServiceMonitor && !n.ExternalSecret
+}
+
+// scenarioClusterNeeds reads the nodeSelector labels and the
+// prometheusServiceMonitor.enabled value (last file wins, then --set) from
+// the values files a deploy composes. Unreadable files are skipped.
+func scenarioClusterNeeds(files []string, sets map[string]string, externalSecrets bool) clusterNeeds {
+	needs := clusterNeeds{ExternalSecret: externalSecrets}
+	seen := map[[2]string]struct{}{}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		var doc map[string]any
+		if yaml.Unmarshal(data, &doc) != nil {
+			continue
+		}
+		collectNodeSelectors(doc, func(k, v string) {
+			pair := [2]string{k, v}
+			if _, dup := seen[pair]; !dup {
+				seen[pair] = struct{}{}
+				needs.NodeLabels = append(needs.NodeLabels, pair)
+			}
+		})
+		if sm, ok := doc["prometheusServiceMonitor"].(map[string]any); ok {
+			if enabled, ok := sm["enabled"].(bool); ok {
+				needs.ServiceMonitor = enabled
+			}
+		}
+	}
+	if v, ok := sets["prometheusServiceMonitor.enabled"]; ok {
+		needs.ServiceMonitor = strings.EqualFold(strings.TrimSpace(v), "true")
+	}
+	return needs
+}
+
+func collectNodeSelectors(node any, add func(k, v string)) {
+	switch n := node.(type) {
+	case map[string]any:
+		for key, val := range n {
+			if sel, ok := val.(map[string]any); ok && key == "nodeSelector" {
+				keys := make([]string, 0, len(sel))
+				for k := range sel {
+					keys = append(keys, k)
+				}
+				sort.Strings(keys)
+				for _, k := range keys {
+					if s, ok := sel[k].(string); ok {
+						add(k, s)
+					}
+				}
+				continue
+			}
+			collectNodeSelectors(val, add)
+		}
+	case []any:
+		for _, item := range n {
+			collectNodeSelectors(item, add)
+		}
+	}
+}
+
+// checkClusterPrereqs warns when no node carries a label the values pin pods
+// to, and when the ExternalSecret CRD is absent (the deploy already skips
+// ExternalSecrets then). It fails only when ServiceMonitor is enabled and
+// discovery confirms the CRD is absent, which helm install rejects anyway.
+// Errors reaching the cluster are warnings.
+func checkClusterPrereqs(ctx context.Context, kubeContext string, needs clusterNeeds) []Check {
+	if needs.empty() {
+		return nil
+	}
+	probe, err := newClusterProbe(kubeContext)
+	if err != nil {
+		return []Check{{
+			Name:        clusterCheckPrefix + "prerequisites",
+			Status:      StatusWarn,
+			Detail:      fmt.Sprintf("not checked: %v", err),
+			Remediation: "check the kube context, or re-run with --skip-preflight",
+		}}
+	}
+	var checks []Check
+	for _, l := range needs.NodeLabels {
+		label := l[0] + "=" + l[1]
+		name := clusterCheckPrefix + "node label " + label
+		found, err := probe.HasNodeWithLabel(ctx, l[0], l[1])
+		switch {
+		case err != nil:
+			checks = append(checks, Check{Name: name, Status: StatusWarn, Detail: fmt.Sprintf("not checked: %v", err)})
+		case found:
+			checks = append(checks, Check{Name: name, Status: StatusOK, Detail: "a node carries it"})
+		default:
+			checks = append(checks, Check{
+				Name:        name,
+				Status:      StatusWarn,
+				Detail:      fmt.Sprintf("no node has label %s; pods with nodeSelector %s will stay Pending unless a node pool scales up", label, label),
+				Remediation: fmt.Sprintf("label a node (`kubectl label node <node> %s`, plus a matching taint if tolerations are expected) or pick an --infra-type/platform that fits this cluster", label),
+			})
+		}
+	}
+	if needs.ServiceMonitor {
+		checks = append(checks, crdCheck(ctx, probe, crdRequirement{
+			group: "monitoring.coreos.com", kind: "ServiceMonitor", missingStatus: StatusFail,
+			impact:      "prometheusServiceMonitor.enabled is true, so helm install fails",
+			remediation: "install the Prometheus Operator CRDs (kube-prometheus-stack), or pass --extra-values with prometheusServiceMonitor.enabled: false",
+		}))
+	}
+	if needs.ExternalSecret {
+		checks = append(checks, crdCheck(ctx, probe, crdRequirement{
+			group: "external-secrets.io", kind: "ExternalSecret", missingStatus: StatusWarn,
+			impact:      "external secrets are enabled; the deploy will skip them and TLS/infra credentials must be created by hand",
+			remediation: "install External Secrets Operator, or disable external secrets and provide the secrets yourself",
+		}))
+	}
+	return checks
+}
+
+type crdRequirement struct {
+	group, kind         string
+	missingStatus       CheckStatus
+	impact, remediation string
+}
+
+func crdCheck(ctx context.Context, probe clusterProbe, req crdRequirement) Check {
+	group, kind := req.group, req.kind
+	name := clusterCheckPrefix + "CRD " + kind
+	found, err := probe.HasCRD(ctx, group, kind)
+	switch {
+	case err != nil:
+		return Check{Name: name, Status: StatusWarn, Detail: fmt.Sprintf("not checked: %v", err)}
+	case found:
+		return Check{Name: name, Status: StatusOK, Detail: kind + "." + group + " installed"}
+	default:
+		return Check{Name: name, Status: req.missingStatus, Detail: fmt.Sprintf("%s.%s CRD not installed; %s", kind, group, req.impact), Remediation: req.remediation}
+	}
+}
+
+// clusterWarnings renders the cluster checks that warned, for runs whose
+// report is otherwise OK.
+func (r *Report) clusterWarnings() string {
+	var warned Report
+	for _, c := range r.Checks {
+		if c.Status == StatusWarn && strings.HasPrefix(c.Name, clusterCheckPrefix) {
+			warned.Checks = append(warned.Checks, c)
+		}
+	}
+	if len(warned.Checks) == 0 {
+		return ""
+	}
+	var buf bytes.Buffer
+	warned.Render(&buf)
+	return buf.String()
 }
