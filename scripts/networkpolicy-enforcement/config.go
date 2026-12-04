@@ -45,6 +45,12 @@ const (
 	cniCilium = "cilium"
 )
 
+const (
+	enforcementRetryInterval = 3 * time.Second
+	calicoEnforcementRetries = 10
+	ciliumEnforcementRetries = 20
+)
+
 var errHelp = errors.New("help requested")
 
 type config struct {
@@ -86,8 +92,7 @@ func parseConfig(args []string, lookupEnv func(string) string, stderr io.Writer)
 		calicoManifest: envOrDefault(lookupEnv, "CALICO_MANIFEST", "https://raw.githubusercontent.com/projectcalico/calico/"+calicoVersion+"/manifests/calico.yaml"),
 		ciliumVersion:  envOrDefault(lookupEnv, "CILIUM_VERSION", ciliumVersion),
 		ciliumPodCIDR:  envOrDefault(lookupEnv, "CILIUM_POD_CIDR", "10.244.0.0/16"),
-		retries:        10,
-		retryInterval:  3 * time.Second,
+		retryInterval:  enforcementRetryInterval,
 	}
 	cfg.externalHost, cfg.externalPort, err = parseExternalTarget(lookupEnv("EXTERNAL_TARGET"))
 	if err != nil {
@@ -117,6 +122,10 @@ func parseConfig(args []string, lookupEnv func(string) string, stderr io.Writer)
 	}
 	if cfg.cni != cniCalico && cfg.cni != cniCilium {
 		return config{}, fmt.Errorf("unsupported -cni %q, expected %s or %s", cfg.cni, cniCalico, cniCilium)
+	}
+	cfg.retries = calicoEnforcementRetries
+	if cfg.cni == cniCilium {
+		cfg.retries = ciliumEnforcementRetries
 	}
 	if flags.NArg() > 1 {
 		flags.Usage()
