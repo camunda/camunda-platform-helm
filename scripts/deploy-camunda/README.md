@@ -148,6 +148,71 @@ deploy-camunda matrix run \
 
 (Note the plural `--versions` — accepts a comma-separated list.)
 
+## Local kind
+
+`--local-preset kind` (config key `localPreset: kind`) adds a built-in values
+file that turns off the Prometheus ServiceMonitor, the ingresses and Optimize,
+and sets a default hostname (see below). It is opt-in: without it the values
+chain and the environment are unchanged.
+
+> **Not deployed on kind yet.** Everything below about kind is inferred from
+> the code and from rendered values. Nobody has run this command on a kind
+> cluster. The context name `kind-kind` is kind's usual default for a cluster
+> named `kind`; it has not been checked here. Use `kubectl config get-contexts`
+> to find yours.
+
+```bash
+deploy-camunda config init
+deploy-camunda --chart-path charts/camunda-platform-8.10 \
+  --scenario elasticsearch-basic \
+  --kube-context kind-kind --namespace camunda --release integration \
+  --local-preset kind
+```
+
+How the pieces fit, checked against the code:
+
+- The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
+  `--extra-values` (`deploy/local_preset.go:58`, `deploy/values.go:722`), and
+  extra values come after the scenario layers (`deploy/chain.go:36`). Your own
+  `--extra-values` still win over the preset.
+- Hostname: the scenario base layer needs `$CAMUNDA_HOSTNAME`
+  (`charts/camunda-platform-8.10/test/integration/scenarios/chart-full-setup/values/base.yaml:11`).
+  If nothing sets it, the values step stops with `missing required environment
+  variables: CAMUNDA_HOSTNAME` (`prepare-helm-values/pkg/values/processor.go:261`).
+  With `--local-preset kind` it defaults to `camunda.localtest.me`
+  (`deploy/local_preset.go:36`, `deploy/values.go:422`). It is the lowest
+  source: `CAMUNDA_HOSTNAME` from your shell or `.env` (`deploy/values.go:427`,
+  `deploy/values.go:440`) and a resolved ingress hostname
+  (`deploy/values.go:457`) still win. With the ingresses off, the name only
+  ends up in values such as Console's URL list; nothing has to resolve it.
+  You do not need `--ingress-hostname`. If your profile has an
+  `ingressBaseDomain` (`config init` asks for one), `--ingress-hostname` is
+  refused (`config/merge.go:493`).
+- Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
+  platform: platforms come from `values/platform/*.yaml` in the chart
+  (`camunda-core/pkg/scenarios/scenarios.go:102`), and the 8.10 `gke.yaml` is `{}`.
+- No node label is needed while `--infra-type` is unset: the infra layer that
+  sets `nodeSelector` is added only when an infra type is given
+  (`camunda-core/pkg/scenarios/scenarios.go:192`).
+- Without the ExternalSecret CRD, the deploy logs a warning and skips
+  ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
+- The preflight reads the preset too, so it does not ask for the ServiceMonitor
+  CRD (`deploy/preflight.go:150`).
+- `-r/--release` is required (`config/merge.go:468`), but a single-scenario
+  deploy always uses the release name `integration` (`deploy/scenario.go:153`).
+
+What has been seen and what is only inferred:
+
+- Seen: an earlier kind run of 8.10 `elasticsearch-basic` needed the three
+  overrides in the preset. Unit tests (`deploy/local_preset_test.go`) show the
+  values files in order for that scenario with and without the preset, and the
+  hostname order. The command above with `--render-templates` (no cluster)
+  renders 8.10 with no Ingress, no ServiceMonitor and no Optimize, and needs
+  no `--ingress-hostname`.
+- Inferred, not deployed: that the deploy succeeds and the pods become ready
+  on kind, and that other chart versions or scenarios work. Scenarios with
+  Keycloak, OIDC, TLS or companion charts may need more than this preset.
+
 ## Scenario catalog
 
 Scenarios live under
