@@ -788,7 +788,7 @@ matrix.
 - Admin policies: a namespace-scoped egress default-deny does not cap the chart's egress rules, because
   NetworkPolicies are additive. Use AdminNetworkPolicy or EgressFirewall to cap egress.
 
-Verified on kind with Calico in an OpenShift-shaped setup, not on OpenShift. See
+Verified only on kind with Calico v3.30.3 in the runner's `-env openshift` mode (seven scenarios); live OpenShift has not been run. See
 `charts/camunda-platform-8.11/test/integration/scenarios/networkpolicy/OPENSHIFT.md`.
 
 ## Helpers and tests
