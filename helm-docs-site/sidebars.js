@@ -103,6 +103,11 @@ const sidebars = {
           id: 'operator-guides/hub-and-physical-tenant-optimize',
           label: 'Hub and Physical Tenant Optimize',
         },
+        {
+          type: 'doc',
+          id: 'network-policies',
+          label: 'Network Policies',
+        },
       ],
     },
 
