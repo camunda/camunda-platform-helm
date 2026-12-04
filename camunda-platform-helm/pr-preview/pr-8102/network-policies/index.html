@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network policies | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network policies | Camunda Helm Charts"><meta data-rh="true" name="description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><meta data-rh="true" property="og:description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Network Policies","item":"https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"}]}</script><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-8102/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/runtime~main.0f136a6f.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/main.2e8e5a9e.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/runtime~main.ab2b7cb6.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/main.7825f5dc.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -274,7 +274,12 @@ names only; never print the values:</p>
 <p>The rendered chart and the companions read these keys:</p>
 <table><thead><tr><th>Key</th><th>Read by</th></tr></thead><tbody><tr><td><code>identity-keycloak-admin-password</code></td><td>the chart&#x27;s Identity, and the Keycloak companion (<code>auth.passwordSecretKey</code>)</td></tr><tr><td><code>identity-admin-client-token</code></td><td>Identity (<code>global.identity.auth.admin</code>)</td></tr><tr><td><code>identity-admin-client-password</code></td><td><code>base.yaml</code> admin client</td></tr><tr><td><code>identity-user-password</code></td><td><code>base.yaml</code> demo user</td></tr><tr><td><code>identity-connectors-client-token</code></td><td>Connectors and Identity</td></tr><tr><td><code>identity-orchestration-client-token</code></td><td>Orchestration and Identity</td></tr></tbody></table>
 <p>The console and Optimize client tokens are not read, because those components are off.
-If the secret or a key is missing, stop and create the secret before D1.</p>
+Do not create the secret by hand. On distro-ci the External Secrets Operator provides
+it (per the maintainer). In this repository the secret comes from the ExternalSecret in
+<code>charts/camunda-platform-8.11/test/integration/external-secrets/external-secret-integration-test-credentials.yaml</code>,
+which reads from the <code>distribution-team</code> ClusterSecretStore. <code>deploy-camunda</code> applies it
+by default (<code>--external-secrets</code>, default <code>true</code>). If the secret or a key is missing,
+stop before D1 and check the ExternalSecret status in <code>$NS</code>.</p>
 <p>Keycloak dependencies. The registry declares the Keycloak dependencies in
 <code>charts/camunda-platform-8.11/test/ci/registry/dependencies/</code>; <code>alwaysgreen.yaml</code> is the
 keycloak scenario that pins the issuer and uses all three:</p>
