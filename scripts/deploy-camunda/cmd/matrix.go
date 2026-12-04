@@ -490,7 +490,7 @@ func (r *matrixRunFlags) configure(cmd *cobra.Command) error {
 		if domain.value == "" {
 			continue
 		}
-		if err := config.DefaultDomainPolicy().Validate(domain.flag, domain.value); err != nil {
+		if err := r.Config.DomainPolicy().Validate(domain.flag, domain.value); err != nil {
 			return err
 		}
 	}
