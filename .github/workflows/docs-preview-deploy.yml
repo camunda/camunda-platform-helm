@@ -64,13 +64,13 @@ jobs:
           private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
-      - name: Reject files that Jekyll would process
+      - name: Reject hidden files and files that Jekyll would process
         run: |
           set -euo pipefail
-          files=$(find preview -mindepth 1 \( -name '_*' -o -iname '*.md' -o -iname '*.markdown' -o -iname '*.mkdown' -o -iname '*.mkdn' -o -iname '*.mkd' \) -print \
+          files=$(find preview -mindepth 1 \( -name '.*' -o -name '_*' -o -iname '*.md' -o -iname '*.markdown' -o -iname '*.mkdown' -o -iname '*.mkdn' -o -iname '*.mkd' \) -print \
             -o -type f -exec awk 'FNR == 1 && /^---[[:space:]]*$/ { print FILENAME } { nextfile }' {} +)
           if [ -n "${files}" ]; then
-            echo "::error::GitHub Pages would run these preview files through Jekyll: ${files}"
+            echo "::error::The preview has hidden files or files that GitHub Pages would run through Jekyll: ${files}"
             exit 1
           fi
 
