@@ -679,6 +679,13 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 	if resolvedImages != "" {
 		vals = append(vals, resolvedImages)
 	}
+	mirrorFile, err := writeMirrorRegistryValues(vals, flags.Deployment.MirrorRegistry, tempDir)
+	if err != nil {
+		return nil, err
+	}
+	if mirrorFile != "" {
+		vals = append(vals, mirrorFile)
+	}
 
 	logging.Logger.Debug().
 		Str("scenario", scenarioCtx.ScenarioName).

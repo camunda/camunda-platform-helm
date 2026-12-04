@@ -111,6 +111,7 @@ type DeploySpecConfig struct {
 	ScenarioRoot             string   `mapstructure:"scenarioRoot" yaml:"scenarioRoot,omitempty"`
 	ValuesPreset             string   `mapstructure:"valuesPreset" yaml:"valuesPreset,omitempty"`
 	RunE2ETests              *bool    `mapstructure:"runE2ETests" yaml:"runE2ETests,omitempty"`
+	MirrorRegistry           string   `mapstructure:"mirrorRegistry" yaml:"mirrorRegistry,omitempty"`
 
 	// Selection + composition model fields (alternative to Scenario)
 	Identity     string   `mapstructure:"identity" yaml:"identity,omitempty"`
