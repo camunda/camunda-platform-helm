@@ -55,7 +55,14 @@ global:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: ingress-nginx
+          ports:
+            - protocol: TCP
+              port: 8080
 ```
+
+> **Warning:** an `extraRules` entry without `ports` allows traffic on every port.
+> Each entry is appended to every rendered policy, so it opens all ports of all
+> components, including the Orchestration command, internal and management ports.
 
 The shared helpers `camundaPlatform.networkPolicyEnabled` and
 `camundaPlatform.networkPolicy` live in `templates/common/_helpers.tpl`. Unit and golden

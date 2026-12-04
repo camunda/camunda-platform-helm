@@ -1203,7 +1203,7 @@
                                 },
                                 "extraRules": {
                                     "type": "array",
-                                    "description": "can be used to append NetworkPolicyIngressRule entries to every rendered NetworkPolicy, for example to allow an ingress controller namespace.",
+                                    "description": "can be used to append NetworkPolicyIngressRule entries to every rendered NetworkPolicy, for example to allow an ingress controller namespace. An entry without ports allows traffic on every port of every component.",
                                     "default": [],
                                     "items": {}
                                 }
