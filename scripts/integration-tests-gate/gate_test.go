@@ -338,6 +338,26 @@ func TestDiscover_TimesOut(t *testing.T) {
 	}
 }
 
+func TestDiscover_SurfacesLookupError(t *testing.T) {
+	boom := errors.New("HTTP 502")
+	c := &fakeClient{
+		t: t,
+		findRunQueue: []findRunResp{
+			{err: boom}, {err: boom}, {err: boom},
+		},
+	}
+	g := newTestGate(c)
+	var logged []string
+	g.Logf = func(f string, a ...any) { logged = append(logged, fmt.Sprintf(f, a...)) }
+	_, _, err := g.Discover("sha", "pull_request")
+	if !errors.Is(err, boom) {
+		t.Fatalf("expected wrapped lookup error, got %v", err)
+	}
+	if len(logged) != 3 || !strings.Contains(logged[0], "HTTP 502") {
+		t.Fatalf("lookup error not logged: %v", logged)
+	}
+}
+
 func TestDiscover_URLFallback(t *testing.T) {
 	c := &fakeClient{
 		t:            t,
