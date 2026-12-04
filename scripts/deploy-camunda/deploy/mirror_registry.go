@@ -16,6 +16,7 @@ package deploy
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -84,10 +85,7 @@ func mirrorBusyboxImages(list []any, registry string) ([]any, bool) {
 		if !ok || !isBusyboxImage(image) {
 			continue
 		}
-		copied := make(map[string]any, len(entry))
-		for k, v := range entry {
-			copied[k] = v
-		}
+		copied := maps.Clone(entry)
 		copied["image"] = registry + "/" + image
 		out[i] = copied
 		changed = true
