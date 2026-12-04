@@ -27,6 +27,9 @@ import (
 	"github.com/gruntwork-io/terratest/modules/random"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
+	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/yaml"
 )
 
 type NetworkPolicyTemplateTest struct {
@@ -68,6 +71,21 @@ func networkPolicyNames(output string) []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+func networkPoliciesByName(t *testing.T, output string) map[string]networkingv1.NetworkPolicy {
+	policies := map[string]networkingv1.NetworkPolicy{}
+	for _, doc := range strings.Split(output, "\n---") {
+		var meta metav1.TypeMeta
+		require.NoError(t, yaml.Unmarshal([]byte(doc), &meta))
+		if meta.Kind != "NetworkPolicy" {
+			continue
+		}
+		var policy networkingv1.NetworkPolicy
+		require.NoError(t, yaml.Unmarshal([]byte(doc), &policy))
+		policies[policy.Name] = policy
+	}
+	return policies
 }
 
 func networkPolicyValues(extra map[string]string) map[string]string {
@@ -131,6 +149,40 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
+			Name: "TestRestapiToggleDisablesOnlyRestapiPolicy",
+			Values: networkPolicyValues(map[string]string{
+				"global.networkPolicy.enabled":             "true",
+				"camundaHub.restapi.networkPolicy.enabled": "false",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Equal(t, []string{
+					"camunda-platform-test-connectors",
+					"camunda-platform-test-identity",
+					"camunda-platform-test-optimize",
+					"camunda-platform-test-web-modeler-websockets",
+					"camunda-platform-test-zeebe",
+				}, networkPolicyNames(output))
+			},
+		},
+		{
+			Name: "TestWebsocketsToggleDisablesOnlyWebsocketsPolicy",
+			Values: networkPolicyValues(map[string]string{
+				"global.networkPolicy.enabled":                "true",
+				"camundaHub.websockets.networkPolicy.enabled": "false",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Equal(t, []string{
+					"camunda-platform-test-connectors",
+					"camunda-platform-test-identity",
+					"camunda-platform-test-optimize",
+					"camunda-platform-test-web-modeler-restapi",
+					"camunda-platform-test-zeebe",
+				}, networkPolicyNames(output))
+			},
+		},
+		{
 			Name: "TestNoPolicyForDisabledComponents",
 			Values: map[string]string{
 				"global.networkPolicy.enabled": "true",
@@ -148,8 +200,39 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			},
 			Verifier: func(t *testing.T, output string, err error) {
 				require.NoError(t, err)
-				require.Contains(t, output, "kubernetes.io/metadata.name: ingress-nginx")
-				require.Contains(t, output, "- podSelector: {}")
+				policies := networkPoliciesByName(t, output)
+				require.NotEmpty(t, policies)
+				for name, policy := range policies {
+					require.Lenf(t, policy.Spec.Ingress, 2, "policy %s", name)
+					require.Len(t, policy.Spec.Ingress[0].From, 1)
+					require.NotNil(t, policy.Spec.Ingress[0].From[0].PodSelector)
+					require.Nil(t, policy.Spec.Ingress[0].From[0].NamespaceSelector)
+					extra := policy.Spec.Ingress[1]
+					require.Len(t, extra.From, 1)
+					require.NotNil(t, extra.From[0].NamespaceSelector)
+					require.Equal(t, map[string]string{"kubernetes.io/metadata.name": "ingress-nginx"}, extra.From[0].NamespaceSelector.MatchLabels)
+				}
+			},
+		},
+		{
+			Name: "TestExtraRulesTemplated",
+			Values: map[string]string{
+				"global.networkPolicy.enabled": "true",
+			},
+			RenderTemplateExtraArgs: []string{
+				"--set-json", `global.networkPolicy.ingress.extraRules=[{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"{{ .Release.Namespace }}-ingress"}}}],"ports":[{"protocol":"TCP","port":8080}]}]`,
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				policies := networkPoliciesByName(t, output)
+				require.NotEmpty(t, policies)
+				for name, policy := range policies {
+					require.Lenf(t, policy.Spec.Ingress, 2, "policy %s", name)
+					extra := policy.Spec.Ingress[1]
+					require.Equal(t, policy.Namespace+"-ingress", extra.From[0].NamespaceSelector.MatchLabels["kubernetes.io/metadata.name"])
+					require.Len(t, extra.Ports, 1)
+					require.Equal(t, int32(8080), extra.Ports[0].Port.IntVal)
+				}
 			},
 		},
 	}
