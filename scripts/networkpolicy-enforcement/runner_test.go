@@ -53,6 +53,7 @@ type fakeCluster struct {
 	insideBlocked    bool
 	egressIgnored    bool
 	dnsBlocked       bool
+	externalDown     bool
 	leakyAllowed     bool
 	stickyLabel      bool
 	ignoreReplace    bool
@@ -211,6 +212,9 @@ func (f *fakeCluster) exec(args []string) error {
 	if ip == "10.2.0.2" {
 		return f.splitIngress(from)
 	}
+	if ip == nodeIP && f.externalDown && f.current.egress {
+		return errors.New("down")
+	}
 	component := "zeebe"
 	if ip == "10.0.0.2" {
 		component = "connectors"
@@ -246,6 +250,9 @@ func (f *fakeCluster) egressExec(args []string) error {
 	target := targets[args[len(args)-2]]
 	if args[5] == "nslookup" {
 		target = "dns"
+	}
+	if f.externalDown && target == "external" && f.current.egress {
+		return errors.New("down")
 	}
 	if f.dnsBlocked && target == "dns" && f.current.egress {
 		return errors.New("blocked")
@@ -317,6 +324,13 @@ func TestRunFailsWhenEgressBlocksDNS(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, dnsBlocked: true}).run(context.Background())
 	if err == nil || !strings.HasPrefix(err.Error(), "S7") || !strings.Contains(err.Error(), "dns") {
 		t.Fatalf("expected S7 DNS failure, got %v", err)
+	}
+}
+
+func TestRunFailsWhenBlockedEgressTargetIsDown(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, externalDown: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S7") || !strings.Contains(err.Error(), "precondition") {
+		t.Fatalf("expected S7 precondition failure, got %v", err)
 	}
 }
 

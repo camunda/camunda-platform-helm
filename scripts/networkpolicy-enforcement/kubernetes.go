@@ -232,6 +232,20 @@ func (r runner) egressReachable(ctx context.Context, pod string, t target) (bool
 }
 
 func (r runner) expectEgress(ctx context.Context, e egress) error {
+	if !e.want {
+		if err := r.eventually(ctx, func() error {
+			got, err := r.egressReachable(ctx, "netpol-probe", e.to)
+			if err != nil {
+				return err
+			}
+			if !got {
+				return fmt.Errorf("egress netpol-probe -> %s unreachable", e.to)
+			}
+			return nil
+		}); err != nil {
+			return fmt.Errorf("precondition: %w", err)
+		}
+	}
 	var lastErr error
 	for attempt := 0; attempt < r.cfg.retries; attempt++ {
 		if attempt > 0 {
