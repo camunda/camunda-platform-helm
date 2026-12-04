@@ -538,8 +538,8 @@ without egress removes the egress rules again.
 
 ## December proof runbook (GKE/distroci)
 
-The KIND + Calico evidence proves the chart renders the policies and that an enforcing CNI
-acts on them. The December proof carries that to GKE/distroci, whose datapath differs
+Job reports of runs on KIND with Calico show the chart renders the policies and that an
+enforcing CNI acts on them; no file in this repository records those results. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate **G0**, the runner
 leg **S1–S15 (16 runs)**, then the real-image leg **D1–D4**.
@@ -566,8 +566,9 @@ the chart relies on, and neither of the legs below can be trusted.
 
 `scripts/networkpolicy-enforcement/` drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is **S1–S15 (16 runs)** — 16 chain-linked
-runs. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
+previous one left behind. The runner defines **S1–S15 (16 runs)** — 16 chain-linked runs
+(S1–S12 in `runner.go`, S13–S15 in `split.go`). No file in this repository records their
+results; passes on KIND with Calico are from job reports only. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
 and let the runner apply Calico v3.30.3 with `-install-calico`:
 
 ```bash
