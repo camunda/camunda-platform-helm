@@ -778,6 +778,43 @@ format-preservingly (comments and ordering are kept).
   a base64 `INTEGRATION_TEST_CREDENTIALS` env var into a Secret, but
   [`deploy/deploy.go`](deploy/deploy.go) always sets
   `ApplyIntegrationCreds: false`, so setting the variable has no effect.
+- **`--external-secrets=false` only skips the ExternalSecret apply.** It does
+  not apply the TLS or `integration-test-credentials` ExternalSecrets and does
+  not create any replacement Secret.
+
+### Preflight for `integration-test-credentials`
+
+Before Helm runs, the deploy reads every `existingSecret`/`existingSecretKey`
+and `secretKeyRef` `name`/`key` pair that names `integration-test-credentials`
+in the composed values chain. When the chain needs that Secret, the deploy
+stops with an error naming the Secret, the namespace, and the key names it
+needs (never their values) if:
+
+- the External Secrets Operator is not installed (no `ExternalSecret` CRD), or
+  `--external-secrets=false` is set, and
+- the Secret does not already exist in the target namespace (or
+  `--delete-namespace` will remove it), and
+- `--integration-test-credentials-file` is not set.
+
+With the External Secrets Operator installed and `--external-secrets` left
+at `true` (the CI case), the check does not read the Secret and the deploy
+runs as before. `--skip-preflight` and `--render-templates` skip it.
+
+To provide the Secret without the External Secrets Operator, put one
+`key=value` line per key from the error into a file outside the repository and
+pass it:
+
+```bash
+deploy-camunda --scenario keycloak-original --namespace my-ns \
+  --integration-test-credentials-file ~/itc.env
+```
+
+The deploy then creates or updates the `integration-test-credentials` Secret
+from the file after it creates the namespace and before Helm runs, and the
+preflight fails if the file lacks a key the chain needs. The file uses the
+`kubectl create secret generic --from-env-file` format, so creating the
+Secret yourself works too:
+`kubectl -n my-ns create secret generic integration-test-credentials --from-env-file ~/itc.env`.
 
 ### Vault secret mapping
 

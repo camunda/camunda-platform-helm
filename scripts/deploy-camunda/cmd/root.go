@@ -114,6 +114,7 @@ func NewRootCommand() *cobra.Command {
 	f.BoolVar(&flags.SkipPreflight, "skip-preflight", false, "Skip the fail-fast secrets/env preflight run before deploying")
 	f.StringVar(&flags.Secrets.VaultSecretMapping, "vault-secret-mapping", "", "Vault secret mapping content")
 	f.BoolVar(&flags.Secrets.AutoGenerateSecrets, "auto-generate-secrets", false, "Auto-generate certain secrets for testing purposes")
+	f.StringVar(&flags.Secrets.IntegrationCredentialsFile, "integration-test-credentials-file", "", "KEY=value env file to create the integration-test-credentials Secret from, for clusters without the External Secrets Operator")
 	f.BoolVar(&flags.Secrets.StrictSecrets, "strict-secrets", false, "Fail if any env var in the vault secret mapping is unset (instead of silently omitting it)")
 	f.BoolVar(&flags.Deployment.DeleteNamespaceFirst, "delete-namespace", false, "Delete the namespace first, then deploy")
 	bindRegistryFlags(f, &flags.Docker)

@@ -60,6 +60,9 @@ type Options struct {
 	SkipDockerLogin        bool
 	SkipDependencyUpdate   bool
 	ApplyIntegrationCreds  bool
+	// IntegrationCredentialsFile is a KEY=value env file applied as the
+	// integration-test-credentials Secret before Helm runs.
+	IntegrationCredentialsFile string
 
 	PostRendererPath string
 
