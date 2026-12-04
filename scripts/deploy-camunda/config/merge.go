@@ -85,6 +85,7 @@ type IngressFlags struct {
 	IngressSubdomain  string
 	IngressBaseDomain string
 	IngressHostname   string
+	AllowedDomains    []string
 }
 
 // ResolveIngressHostname returns the resolved ingress hostname.
@@ -352,6 +353,7 @@ func ApplyActiveDeployment(rc *RootConfig, flags *RuntimeFlags) error {
 		dep = &DeploymentConfig{}
 	}
 	infra := rc.ResolveInfra(false, "", "", InfraOverride{})
+	flags.Ingress.AllowedDomains = rc.IngressAllowedDomains
 
 	// Apply deployment-specific values — string fields are skipped if the
 	// user explicitly set the corresponding flag on the CLI.
@@ -488,11 +490,12 @@ func Validate(flags *RuntimeFlags, cfgRes ...*ConfigResolution) error {
 	if flags.Ingress.IngressHostname != "" && (flags.Ingress.IngressSubdomain != "" || flags.Ingress.IngressBaseDomain != "") {
 		return fmt.Errorf("--ingress-hostname cannot be used with --ingress-subdomain or --ingress-base-domain; use either --ingress-hostname OR --ingress-subdomain with --ingress-base-domain")
 	}
+	policy := (&RootConfig{IngressAllowedDomains: flags.Ingress.AllowedDomains}).DomainPolicy()
 	if flags.Ingress.IngressSubdomain != "" && flags.Ingress.IngressBaseDomain == "" {
-		return DefaultDomainPolicy().RequiredError()
+		return policy.RequiredError()
 	}
 	if flags.Ingress.IngressBaseDomain != "" {
-		if err := DefaultDomainPolicy().Validate("ingress-base-domain", flags.Ingress.IngressBaseDomain); err != nil {
+		if err := policy.Validate("ingress-base-domain", flags.Ingress.IngressBaseDomain); err != nil {
 			return err
 		}
 	}

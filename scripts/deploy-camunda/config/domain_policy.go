@@ -31,6 +31,14 @@ func DefaultDomainPolicy() DomainPolicy {
 	return DomainPolicy{Allowed: DefaultIngressBaseDomains}
 }
 
+// DomainPolicy returns the policy for ingressAllowedDomains, or DefaultDomainPolicy when unset.
+func (rc *RootConfig) DomainPolicy() DomainPolicy {
+	if rc == nil || len(rc.IngressAllowedDomains) == 0 {
+		return DefaultDomainPolicy()
+	}
+	return DomainPolicy{Allowed: rc.IngressAllowedDomains}
+}
+
 // Domains returns the allowed base domains in declaration order.
 func (p DomainPolicy) Domains() []string {
 	return p.Allowed
