@@ -1,0 +1,277 @@
+- entry: eske/elasticsearch/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: d5fb0d804bada0bffa58af5ba7665139e31b261a521fbfb83f1fc3e512b97d09
+- entry: eske/elasticsearch/upgrade-minor/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: df6e77b2e1dfee88b32a9a6439b3f77c18c949d9138a402b2eab917bb61044ad
+- entry: estls/orchestration-tls/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/orchestration-tls.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 4f9142cbaf1634f05d8181823f8ff87c788fcc7e697fa2c4fdff37bc503c2ed7
+- entry: entv/enterprise-values/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/enterprise.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: 721b8329da1b82135d08ee861d9ab2009f8ca71c6bc3fe591bfd8ada15ea9a5f
+  mergedValuesSha256: c2439e1c67fff2253744836938b32035003e64bdd87651a7a455b01895709018
+- entry: oske/opensearch/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/opensearch-embedded.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 203c39613ff103d7061311fba861cafc5c4fad4e96c328b83582fd51a3320895
+- entry: esoi/oidc/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/oidc.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: e49365e955dcbb8a4f0ee8464c3edab25221668fd7f7435ddddf1d81c382ce0b
+  mergedValuesSha256: 4544cf99a73b6320c84d1c62ffc7d1ebe77946cb4dd59a6c4802e748ad3f1ab8
+- entry: esoi/oidc/upgrade-minor/gke
+  layers:
+    - values/base.yaml
+    - values/identity/oidc.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: e49365e955dcbb8a4f0ee8464c3edab25221668fd7f7435ddddf1d81c382ce0b
+  mergedValuesSha256: 8a7591ad619f5b81665073a3f701aeaf40a589dee42faafc4f36ac20584b2b6c
+- entry: kemt/keycloak-mt/upgrade-minor/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/multitenancy.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: ebf0f1bea32a282b00d0da7972f818327a973d8f70da835000ae4739ecd9d930
+- entry: kerba/keycloak-rba/upgrade-minor/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/rba.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 089cbd3758a21a97bef4dfd60131e5f0398c1f921b51daaaaa85d00ee4dd47a6
+- entry: esot/elasticsearch-self-signed-os-trust/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch-self-signed-os-trust.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: d6d19b65f66c9af788d2604c52307e3486e5d5db00d2076b8ce15aed3359c94b
+- entry: gatkc/gateway-keycloak/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/gateway.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 5474215675e4a1de102853fbc2bf629e1d60eeb153dd72902314810444defd10
+- entry: esarm/elasticsearch-arm/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-arm.yaml
+    - values/features/arm.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 1e905fa7e41aa4099901ccbf1280ebda26d95bb2c63018b27354eee319ec737a
+- entry: nosec/noSecondaryStorage/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/no-elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/no-secondary-storage.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 08a4e9a986f86a5d77f53742e1a1c8268488dbba4ead5c0b61dde641be93d971
+- entry: docstr/documentstore/install/eks
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/eks.yaml
+    - ../infra/values-infra-eks-preemptible.yaml
+    - values/features/documentstore.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: af77246403b357ce532db5ceaf2a23c15218f56c3d746868ae2e32486459f93a
+- entry: rdbms/rdbms/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/rdbms.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 8fb4cf5a7f646d86434a89bb53f92d4a8197b1268d00e838fef172923f41afef
+- entry: cprst/component-persistence/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/persistence.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: c55378588ae8369801c5c2dab9ffee7a8f8415f097f01a156dfdb4935e9d2a2a
+- entry: cprst/component-persistence/upgrade-minor/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/persistence.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 2ba954e370dbecfeed9590597e98dc8ba78c7a33eb3440ddbc48f0abeaf59c25
+- entry: lgexp/legacy-exporter-args/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/legacy-exporter-args.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: 2d878424e820a6e3ec599d44776ac964ce714ddeb95cbdba7d3137ba2a8aa6f1
+- entry: shde2/shadow-e2e/install/gke
+  layers:
+    - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - charts/camunda-platform-8.9/values-digest.yaml
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
+  mergedValuesSha256: d7188e57d144969363f24a01938b7c2cb214b7f6cc8dd3665048c1ae8fa2e89d
