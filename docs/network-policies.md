@@ -690,7 +690,12 @@ The rendered chart and the companions read these keys:
 | `identity-orchestration-client-token` | Orchestration and Identity |
 
 The console and Optimize client tokens are not read, because those components are off.
-If the secret or a key is missing, stop and create the secret before D1.
+Do not create the secret by hand. On distro-ci the External Secrets Operator provides
+it (per the maintainer). In this repository the secret comes from the ExternalSecret in
+`charts/camunda-platform-8.11/test/integration/external-secrets/external-secret-integration-test-credentials.yaml`,
+which reads from the `distribution-team` ClusterSecretStore. `deploy-camunda` applies it
+by default (`--external-secrets`, default `true`). If the secret or a key is missing,
+stop before D1 and check the ExternalSecret status in `$NS`.
 
 Keycloak dependencies. The registry declares the Keycloak dependencies in
 `charts/camunda-platform-8.11/test/ci/registry/dependencies/`; `alwaysgreen.yaml` is the
