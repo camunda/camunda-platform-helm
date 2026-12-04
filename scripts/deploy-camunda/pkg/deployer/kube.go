@@ -164,3 +164,39 @@ func applyIntegrationTestCredentials(ctx context.Context, kubeClient *kube.Clien
 	// Use generic method to apply manifest
 	return kubeClient.ApplyManifest(ctx, namespace, decoded)
 }
+
+// applyIntegrationCredentialsFile creates or updates the
+// integration-test-credentials Secret from a KEY=value env file.
+func applyIntegrationCredentialsFile(ctx context.Context, kubeClient *kube.Client, namespace, path string) error {
+	data, err := ReadCredentialsEnvFile(path)
+	if err != nil {
+		return err
+	}
+	logging.Logger.Info().Str("namespace", namespace).Int("keys", len(data)).Msg("applying integration-test-credentials from file")
+	return kubeClient.EnsureOpaqueSecret(ctx, namespace, "integration-test-credentials", data)
+}
+
+// ReadCredentialsEnvFile parses a KEY=value file the way
+// `kubectl create secret generic --from-env-file` does: one pair per line,
+// blank lines and lines starting with # ignored, keys may contain dashes.
+// Errors name the line number only, never its content.
+func ReadCredentialsEnvFile(path string) (map[string]string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("integration-test-credentials file: %w", err)
+	}
+	data := map[string]string{}
+	for i, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		k = strings.TrimSpace(k)
+		if !ok || k == "" {
+			return nil, fmt.Errorf("integration-test-credentials file %s: line %d is not KEY=value", path, i+1)
+		}
+		data[k] = v
+	}
+	return data, nil
+}

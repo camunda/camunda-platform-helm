@@ -455,15 +455,16 @@ func executeDeployment(ctx context.Context, prepared *PreparedScenario, flags *c
 			Flow:        flags.Deployment.Flow,
 			GithubRunID: os.Getenv("GITHUB_RUN_ID"),
 		},
-		ApplyIntegrationCreds: false,
-		VaultSecretPath:       prepared.VaultSecretPath,
-		ExtraArgs:             flags.Deployment.ExtraHelmArgs,
-		SetPairs:              flags.Deployment.ExtraHelmSets,
-		PreInstallHooks:       flags.PreInstallHooks,
-		CompanionCharts:       toDeployerCompanionCharts(prepared.CompanionCharts),
-		PostInfraHooks:        flags.PostInfraHooks,
-		CompanionNodeSelector: compNS,
-		CompanionTolerations:  compTol,
+		ApplyIntegrationCreds:      false,
+		IntegrationCredentialsFile: flags.Secrets.IntegrationCredentialsFile,
+		VaultSecretPath:            prepared.VaultSecretPath,
+		ExtraArgs:                  flags.Deployment.ExtraHelmArgs,
+		SetPairs:                   flags.Deployment.ExtraHelmSets,
+		PreInstallHooks:            flags.PreInstallHooks,
+		CompanionCharts:            toDeployerCompanionCharts(prepared.CompanionCharts),
+		PostInfraHooks:             flags.PostInfraHooks,
+		CompanionNodeSelector:      compNS,
+		CompanionTolerations:       compTol,
 		// ARM nodes (c4a-standard-8) can't attach pd-balanced disks, which is
 		// what the cluster default class provisions; see the arm feature values.
 		CompanionStorageClass: func() string {
@@ -479,6 +480,11 @@ func executeDeployment(ctx context.Context, prepared *PreparedScenario, flags *c
 		Str("scenario", scenarioCtx.ScenarioName).
 		Interface("deployOpts", redactDeployOpts(deployOpts)).
 		Msg("🚀 [executeDeployment] deployment options configured")
+
+	if err := checkIntegrationCredentials(ctx, flags, scenarioCtx.Namespace, prepared.ValuesFiles); err != nil {
+		result.Error = err
+		return result
+	}
 
 	// Delete namespace first if requested
 	if flags.Deployment.DeleteNamespaceFirst {
