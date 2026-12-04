@@ -263,15 +263,24 @@ func summarizeChain(t *testing.T, key, repoRoot, tempDir string, files []string)
 		record.Chain = append(record.Chain, name)
 		if filepath.Base(file) == "values-resolved-images.yaml" {
 			record.ResolvedImages = name
-			record.ResolvedImagesSHA256 = sha256Hex(data)
+			record.ResolvedImagesSHA256 = redactedImagesSHA256(t, key, data)
 		}
 	}
-	out, err := yaml.Marshal(merged)
-	if err != nil {
-		t.Fatalf("%s: marshal merged: %v", key, err)
-	}
-	record.MergedValuesSHA256 = sha256Hex(out)
+	record.MergedValuesSHA256 = redactedSHA256(t, key, merged)
 	return record
+}
+
+func mergedValuesSHA256(t *testing.T, key string, docs ...[]byte) string {
+	t.Helper()
+	merged := map[string]any{}
+	for _, data := range docs {
+		var doc map[string]any
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			t.Fatalf("%s: parse values: %v", key, err)
+		}
+		merged = helmMergeMaps(merged, doc)
+	}
+	return redactedSHA256(t, key, merged)
 }
 
 // helmMergeMaps mirrors helm's pkg/cli/values mergeMaps used for -f files.
@@ -356,6 +365,54 @@ func writeDummyEnv(t *testing.T, path string, env map[string]string) {
 	}
 }
 
+const (
+	redactedTag    = "<tag>"
+	redactedDigest = "<digest>"
+)
+
+func redactedImagesSHA256(t *testing.T, key string, data []byte) string {
+	t.Helper()
+	var doc any
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("%s: parse resolved images: %v", key, err)
+	}
+	return redactedSHA256(t, key, doc)
+}
+
+func redactedSHA256(t *testing.T, key string, doc any) string {
+	t.Helper()
+	redactImageVersions(doc)
+	out, err := yaml.Marshal(doc)
+	if err != nil {
+		t.Fatalf("%s: marshal: %v", key, err)
+	}
+	return sha256Hex(out)
+}
+
+func redactImageVersions(node any) {
+	switch n := node.(type) {
+	case map[string]any:
+		for k, v := range n {
+			switch {
+			case k == "tag" && !isEmptyImageField(v):
+				n[k] = redactedTag
+			case k == "digest" && !isEmptyImageField(v):
+				n[k] = redactedDigest
+			default:
+				redactImageVersions(v)
+			}
+		}
+	case []any:
+		for _, v := range n {
+			redactImageVersions(v)
+		}
+	}
+}
+
+func isEmptyImageField(v any) bool {
+	return v == nil || fmt.Sprint(v) == ""
+}
+
 func sha256Hex(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -376,4 +433,58 @@ func firstDifference(want, got string) string {
 		}
 	}
 	return ""
+}
+
+func TestRedactedValuesChainHashes(t *testing.T) {
+	base := `orchestration:
+  image:
+    registry: ""
+    repository: camunda/camunda
+    tag: 8.9.1
+    digest: sha256:1111111111111111111111111111111111111111111111111111111111111111
+connectors:
+  image:
+    repository: camunda/connectors-bundle
+    tag: 8.9.1
+    digest: null
+`
+	values := `orchestration:
+  image:
+    repository: camunda/camunda
+    tag: 8.9.0
+  resources:
+    requests:
+      cpu: 100m
+`
+	hashes := map[string]func(string) string{
+		"resolvedImagesSha256": func(images string) string { return redactedImagesSHA256(t, "images", []byte(images)) },
+		"mergedValuesSha256": func(images string) string {
+			return mergedValuesSHA256(t, "merged", []byte(values), []byte(images))
+		},
+	}
+	tests := []struct {
+		name    string
+		old     string
+		new     string
+		changed bool
+	}{
+		{"digest-only change", "sha256:1111111111111111111111111111111111111111111111111111111111111111", "sha256:2222222222222222222222222222222222222222222222222222222222222222", false},
+		{"tag bump", "tag: 8.9.1\n    digest: sha256", "tag: 8.9.2\n    digest: sha256", false},
+		{"repository change", "repository: camunda/camunda", "repository: camunda/camunda-fork", true},
+	}
+	for hashName, hash := range hashes {
+		want := hash(base)
+		for _, tc := range tests {
+			t.Run(hashName+"/"+tc.name, func(t *testing.T) {
+				changed := strings.Replace(base, tc.old, tc.new, 1)
+				if changed == base {
+					t.Fatalf("fixture replacement %q did not apply", tc.old)
+				}
+				got := hash(changed)
+				if (got != want) != tc.changed {
+					t.Errorf("hash changed = %v, want %v", got != want, tc.changed)
+				}
+			})
+		}
+	}
 }
