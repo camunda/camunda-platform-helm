@@ -32,7 +32,11 @@ runs:
   - name: Back off before Workload Identity attempt 2
     if: steps.wif-attempt-1.outcome == 'failure'
     shell: bash
-    run: sleep 20
+    env:
+      STALE_CREDS_FILE: ${{ steps.wif-attempt-1.outputs.credentials_file_path }}
+    run: |
+      if [ -n "$STALE_CREDS_FILE" ]; then rm -f "$STALE_CREDS_FILE"; fi
+      sleep 20
   - name: Authenticate to Google Cloud - Workload Identity (attempt 2)
     id: wif-attempt-2
     if: steps.wif-attempt-1.outcome == 'failure'
@@ -45,7 +49,11 @@ runs:
   - name: Back off before Workload Identity attempt 3
     if: steps.wif-attempt-1.outcome == 'failure' && steps.wif-attempt-2.outcome == 'failure'
     shell: bash
-    run: sleep 60
+    env:
+      STALE_CREDS_FILE: ${{ steps.wif-attempt-2.outputs.credentials_file_path }}
+    run: |
+      if [ -n "$STALE_CREDS_FILE" ]; then rm -f "$STALE_CREDS_FILE"; fi
+      sleep 60
   - name: Authenticate to Google Cloud - Workload Identity (attempt 3)
     if: steps.wif-attempt-1.outcome == 'failure' && steps.wif-attempt-2.outcome == 'failure'
     uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
