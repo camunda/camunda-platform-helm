@@ -676,15 +676,9 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 	if err != nil {
 		return nil, err
 	}
-	if resolvedImages != "" {
-		vals = append(vals, resolvedImages)
-	}
-	mirrorFile, err := writeMirrorRegistryValues(vals, flags.Deployment.MirrorRegistry, tempDir)
+	vals, err = appendImageValues(vals, resolvedImages, flags.Deployment.MirrorRegistry, tempDir)
 	if err != nil {
 		return nil, err
-	}
-	if mirrorFile != "" {
-		vals = append(vals, mirrorFile)
 	}
 
 	logging.Logger.Debug().
@@ -710,6 +704,20 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		OrchestrationPrefix: scenarioCtx.OrchestrationIndexPrefix,
 		Secrets:             secrets,
 	}, nil
+}
+
+func appendImageValues(vals []string, resolvedImages, mirrorRegistry, tempDir string) ([]string, error) {
+	if resolvedImages != "" {
+		vals = append(vals, resolvedImages)
+	}
+	mirrorFile, err := writeMirrorRegistryValues(vals, mirrorRegistry, tempDir)
+	if err != nil {
+		return nil, err
+	}
+	if mirrorFile != "" {
+		vals = append(vals, mirrorFile)
+	}
+	return vals, nil
 }
 
 func prepareScenarioSecrets(flags *config.RuntimeFlags, opts values.Options, scenario string) (map[string]string, string, error) {
