@@ -136,6 +136,9 @@ type SecretsFlags struct {
 	// StrictSecrets makes vault-secret generation fail if any mapped env var is
 	// unset, instead of silently omitting it from the rendered Secret.
 	StrictSecrets bool
+	// IntegrationCredentialsFile is a KEY=value env file deploy-camunda turns
+	// into the integration-test-credentials Secret before Helm runs.
+	IntegrationCredentialsFile string
 }
 
 func (f *SecretsFlags) EffectiveExternalSecretsStore() string {
