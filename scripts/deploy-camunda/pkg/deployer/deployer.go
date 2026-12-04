@@ -84,6 +84,39 @@ func Deploy(ctx context.Context, o types.Options) error {
 			Msg("failed to label/annotate namespace (continuing without CI metadata)")
 	}
 
+	if err := applyNamespaceSecrets(ctx, kubeClient, o); err != nil {
+		return err
+	}
+
+	// Run pre-install hooks (e.g., OIDC credential secret creation).
+	// These run after the namespace is guaranteed to exist and all standard
+	// secrets are in place, but before the helm upgrade/install.
+	for i, hook := range o.PreInstallHooks {
+		if err := hook(ctx); err != nil {
+			return fmt.Errorf("pre-install hook [%d] failed: %w", i, err)
+		}
+	}
+
+	// Deploy companion charts before the post-infra hooks and main chart.
+	// deployCompanionCharts blocks until all companions are ready.
+	if err := deployCompanionCharts(ctx, o); err != nil {
+		return err
+	}
+
+	// Run post-infra hooks after the companion charts (external infrastructure)
+	// are deployed and ready, but before the main Camunda chart. This is the
+	// point to act on freshly-provisioned infrastructure — e.g. migrating data
+	// from a prior release's bundled backends onto the companion services.
+	for i, hook := range o.PostInfraHooks {
+		if err := hook(ctx); err != nil {
+			return fmt.Errorf("post-infra hook [%d] failed: %w", i, err)
+		}
+	}
+
+	return upgradeInstall(ctx, o)
+}
+
+func applyNamespaceSecrets(ctx context.Context, kubeClient *kube.Client, o types.Options) error {
 	if o.EnsureDockerRegistry {
 		username, password := registry.Harbor.Login.ResolveEnv(o.DockerRegistryUsername, o.DockerRegistryPassword)
 		if err := kubeClient.EnsureDockerRegistrySecret(ctx, o.Namespace, username, password); err != nil {
@@ -126,30 +159,5 @@ func Deploy(ctx context.Context, o types.Options) error {
 		}
 	}
 
-	// Run pre-install hooks (e.g., OIDC credential secret creation).
-	// These run after the namespace is guaranteed to exist and all standard
-	// secrets are in place, but before the helm upgrade/install.
-	for i, hook := range o.PreInstallHooks {
-		if err := hook(ctx); err != nil {
-			return fmt.Errorf("pre-install hook [%d] failed: %w", i, err)
-		}
-	}
-
-	// Deploy companion charts before the post-infra hooks and main chart.
-	// deployCompanionCharts blocks until all companions are ready.
-	if err := deployCompanionCharts(ctx, o); err != nil {
-		return err
-	}
-
-	// Run post-infra hooks after the companion charts (external infrastructure)
-	// are deployed and ready, but before the main Camunda chart. This is the
-	// point to act on freshly-provisioned infrastructure — e.g. migrating data
-	// from a prior release's bundled backends onto the companion services.
-	for i, hook := range o.PostInfraHooks {
-		if err := hook(ctx); err != nil {
-			return fmt.Errorf("post-infra hook [%d] failed: %w", i, err)
-		}
-	}
-
-	return upgradeInstall(ctx, o)
+	return nil
 }
