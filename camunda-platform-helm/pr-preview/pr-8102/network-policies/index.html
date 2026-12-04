@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network policies | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network policies | Camunda Helm Charts"><meta data-rh="true" name="description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><meta data-rh="true" property="og:description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-8102/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Network Policies","item":"https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8102/network-policies"}]}</script><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-8102/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/runtime~main.0cbdc53b.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/main.629740f7.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/runtime~main.0f136a6f.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8102/assets/js/main.2e8e5a9e.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -191,8 +191,8 @@ above, add them as <code>extraRules</code> or egress <code>allowedNamespaces</co
 The policies keep their names and are updated in place; <code>helm rollback</code> to a revision
 without egress removes the egress rules again.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="december-proof-runbook-gkedistroci">December proof runbook (GKE/distroci)<a href="#december-proof-runbook-gkedistroci" class="hash-link" aria-label="Direct link to December proof runbook (GKE/distroci)" title="Direct link to December proof runbook (GKE/distroci)" translate="no">​</a></h2>
-<p>The KIND + Calico evidence proves the chart renders the policies and that an enforcing CNI
-acts on them. The December proof carries that to GKE/distroci, whose datapath differs
+<p>Job reports of runs on KIND with Calico show the chart renders the policies and that an
+enforcing CNI acts on them; no file in this repository records those results. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate <strong>G0</strong>, the runner
 leg <strong>S1–S15 (16 runs)</strong>, then the real-image leg <strong>D1–D4</strong>.</p>
@@ -215,8 +215,9 @@ the chart relies on, and neither of the legs below can be trusted.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="runner-leg--s1s15-16-runs">Runner leg — S1–S15 (16 runs)<a href="#runner-leg--s1s15-16-runs" class="hash-link" aria-label="Direct link to Runner leg — S1–S15 (16 runs)" title="Direct link to Runner leg — S1–S15 (16 runs)" translate="no">​</a></h3>
 <p><code>scripts/networkpolicy-enforcement/</code> drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is <strong>S1–S15 (16 runs)</strong> — 16 chain-linked
-runs. On KIND, create the cluster from <code>kind-calico.yaml</code> (which disables the default CNI)
+previous one left behind. The runner defines <strong>S1–S15 (16 runs)</strong> — 16 chain-linked runs
+(S1–S12 in <code>runner.go</code>, S13–S15 in <code>split.go</code>). No file in this repository records their
+results; passes on KIND with Calico are from job reports only. On KIND, create the cluster from <code>kind-calico.yaml</code> (which disables the default CNI)
 and let the runner apply Calico v3.30.3 with <code>-install-calico</code>:</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#bfc7d5;--prism-background-color:#292d3e"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#bfc7d5;background-color:#292d3e"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#bfc7d5"><span class="token plain">kind create cluster </span><span class="token parameter variable" style="color:rgb(191, 199, 213)">--config</span><span class="token plain"> charts/camunda-platform-8.11/test/integration/scenarios/networkpolicy/kind-calico.yaml</span><br></div><div class="token-line" style="color:#bfc7d5"><span class="token plain"></span><span class="token function" style="color:rgb(130, 170, 255)">make</span><span class="token plain"> test.networkpolicy-enforcement </span><span class="token assign-left variable" style="color:rgb(191, 199, 213)">networkPolicyArgs</span><span class="token operator" style="color:rgb(137, 221, 255)">=</span><span class="token plain">-install-calico</span><br></div></code></pre></div></div>
 <p>The make target builds the runner, runs its Go tests, then executes the sequence against
