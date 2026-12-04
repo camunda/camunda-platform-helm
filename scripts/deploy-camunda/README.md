@@ -889,6 +889,19 @@ Any other value is rejected. For your own cluster's zone (for example
 the full FQDN instead; with `matrix run`, pass it as
 `--extra-helm-set global.host=<fqdn>`.
 
+To allow a custom ingress domain instead, list your zones under the root
+config key `ingressAllowedDomains`; the list replaces the default zones for
+`--ingress-base-domain`, `--ingress-base-domain-gke` and
+`--ingress-base-domain-eks`:
+
+```yaml
+ingressAllowedDomains:
+  - apps.mycompany.example
+ingressBaseDomain: apps.mycompany.example
+```
+
+Unverified: only checked by unit tests, not on a live cluster with a custom zone.
+
 ### Operator CRDs missing
 
 Symptom: `no matches for kind "Elasticsearch" in version
