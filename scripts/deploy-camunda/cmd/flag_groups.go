@@ -161,7 +161,7 @@ func rootFlagGroups() map[string][]string {
 		grpDeployment: {
 			"release", "flow", "ttl", "skip-preflight",
 			"skip-dependency-update", "delete-namespace", "render-templates",
-			"render-output-dir", "timeout", "test-e2e", "test-all",
+			"render-output-dir", "timeout", "fail-on-unschedulable", "test-e2e", "test-all",
 			"upgrade-flow",
 		},
 		grpLogging: {
