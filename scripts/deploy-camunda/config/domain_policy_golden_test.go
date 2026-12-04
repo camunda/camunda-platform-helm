@@ -94,3 +94,24 @@ func assertGolden(t *testing.T, path string, got []byte) {
 		t.Errorf("%s drifted:\n--- got ---\n%s\n--- want ---\n%s", path, got, want)
 	}
 }
+
+func TestValidateUsesConfiguredIngressAllowedDomains(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "deploy-camunda.yaml")
+	if err := os.WriteFile(path, []byte("ingressAllowedDomains:\n  - apps.example.com\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	flags := RuntimeFlags{}
+	if _, _, err := LoadAndMerge(path, false, &flags); err != nil {
+		t.Fatal(err)
+	}
+	flags.Chart.ChartPath, flags.Deployment.Namespace, flags.Deployment.Release, flags.Deployment.Scenario = "c", "ns", "r", "s"
+	flags.Ingress.IngressSubdomain = "ns"
+	flags.Ingress.IngressBaseDomain = "ci.distro.ultrawombat.com"
+	if err := Validate(&flags); err == nil || err.Error() != "--ingress-base-domain must be one of: apps.example.com" {
+		t.Errorf("default zone err = %v", err)
+	}
+	flags.Ingress.IngressBaseDomain = "apps.example.com"
+	if err := Validate(&flags); err != nil {
+		t.Errorf("configured zone err = %v", err)
+	}
+}
