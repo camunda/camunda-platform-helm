@@ -1,0 +1,7 @@
+connectors:
+  networkPolicy:
+    ingress:
+      allowedNamespaces:
+        - name: monitoring
+          ports:
+            - protocol: TCP
