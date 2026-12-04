@@ -147,10 +147,13 @@ Locally: `make release.generate-notes chartPath=charts/camunda-platform-8.9 [sou
 
 **After public release:**
 
-1. The workflow enables auto-merge on the `release-please` PR, then shepherds it through the merge
+1. The workflow enables auto-merge on the `release-please` PR and starts
+   [`chart-release-pr-merge.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-pr-merge.yaml),
+   then completes without waiting for the merge. That workflow shepherds the PR through the merge
    queue (re-enabling auto-merge after evictions). If it still does not merge within the timeout, a
    distinct Slack alert pings the distribution release manager to merge it manually — the release
-   itself is not treated as failed.
+   itself is not treated as failed. To shepherd a `release-please` PR by hand, run it with the
+   `pr-number` and `chart-version` inputs.
 2. Merging the `release-please` PR records the released version in `main` and triggers
    `chart-public-files.yaml` to update:
    - [Version matrix](https://helm.camunda.io/camunda-platform/version-matrix/) (component versions for each chart release).
@@ -319,6 +322,7 @@ Before promoting to RC, verify component image versions match the release train:
 | [`chart-build-dev.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-build-dev.yaml) | Stage 1: Build dev packages |
 | [`chart-promote-rc.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-promote-rc.yaml) | Stage 2: Promote dev → RC |
 | [`chart-release-public.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-public.yaml) | Stage 3: Publish to GitHub Releases |
+| [`chart-release-pr-merge.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-pr-merge.yaml) | Stage 4: Shepherd the `release-please` PR through the merge queue |
 | [`chart-release-artifact-verify.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-artifact-verify.yaml) | Daily Cosign verification |
 | [`chart-public-files.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-public-files.yaml) | Update public docs after PR merge |
 
