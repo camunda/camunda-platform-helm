@@ -4,9 +4,13 @@ on:
   pull_request:
     paths:
       - "charts/camunda-platform-8.11/templates/*/networkpolicy*.yaml"
-      - "charts/camunda-platform-8.11/templates/common/_helpers.tpl"
+      - "charts/camunda-platform-8.11/templates/*/_helpers.tpl"
       - "charts/camunda-platform-8.11/templates/common/constraints.tpl"
+      - "charts/camunda-platform-8.11/templates/common/_unknown-values.tpl"
       - "charts/camunda-platform-8.11/values.yaml"
+      - "charts/camunda-platform-8.11/values.schema.json"
+      - "charts/camunda-platform-8.11/values.unknown-keys.schema.json"
+      - "Makefile"
       - "charts/camunda-platform-8.11/test/integration/scenarios/networkpolicy/**"
       - "scripts/networkpolicy-enforcement/**"
       - ".github/workflows/test-networkpolicy-enforcement.yaml"
