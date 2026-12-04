@@ -693,6 +693,27 @@ registries' credentials as ✓/✗ and only fails when the matching
 regardless of `--ensure-docker-registry`, since they pull Camunda images
 from Harbor.
 
+### Mirror registry
+
+`--mirror-registry <host>` (config key `mirrorRegistry`, root or per
+deployment) appends one values file, `values-mirror-registry.yaml`, after
+every other layer. It sets `global.image.registry` to the host and prefixes
+the host to each `busybox` image in the list values that win across the
+layers, such as the `wait-for-orchestration` init containers.
+
+```bash
+deploy-camunda --mirror-registry mirror.example.com:5000 ...
+```
+
+- Supported: a plain registry host with an optional port, e.g.
+  `mirror.example.com` or `mirror.example.com:5000`. A scheme, path or
+  credentials in the value is rejected.
+- Without the setting the values chain, and so the render, is unchanged.
+- Unverified: registry paths or project prefixes, mirrors of only some
+  registries, images whose registry is set per component, companion
+  charts, and `matrix run` (the flag is not wired there).
+- Pull credentials for the mirror are not created by this setting.
+
 ### Persisting credentials
 
 Never commit credentials to `.deploy-camunda.yaml`. For local use, store
