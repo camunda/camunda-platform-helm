@@ -468,7 +468,7 @@ func TestRunRestartsTheIngressControllerBeforeTheBlockedCheck(t *testing.T) {
 		return strings.HasPrefix(c, "helm upgrade netpol ") && strings.Contains(c, "camundaHub.enabled=true") && !strings.Contains(c, "allowedNamespaces")
 	})
 	restart := slices.Index(f.calls, "kubectl rollout restart deployment/ingress-nginx-controller --namespace ingress-nginx")
-	if apply < 0 || !(apply < allowedInstall && allowedInstall < blockedUpgrade && blockedUpgrade < restart) {
+	if apply < 0 || apply >= allowedInstall || allowedInstall >= blockedUpgrade || blockedUpgrade >= restart {
 		t.Fatalf("unexpected order apply=%d install=%d upgrade=%d restart=%d", apply, allowedInstall, blockedUpgrade, restart)
 	}
 	if !slices.Contains(f.calls, "kubectl delete -f ingress.yaml --ignore-not-found --wait=false") {
