@@ -38,6 +38,8 @@ type state struct {
 	selector      bool
 	connectorsNs  bool
 	egressAllowed bool
+	hub           bool
+	hubIngress    bool
 }
 
 type splitState struct {
@@ -59,6 +61,8 @@ type fakeCluster struct {
 	splitEgressBlock bool
 	splitLeaky       bool
 	rollbackDrops    bool
+	ingressLeaky     bool
+	ingressIgnored   bool
 	split            splitState
 	splitRevisions   []splitState
 	labeled          map[string]bool
@@ -97,6 +101,8 @@ func (f *fakeCluster) helm(args []string) {
 			allowedNs:     strings.Contains(joined, "values-allowed-namespaces.yaml") || strings.Contains(joined, "values-allowed-component-override.yaml"),
 			selector:      strings.Contains(joined, "values-allowed-selector.yaml"),
 			connectorsNs:  !strings.Contains(joined, "values-allowed-component-override.yaml") || f.ignoreReplace,
+			hub:           strings.Contains(joined, "camundaHub.enabled=true"),
+			hubIngress:    strings.Contains(joined, "allowedNamespaces[0]=ingress-nginx") && !f.ingressIgnored,
 		}
 		f.revisions = append(f.revisions, f.current)
 	case "rollback":
@@ -160,10 +166,18 @@ func (f *fakeCluster) kubectl(args []string) (string, error) {
 	case args[0] == "get" && args[1] == "pod" && strings.Contains(args[len(args)-1], "metadata.name"):
 		return "netpol-zeebe-0", nil
 	case args[0] == "get" && args[1] == "pod":
-		if strings.Contains(strings.Join(args, " "), "component=connectors") {
-			return "10.0.0.2", nil
+		joined := strings.Join(args, " ")
+		for component, ip := range map[string]string{"connectors": "10.0.0.2", "restapi": "10.0.0.3", "websockets": "10.0.0.4"} {
+			if strings.Contains(joined, "component="+component) {
+				return ip, nil
+			}
 		}
 		return "10.0.0.1", nil
+	case args[0] == "exec" && slices.Contains(args, "wget"):
+		if !f.enforcing || !f.current.hub || f.current.hubIngress || f.ingressLeaky {
+			return "hub", nil
+		}
+		return "", errors.New("504 Gateway Timeout")
 	case args[0] == "exec" && args[1] == "netpol-split-connectors-0":
 		return "", f.splitExec(args)
 	case args[0] == "exec" && args[1] != "netpol-probe":
@@ -195,6 +209,9 @@ func (f *fakeCluster) policyNames() []string {
 	if !f.current.connectorsOff {
 		names = append(names, "netpol-connectors")
 	}
+	if f.current.hub {
+		names = append(names, "netpol-web-modeler-restapi", "netpol-web-modeler-websockets")
+	}
 	return append(names, "netpol-zeebe")
 }
 
@@ -207,9 +224,9 @@ func (f *fakeCluster) exec(args []string) error {
 	if ip == "10.2.0.2" {
 		return f.splitIngress(from)
 	}
-	component := "zeebe"
-	if ip == "10.0.0.2" {
-		component = "connectors"
+	component := map[string]string{"10.0.0.2": "connectors", "10.0.0.3": "web-modeler-restapi", "10.0.0.4": "web-modeler-websockets"}[ip]
+	if component == "" {
+		component = "zeebe"
 	}
 	if f.insideBlocked && from == "netpol" {
 		return errors.New("blocked")
@@ -419,6 +436,43 @@ func TestParseConfig(t *testing.T) {
 	}
 	if def.externalHost != "" || def.externalPort != nodeExternalPort {
 		t.Fatalf("unexpected default external target %+v", def)
+	}
+}
+
+func TestRunFailsWhenIngressControllerIsNotAllowed(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, ingressIgnored: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16 an allowed") || !strings.Contains(err.Error(), "/hub/ reachable=false") {
+		t.Fatalf("expected S16 allowed failure, got %v", err)
+	}
+}
+
+func TestRunFailsWhenIngressControllerIsNotBlocked(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, ingressLeaky: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16 without") || !strings.Contains(err.Error(), "/hub/ reachable=true") {
+		t.Fatalf("expected S16 blocked failure, got %v", err)
+	}
+}
+
+func TestRunRestartsTheIngressControllerBeforeTheBlockedCheck(t *testing.T) {
+	f := &fakeCluster{enforcing: true}
+	r := testRunner(f)
+	r.cfg.ingressManifest = "ingress.yaml"
+	if err := r.run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	apply := slices.Index(f.calls, "kubectl apply -f ingress.yaml")
+	allowedInstall := slices.IndexFunc(f.calls, func(c string) bool {
+		return strings.HasPrefix(c, "helm install netpol ") && strings.Contains(c, "allowedNamespaces[0]=ingress-nginx")
+	})
+	blockedUpgrade := slices.IndexFunc(f.calls, func(c string) bool {
+		return strings.HasPrefix(c, "helm upgrade netpol ") && strings.Contains(c, "camundaHub.enabled=true") && !strings.Contains(c, "allowedNamespaces")
+	})
+	restart := slices.Index(f.calls, "kubectl rollout restart deployment/ingress-nginx-controller --namespace ingress-nginx")
+	if apply < 0 || !(apply < allowedInstall && allowedInstall < blockedUpgrade && blockedUpgrade < restart) {
+		t.Fatalf("unexpected order apply=%d install=%d upgrade=%d restart=%d", apply, allowedInstall, blockedUpgrade, restart)
+	}
+	if !slices.Contains(f.calls, "kubectl delete -f ingress.yaml --ignore-not-found --wait=false") {
+		t.Fatal("cleanup did not delete the ingress controller")
 	}
 }
 

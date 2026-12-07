@@ -76,6 +76,7 @@ type step struct {
 	reaches       []reach
 	egress        []egress
 	cross         []crossReach
+	viaIngress    []ingressReach
 }
 
 type runner struct {
@@ -121,7 +122,7 @@ func (r runner) run(ctx context.Context) error {
 }
 
 func (r runner) refuseExisting(ctx context.Context) error {
-	for _, namespace := range r.namespaces() {
+	for _, namespace := range append(r.namespaces(), ingressNamespace) {
 		exists, err := r.namespaceExists(ctx, namespace)
 		if err != nil {
 			return err
@@ -136,6 +137,7 @@ func (r runner) refuseExisting(ctx context.Context) error {
 func (r runner) cleanup(ctx context.Context) {
 	_ = r.helm(ctx, "uninstall", r.cfg.release2, "--namespace", r.cfg.namespace2, "--ignore-not-found", "--wait")
 	_ = r.helm(ctx, "uninstall", r.cfg.release, "--namespace", r.cfg.namespace, "--ignore-not-found", "--wait")
+	_, _ = r.kubectl(ctx, "delete", "-f", r.cfg.ingressManifest, "--ignore-not-found", "--wait=false")
 	for _, namespace := range r.namespaces() {
 		_, _ = r.kubectl(ctx, "delete", "namespace", namespace, "--ignore-not-found", "--wait=false")
 	}
@@ -158,6 +160,11 @@ func (r runner) runStep(ctx context.Context, s step) error {
 	}
 	for _, c := range s.cross {
 		if err := r.expectCross(ctx, c); err != nil {
+			return err
+		}
+	}
+	for _, c := range s.viaIngress {
+		if err := r.expectViaIngress(ctx, c); err != nil {
 			return err
 		}
 	}
@@ -230,7 +237,7 @@ func egressOpen() []egress {
 }
 
 func (r runner) steps() []step {
-	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps())
+	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps(), r.ingressControllerSteps())
 }
 
 func (r runner) ingressSteps() []step {
@@ -299,5 +306,104 @@ func (r runner) then(actions ...func(context.Context) error) func(context.Contex
 			}
 		}
 		return nil
+	}
+}
+
+const (
+	ingressNamespace  = "ingress-nginx"
+	ingressController = "deployment/ingress-nginx-controller"
+	hubRestAPI        = "restapi"
+	hubWebSockets     = "websockets"
+)
+
+type ingressReach struct {
+	path string
+	want bool
+}
+
+func (r runner) hubHost() string {
+	return "hub." + r.cfg.namespace + ".local"
+}
+
+func (r runner) installIngressController(ctx context.Context) error {
+	if _, err := r.kubectl(ctx, "apply", "-f", r.cfg.ingressManifest); err != nil {
+		return fmt.Errorf("apply ingress-nginx manifest: %w", err)
+	}
+	return r.waitIngressController(ctx)
+}
+
+func (r runner) waitIngressController(ctx context.Context) error {
+	if _, err := r.kubectl(ctx, "rollout", "status", ingressController, "--namespace", ingressNamespace, "--timeout", r.cfg.timeout); err != nil {
+		return fmt.Errorf("wait for ingress-nginx: %w", err)
+	}
+	return nil
+}
+
+func (r runner) restartIngressController(ctx context.Context) error {
+	if _, err := r.kubectl(ctx, "rollout", "restart", ingressController, "--namespace", ingressNamespace); err != nil {
+		return fmt.Errorf("restart ingress-nginx: %w", err)
+	}
+	return r.waitIngressController(ctx)
+}
+
+func (r runner) hubValues(extra ...string) []string {
+	busybox := func(component, script string) []string {
+		prefix := "webModeler." + component + "."
+		return []string{
+			"--set", prefix + "image.repository=busybox", "--set", prefix + "image.tag=1.36",
+			"--set-json", prefix + `command=["sh","-c","` + script + `; exec sleep 86400"]`,
+			"--set", prefix + "startupProbe.enabled=false", "--set", prefix + "readinessProbe.enabled=false", "--set", prefix + "livenessProbe.enabled=false",
+			"--set", prefix + "containerSecurityContext.readOnlyRootFilesystem=false",
+		}
+	}
+	args := append(r.values(), "--set", "global.networkPolicy.enabled=true", "--set", "camundaHub.enabled=true",
+		"--set", "webModeler.contextPath=/hub", "--set", "webModeler.restapi.mail.fromAddress=hub@example.com",
+		"--set", "global.identity.service.url=http://identity.invalid",
+		"--set", "global.ingress.enabled=true", "--set", "global.ingress.className=nginx", "--set", "global.host="+r.hubHost())
+	args = append(args, busybox(hubRestAPI, "mkdir -p /tmp/hub && echo hub-restapi > /tmp/hub/index.html; httpd -p 8081 -h /tmp; httpd -p 8091 -h /tmp")...)
+	args = append(args, busybox(hubWebSockets, "mkdir -p /tmp/hub-ws && echo hub-websockets > /tmp/hub-ws/index.html; httpd -p 8060 -h /tmp")...)
+	return append(args, extra...)
+}
+
+func (r runner) installHub(extra ...string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if err := r.helm(ctx, "uninstall", r.cfg.release, "--namespace", r.cfg.namespace, "--wait"); err != nil {
+			return err
+		}
+		return r.deploy("install", r.hubValues(extra...)...)(ctx)
+	}
+}
+
+func (r runner) viaIngressReachable(ctx context.Context, path string) bool {
+	url := "http://ingress-nginx-controller." + ingressNamespace + ".svc.cluster.local" + path
+	_, err := r.kubectl(ctx, "exec", "netpol-probe", "--namespace", r.sourceNamespace(outsider), "--", "wget", "-q", "-O", "-", "-T", "10", "--header", "Host: "+r.hubHost(), url)
+	return err == nil
+}
+
+func (r runner) expectViaIngress(ctx context.Context, c ingressReach) error {
+	return r.eventually(ctx, func() error {
+		if got := r.viaIngressReachable(ctx, c.path); got != c.want {
+			return fmt.Errorf("%s -> %s%s reachable=%t, expected %t", ingressNamespace, r.hubHost(), c.path, got, c.want)
+		}
+		return nil
+	})
+}
+
+func (r runner) ingressControllerSteps() []step {
+	policies := []string{"zeebe", "connectors", "web-modeler-restapi", "web-modeler-websockets"}
+	hubDirect := []reach{
+		{from: inside, component: hubRestAPI, ports: []int{8081}, want: true},
+		{from: inside, component: hubWebSockets, ports: []int{8060}, want: true},
+		{from: outsider, component: hubRestAPI, ports: []int{8081}, want: false},
+	}
+	return []step{
+		{name: "S16 an allowed ingress-controller namespace reaches Camunda Hub", action: r.then(
+			r.installIngressController,
+			r.installHub("--set", "global.networkPolicy.ingress.allowedNamespaces[0]="+ingressNamespace),
+		), policies: policies, reaches: hubDirect, viaIngress: []ingressReach{{"/hub/", true}, {"/hub-ws/", true}}},
+		{name: "S16 without the allowedNamespaces entry the ingress controller is blocked from Camunda Hub", action: r.then(
+			r.deploy("upgrade", r.hubValues()...),
+			r.restartIngressController,
+		), policies: policies, reaches: hubDirect, viaIngress: []ingressReach{{"/hub/", false}, {"/hub-ws/", false}}},
 	}
 }
