@@ -142,6 +142,7 @@ func NewRootCommand() *cobra.Command {
 	// Selection + composition model (new - preferred over deprecated --scenario)
 	f.StringVar(&flags.Selection.Identity, "identity", "", "Identity selection (see values/identity/ or shell completion); oidc-qa runs only through matrix run --include-disabled")
 	f.StringVar(&flags.Selection.Persistence, "persistence", "", "Persistence selection (see values/persistence/ or shell completion)")
+	f.StringVar(&flags.Selection.PersistenceProvider, "persistence-provider", "", "Opt-in: resolve the persistence layer through this persistence slot provider (values-file); empty keeps the built-in lookup")
 	f.StringVar(&flags.Selection.TestPlatform, "test-platform", "", "Test platform selection (see values/platform/ or shell completion)")
 	f.StringSliceVar(&flags.Selection.Features, "features", nil, "Feature selections, comma-separated (see values/features/ or shell completion)")
 	f.BoolVar(&flags.Selection.QA, "qa", false, "Enable QA configuration (test users, etc.)")
