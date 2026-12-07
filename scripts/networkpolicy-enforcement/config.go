@@ -30,6 +30,8 @@ import (
 // renovate: datasource=github-releases depName=projectcalico/calico
 const calicoVersion = "v3.30.3"
 
+const ingressNginxVersion = "v1.13.3"
+
 // nodeExternalPort is the kube-apiserver port of the default external egress
 // target: the first node's InternalIP.
 const nodeExternalPort = 6443
@@ -40,19 +42,20 @@ const defaultExternalPort = 443
 var errHelp = errors.New("help requested")
 
 type config struct {
-	chartDir       string
-	scenarioDir    string
-	namespace      string
-	release        string
-	namespace2     string
-	release2       string
-	timeout        string
-	installCalico  bool
-	calicoManifest string
-	externalHost   string
-	externalPort   int
-	retries        int
-	retryInterval  time.Duration
+	chartDir        string
+	scenarioDir     string
+	namespace       string
+	release         string
+	namespace2      string
+	release2        string
+	timeout         string
+	installCalico   bool
+	calicoManifest  string
+	ingressManifest string
+	externalHost    string
+	externalPort    int
+	retries         int
+	retryInterval   time.Duration
 }
 
 func parseConfig(args []string, lookupEnv func(string) string, stderr io.Writer) (config, error) {
@@ -67,14 +70,15 @@ func parseConfig(args []string, lookupEnv func(string) string, stderr io.Writer)
 		return config{}, fmt.Errorf("get working directory: %w", err)
 	}
 	cfg := config{
-		chartDir:       envOrDefault(lookupEnv, "CHART_DIR", filepath.Join(cwd, "charts/camunda-platform-8.11")),
-		namespace:      "netpol",
-		release:        envOrDefault(lookupEnv, "RELEASE", "netpol"),
-		release2:       envOrDefault(lookupEnv, "RELEASE2", "netpol-split"),
-		timeout:        envOrDefault(lookupEnv, "TIMEOUT", "5m"),
-		calicoManifest: envOrDefault(lookupEnv, "CALICO_MANIFEST", "https://raw.githubusercontent.com/projectcalico/calico/"+calicoVersion+"/manifests/calico.yaml"),
-		retries:        10,
-		retryInterval:  3 * time.Second,
+		chartDir:        envOrDefault(lookupEnv, "CHART_DIR", filepath.Join(cwd, "charts/camunda-platform-8.11")),
+		namespace:       "netpol",
+		release:         envOrDefault(lookupEnv, "RELEASE", "netpol"),
+		release2:        envOrDefault(lookupEnv, "RELEASE2", "netpol-split"),
+		timeout:         envOrDefault(lookupEnv, "TIMEOUT", "5m"),
+		calicoManifest:  envOrDefault(lookupEnv, "CALICO_MANIFEST", "https://raw.githubusercontent.com/projectcalico/calico/"+calicoVersion+"/manifests/calico.yaml"),
+		ingressManifest: envOrDefault(lookupEnv, "INGRESS_NGINX_MANIFEST", "https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-"+ingressNginxVersion+"/deploy/static/provider/cloud/deploy.yaml"),
+		retries:         10,
+		retryInterval:   3 * time.Second,
 	}
 	cfg.externalHost, cfg.externalPort, err = parseExternalTarget(lookupEnv("EXTERNAL_TARGET"))
 	if err != nil {
@@ -85,7 +89,7 @@ func parseConfig(args []string, lookupEnv func(string) string, stderr io.Writer)
 	flags.BoolVar(&cfg.installCalico, "install-calico", false, "install Calico before the scenarios")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: networkpolicy-enforcement [-install-calico] [namespace]")
-		fmt.Fprintln(stderr, "Environment: CHART_DIR, RELEASE, RELEASE2, TIMEOUT, CALICO_MANIFEST, EXTERNAL_TARGET")
+		fmt.Fprintln(stderr, "Environment: CHART_DIR, RELEASE, RELEASE2, TIMEOUT, CALICO_MANIFEST, INGRESS_NGINX_MANIFEST, EXTERNAL_TARGET")
 	}
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
