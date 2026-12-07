@@ -780,6 +780,8 @@ func prepareLayeredValues(ctx context.Context, opts values.Options, scenario str
 		ImageTags:    flags.Selection.ImageTags,
 		Upgrade:      flags.Selection.UpgradeFlow,
 		ChartVersion: flags.Chart.ChartVersion,
+
+		PersistenceProvider: flags.Selection.PersistenceProvider,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to build deployment config for scenario %q: %w", scenario, err)

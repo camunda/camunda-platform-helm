@@ -190,6 +190,8 @@ type SelectionFlags struct {
 	ImageTags    bool     // Enable image tag overrides from env vars
 	UpgradeFlow  bool     // Enable upgrade flow configuration
 	InfraType    string   // Infrastructure pool type (e.g., preemptible, distroci, standard, arm)
+
+	PersistenceProvider string // provider.SlotPersistence provider name; empty keeps the built-in persistence lookup
 }
 
 // HasExplicitSelectionConfig returns true if any selection + composition flags were explicitly set.
