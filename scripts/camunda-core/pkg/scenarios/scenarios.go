@@ -134,8 +134,6 @@ func (c *DeploymentConfig) ValidateAgainstValues(scenariosDir string) error {
 
 // ResolvePaths returns the ordered list of values files based on the configuration.
 // Files are returned in order: base -> base modifiers -> identity -> persistence -> platform -> infra -> features -> migrator -> image-tags
-//
-//nolint:gocognit // split tracked in #7584
 func (c *DeploymentConfig) ResolvePaths(scenariosDir string) ([]string, error) {
 	valuesDir := filepath.Join(scenariosDir, ValuesDir)
 
