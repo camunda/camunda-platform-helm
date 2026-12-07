@@ -543,6 +543,9 @@ func scenarioLayerFiles(flags *config.RuntimeFlags, scenarioDir, scenario string
 	if err != nil {
 		return nil, err
 	}
+	if err := applyNodePools(context.Background(), deployConfig, scenarioDir, flags); err != nil {
+		return nil, err
+	}
 	return deployConfig.ResolvePaths(scenarioDir)
 }
 
