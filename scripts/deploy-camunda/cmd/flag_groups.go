@@ -156,6 +156,7 @@ func rootFlagGroups() map[string][]string {
 		grpScenario: {
 			"chart-path", "chart", "version", "scenario", "scenario-path",
 			"extra-values", "image-override", "allow-digest-shadow", "values-preset", "identity", "persistence",
+			"persistence-provider",
 			"test-platform", "features", "qa", "image-tags",
 		},
 		grpDeployment: {

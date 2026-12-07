@@ -510,6 +510,8 @@ func scenarioLayerFiles(flags *config.RuntimeFlags, scenarioDir, scenario string
 		ImageTags:    flags.Selection.ImageTags,
 		Upgrade:      flags.Selection.UpgradeFlow,
 		ChartVersion: flags.Chart.ChartVersion,
+
+		PersistenceProvider: flags.Selection.PersistenceProvider,
 	})
 	if err != nil {
 		return nil, err
