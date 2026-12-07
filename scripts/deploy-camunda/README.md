@@ -194,6 +194,13 @@ How the pieces fit, checked against the code:
 - No node label is needed while `--infra-type` is unset: the infra layer that
   sets `nodeSelector` is added only when an infra type is given
   (`camunda-core/pkg/scenarios/scenarios.go:192`).
+- `--node-pools` picks the provider of the `nodePools` slot. It is opt-in;
+  empty keeps the infra layer exactly as before.
+
+  | Flag | Default | Notes |
+  |------|---------|-------|
+  | `--node-pools` | `""` | Config key `nodePools`. `infra`: the slot returns the same `values-infra-<type>.yaml` the `--infra-type` path picks (`camunda-core/pkg/nodepools/nodepools.go:85`, `camunda-core/pkg/scenarios/scenarios.go:238`); `none`: no `nodeSelector`/tolerations, so no node label is needed, for example on kind (`camunda-core/pkg/nodepools/nodepools.go:109`). Applied before the layers resolve, for the deploy and the preflight (`deploy/nodepools.go:28`, `deploy/values.go:821`, `deploy/preflight.go:546`); the preflight node-label check reads the result (`deploy/preflight.go:770`). Not wired into `matrix run` or `prepare-values`. |
+
 - Without the ExternalSecret CRD, the deploy logs a warning and skips
   ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
 - The preflight reads the preset too, so it does not ask for the ServiceMonitor
