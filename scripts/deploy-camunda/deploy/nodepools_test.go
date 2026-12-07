@@ -26,15 +26,19 @@ import (
 	"scripts/deploy-camunda/config"
 )
 
-func nodePoolsTestFlags(t *testing.T, chartPath, platform, infraType, nodePools, preset string) *config.RuntimeFlags {
+type nodePoolsCase struct {
+	platform, infraType, nodePools, preset string
+}
+
+func nodePoolsTestFlags(t *testing.T, chartPath string, c nodePoolsCase) *config.RuntimeFlags {
 	t.Helper()
 	return &config.RuntimeFlags{
 		Chart: config.ChartFlags{ChartPath: chartPath},
 		Deployment: config.DeploymentFlags{
 			ScenarioPath: filepath.Join(chartPath, "test/integration/scenarios/chart-full-setup"),
-			Platform:     platform, LocalPreset: preset, NodePools: nodePools,
+			Platform:     c.platform, LocalPreset: c.preset, NodePools: c.nodePools,
 		},
-		Selection: config.SelectionFlags{InfraType: infraType},
+		Selection: config.SelectionFlags{InfraType: c.infraType},
 		EnvFile:   filepath.Join(t.TempDir(), "absent.env"),
 	}
 }
@@ -77,8 +81,8 @@ func TestNodePoolsInfraParity(t *testing.T) {
 		}
 		t.Run(platform+"/"+name, func(t *testing.T) {
 			t.Setenv("CAMUNDA_HOSTNAME", "")
-			want := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, platform, name, "", ""))
-			got := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, platform, name, "infra", ""))
+			want := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, nodePoolsCase{platform, name, "", ""}))
+			got := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, nodePoolsCase{platform, name, "infra", ""}))
 			require.Contains(t, want.layers, "../infra/"+e.Name())
 			require.Equal(t, want, got)
 		})
@@ -92,7 +96,7 @@ func TestNodePoolsNone(t *testing.T) {
 		t.Skipf("chart infra values not found: %v", err)
 	}
 	t.Setenv("CAMUNDA_HOSTNAME", "")
-	got := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, "gke", "distroci", "none", ""))
+	got := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, nodePoolsCase{"gke", "distroci", "none", ""}))
 	require.Equal(t, []string{
 		"values/base.yaml",
 		"values/identity/basic.yaml",
@@ -103,7 +107,7 @@ func TestNodePoolsNone(t *testing.T) {
 
 	for _, nodePools := range []string{"", "none", "infra"} {
 		t.Run("kind/"+nodePools, func(t *testing.T) {
-			kind := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, "gke", "", nodePools, "kind"))
+			kind := prepareForNodePools(t, nodePoolsTestFlags(t, chartPath, nodePoolsCase{"gke", "", nodePools, "kind"}))
 			require.Equal(t, got.layers, kind.layers)
 			require.Contains(t, kind.files, "local-preset-kind.yaml")
 		})
@@ -113,7 +117,7 @@ func TestNodePoolsNone(t *testing.T) {
 func TestNodePoolsUnknown(t *testing.T) {
 	chartPath, err := filepath.Abs("../../../charts/camunda-platform-8.10")
 	require.NoError(t, err)
-	flags := nodePoolsTestFlags(t, chartPath, "gke", "distroci", "bogus", "")
+	flags := nodePoolsTestFlags(t, chartPath, nodePoolsCase{"gke", "distroci", "bogus", ""})
 	scenarioCtx := &ScenarioContext{ScenarioName: "elasticsearch-basic", Namespace: "test", Release: "integration", IngressHost: "camunda.local"}
 	_, err = prepareScenarioValues(context.Background(), scenarioCtx, flags)
 	require.ErrorContains(t, err, `--node-pools "bogus"`)
@@ -135,7 +139,7 @@ func TestNodePoolsPreflightLabels(t *testing.T) {
 		{"none", nil},
 	} {
 		t.Run(tc.nodePools, func(t *testing.T) {
-			flags := nodePoolsTestFlags(t, chartPath, "gke", "distroci", tc.nodePools, "")
+			flags := nodePoolsTestFlags(t, chartPath, nodePoolsCase{"gke", "distroci", tc.nodePools, ""})
 			files, err := scenarioLayerFiles(flags, scenarioDir, "elasticsearch-basic")
 			require.NoError(t, err)
 			require.Equal(t, tc.want, scenarioClusterNeeds(files, nil, false).NodeLabels)
