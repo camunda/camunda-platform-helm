@@ -15,6 +15,7 @@
 package scenarios
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -23,6 +24,9 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"scripts/camunda-core/pkg/persistence"
+	"scripts/camunda-core/pkg/provider"
 )
 
 const (
@@ -47,6 +51,10 @@ type DeploymentConfig struct {
 	Identity    string // keycloak, oidc, basic, hybrid
 	Persistence string // elasticsearch, opensearch, rdbms, rdbms-external, rdbms-oracle
 	Platform    string // gke, eks, openshift
+
+	// PersistenceProvider names the provider.SlotPersistence provider that
+	// resolves the persistence layer. Empty keeps the built-in lookup.
+	PersistenceProvider string
 
 	// Optional features (combinable with constraints)
 	Features []string // multitenancy, rba, documentstore
@@ -168,12 +176,11 @@ func (c *DeploymentConfig) ResolvePaths(scenariosDir string) ([]string, error) {
 	}
 
 	// Layer 4: Persistence selection
-	if c.Persistence != "" {
-		persistencePath := filepath.Join(valuesDir, PersistenceDir, c.Persistence+".yaml")
-		if _, err := os.Stat(persistencePath); err == nil {
-			files = append(files, persistencePath)
-		}
+	persistenceFiles, err := c.persistenceFiles(valuesDir)
+	if err != nil {
+		return nil, err
 	}
+	files = append(files, persistenceFiles...)
 
 	// Layer 5: Platform selection
 	if c.Platform != "" {
@@ -229,11 +236,36 @@ func (c *DeploymentConfig) ResolvePaths(scenariosDir string) ([]string, error) {
 		}
 	}
 
-	files, err := ExpandImports(files)
+	files, err = ExpandImports(files)
 	if err != nil {
 		return nil, fmt.Errorf("expanding imports: %w", err)
 	}
 	return files, nil
+}
+
+func (c *DeploymentConfig) persistenceFiles(valuesDir string) ([]string, error) {
+	if c.PersistenceProvider == "" {
+		if c.Persistence == "" {
+			return nil, nil
+		}
+		persistencePath := filepath.Join(valuesDir, PersistenceDir, c.Persistence+".yaml")
+		if _, err := os.Stat(persistencePath); err != nil {
+			return nil, nil
+		}
+		return []string{persistencePath}, nil
+	}
+	p, err := provider.New(provider.SlotPersistence, c.PersistenceProvider)
+	if err != nil {
+		return nil, fmt.Errorf("persistence provider: %w", err)
+	}
+	layer, err := p.Values(context.Background(), provider.Env{Settings: map[string]string{
+		persistence.SettingValuesDir: valuesDir,
+		persistence.SettingName:      c.Persistence,
+	}})
+	if err != nil {
+		return nil, fmt.Errorf("persistence provider %q: %w", c.PersistenceProvider, err)
+	}
+	return layer.Files, nil
 }
 
 // ExpandImports reads each file in the list and expands any top-level
@@ -464,6 +496,9 @@ type BuilderOverrides struct {
 	ImageTags    bool
 	Upgrade      bool
 	ChartVersion string
+
+	// PersistenceProvider opts into the provider.SlotPersistence path; empty keeps the built-in lookup.
+	PersistenceProvider string
 }
 
 // BuildDeploymentConfig is the single canonical constructor for DeploymentConfig.
@@ -494,6 +529,9 @@ func BuildDeploymentConfig(scenariosDir, scenario string, ov BuilderOverrides) (
 	}
 	if ov.Persistence != "" {
 		cfg.Persistence = ov.Persistence
+	}
+	if ov.PersistenceProvider != "" {
+		cfg.PersistenceProvider = ov.PersistenceProvider
 	}
 	if ov.Platform != "" {
 		cfg.Platform = ov.Platform
