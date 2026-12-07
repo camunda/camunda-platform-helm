@@ -57,7 +57,8 @@ type DeploymentConfig struct {
 	Upgrade   bool // Enable upgrade flow configuration
 
 	// Infrastructure
-	InfraType string // Infrastructure pool type (preemptible, distroci, standard, arm, etc.)
+	InfraType     string   // Infrastructure pool type (preemptible, distroci, standard, arm, etc.)
+	NodePoolFiles []string // Node-pool values files from the nodePools slot, applied after the InfraType file
 
 	// Migration support (for helm chart schema changes)
 	ChartVersion string // Chart version (e.g., "13.0.0") - used to determine if migrator is needed
@@ -190,15 +191,11 @@ func (c *DeploymentConfig) ResolvePaths(scenariosDir string) ([]string, error) {
 	//   - For EKS: "eks-<infraType>" (e.g., "eks-preemptible")
 	//   - For other platforms: "<infraType>" (e.g., "preemptible", "distroci")
 	if c.InfraType != "" {
-		infraSuffix := c.InfraType
-		if c.Platform == "eks" {
-			infraSuffix = "eks-" + c.InfraType
-		}
-		infraPath := filepath.Join(scenariosDir, "..", InfraDir, fmt.Sprintf("values-infra-%s.yaml", infraSuffix))
-		if _, err := os.Stat(infraPath); err == nil {
+		if infraPath, ok := InfraValuesPath(scenariosDir, c.Platform, c.InfraType); ok {
 			files = append(files, infraPath)
 		}
 	}
+	files = append(files, c.NodePoolFiles...)
 
 	// Layer 6: Features (in config-declared order)
 	for _, feature := range c.Features {
@@ -234,6 +231,23 @@ func (c *DeploymentConfig) ResolvePaths(scenariosDir string) ([]string, error) {
 		return nil, fmt.Errorf("expanding imports: %w", err)
 	}
 	return files, nil
+}
+
+// InfraValuesPath returns the infra pool values file for platform and
+// infraType, and whether it exists.
+func InfraValuesPath(scenariosDir, platform, infraType string) (string, bool) {
+	if infraType == "" {
+		return "", false
+	}
+	suffix := infraType
+	if platform == "eks" {
+		suffix = "eks-" + infraType
+	}
+	p := filepath.Join(scenariosDir, "..", InfraDir, fmt.Sprintf("values-infra-%s.yaml", suffix))
+	if _, err := os.Stat(p); err != nil {
+		return "", false
+	}
+	return p, true
 }
 
 // ExpandImports reads each file in the list and expands any top-level
