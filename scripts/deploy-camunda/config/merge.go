@@ -67,6 +67,8 @@ type DeploymentFlags struct {
 	ExtraValues          []string
 	// LocalPreset names a built-in values file applied before ExtraValues (e.g. "kind").
 	LocalPreset string
+	// NodePools names the nodePools slot provider (infra, none); empty keeps the InfraType layer.
+	NodePools string
 	// ImageOverrides are component=[registry/]repository(:tag|@digest) pins ranked above every values file.
 	ImageOverrides []string
 	// AllowDigestShadow keeps a pinned digest when a later layer changes only registry/repository.
@@ -373,6 +375,7 @@ func ApplyActiveDeployment(rc *RootConfig, flags *RuntimeFlags) error {
 	MergeStringField(&flags.Deployment.Scenario, dep.Scenario, rc.Scenario, changed, "scenario")
 	MergeStringField(&flags.Auth.Auth, dep.Auth, rc.Auth, changed, "auth")
 	MergeStringField(&flags.Deployment.LocalPreset, dep.LocalPreset, rc.LocalPreset, changed, "local-preset")
+	MergeStringField(&flags.Deployment.NodePools, dep.NodePools, rc.NodePools, changed, "node-pools")
 	MergeStringField(&flags.Deployment.Platform, infra.Platform, "", changed, "platform")
 	MergeStringField(&flags.LogLevel, infra.LogLevel, "", changed, "log-level")
 	MergeStringField(&flags.Deployment.Flow, dep.Flow, rc.Flow, changed, "flow")

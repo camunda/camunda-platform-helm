@@ -818,6 +818,9 @@ func prepareLayeredValues(ctx context.Context, opts values.Options, scenario str
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to build deployment config for scenario %q: %w", scenario, err)
 	}
+	if err := applyNodePools(ctx, deployConfig, opts.ScenarioDir, flags); err != nil {
+		return nil, nil, err
+	}
 	layeredFiles, err := deployConfig.ResolvePaths(opts.ScenarioDir)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to resolve layered values for scenario %q: %w", scenario, err)
