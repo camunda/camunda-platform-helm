@@ -1023,6 +1023,7 @@ listed, with its own values and default.
 | `--format` | `doctor` | `text`, `json` | `text` | [`cmd/doctor.go`](cmd/doctor.go), validated by `validateDoctorFlags` in [`cmd/doctor_format.go`](cmd/doctor_format.go) via `format.ValidateOutput` in [`format/result.go`](format/result.go); `json` cannot be combined with `--fix` |
 | `--strict-secrets` | root `deploy-camunda` (single deploy) | boolean | `false` | [`cmd/root.go`](cmd/root.go) |
 | `--strict` | `watch replay` | boolean | `true` | [`cmd/watch.go`](cmd/watch.go) |
+| `--persistence-provider` | root `deploy-camunda` (single deploy) | `""`, `values-file` | `""` | [`cmd/root.go`](cmd/root.go), passed by `prepareScenarioValues` in [`deploy/values.go`](deploy/values.go) to `DeploymentConfig.persistenceFiles` in [`../camunda-core/pkg/scenarios/scenarios.go`](../camunda-core/pkg/scenarios/scenarios.go); `values-file` is registered in [`../camunda-core/pkg/persistence/persistence.go`](../camunda-core/pkg/persistence/persistence.go). Empty keeps the built-in persistence lookup |
 
 ### Matrix flags reference
 
