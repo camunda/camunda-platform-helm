@@ -18,6 +18,7 @@ Cilium).
 | Key | Default | Description |
 |---|---|---|
 | `global.networkPolicy.enabled` | `false` | Master switch. |
+| `global.networkPolicy.releaseNamespace` | `component` | Rules for traffic inside the release namespace: `component` (per component and port) or `namespace` (every pod, every port). See [What is and isn't isolated](#what-is-and-isnt-isolated). |
 | `global.networkPolicy.ingress.enabled` | `true` | Renders the ingress policies when the master switch is on. |
 | `global.networkPolicy.ingress.extraRules` | `[]` | `NetworkPolicyIngressRule` entries appended to every rendered policy. Rendered with `tpl`. |
 | `global.networkPolicy.ingress.allowedNamespaces` | `[]` | Namespaces allowed to reach the client ports of every component. See [Allowing other namespaces](#allowing-other-namespaces). |
@@ -47,17 +48,59 @@ policy is rendered for it.
 
 ## Rendered policies
 
-Each policy selects the component pods by their match labels and allows ingress from
-any pod in the release namespace on the pod ports:
+Each policy selects the component pods by their match labels. The ports of each
+component are:
 
-| Component | Template | Ports |
-|---|---|---|
-| Orchestration Cluster | `templates/orchestration/networkpolicy.yaml` | `orchestration.service.{httpPort,commandPort,internalPort,managementPort,grpcPort}` |
-| Connectors | `templates/connectors/networkpolicy.yaml` | `connectors.service.serverPort` |
-| Identity | `templates/identity/networkpolicy.yaml` | 8084, 8082 |
-| Optimize | `templates/optimize/networkpolicy.yaml` | 8090, 8092 |
-| Camunda Hub REST API | `templates/web-modeler/networkpolicy-restapi.yaml` | 8081, 8091 |
-| Camunda Hub WebSockets | `templates/web-modeler/networkpolicy-websockets.yaml` | 8060 |
+| Component | Template | Client ports | Cluster ports | Management ports |
+|---|---|---|---|---|
+| Orchestration Cluster | `templates/orchestration/networkpolicy.yaml` | `orchestration.service.httpPort` (8080), `grpcPort` (26500) | `commandPort` (26501), `internalPort` (26502) | `managementPort` (9600) |
+| Connectors | `templates/connectors/networkpolicy.yaml` | `connectors.service.serverPort` (8080) | | |
+| Identity | `templates/identity/networkpolicy.yaml` | 8084 | | 8082 |
+| Optimize | `templates/optimize/networkpolicy.yaml` | 8090 | | 8092 |
+| Camunda Hub REST API | `templates/web-modeler/networkpolicy-restapi.yaml` | 8081 | | 8091 |
+| Camunda Hub WebSockets | `templates/web-modeler/networkpolicy-websockets.yaml` | 8060 | | |
+
+Which pods of the release namespace reach which ports depends on
+`global.networkPolicy.releaseNamespace`:
+
+- `component` (default): pods labelled `app.kubernetes.io/instance: <release>` and
+  `app.kubernetes.io/part-of: camunda-platform`, that is the Camunda pods of the release,
+  reach the client ports. Only Orchestration pods reach the Orchestration cluster ports.
+  No pod reaches a management port until you allow it.
+- `namespace`: any pod in the release namespace reaches every port in the table.
+
+Under `component`, allow a management port explicitly, for example Prometheus in the
+release namespace scraping Orchestration:
+
+```yaml
+global:
+  networkPolicy:
+    enabled: true
+    ingress:
+      extraRules:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: prometheus
+          ports:
+            - protocol: TCP
+              port: 9600
+```
+
+A non-Camunda pod of the release namespace that calls a client port, such as a test
+client, needs an `allowedNamespaces` entry naming the release namespace, with a
+`podSelector`:
+
+```yaml
+global:
+  networkPolicy:
+    ingress:
+      allowedNamespaces:
+        - name: "{{ .Release.Namespace }}"
+          podSelector:
+            matchLabels:
+              app: my-client
+```
 
 Traffic from outside the namespace, such as an ingress controller or Prometheus, is
 blocked unless it is allowed through `allowedNamespaces` or `extraRules`:
@@ -80,6 +123,31 @@ global:
 > **Warning:** an `extraRules` entry without `ports` allows traffic on every port.
 > Each entry is appended to every rendered policy, so it opens all ports of all
 > components, including the Orchestration command, internal and management ports.
+
+## What is and isn't isolated
+
+The policies select only the pods of the components listed above, so the isolation
+boundary is those pods.
+
+With `global.networkPolicy.releaseNamespace: component` (default):
+
+| Isolated | Not isolated |
+|---|---|
+| Orchestration command (26501) and internal (26502) ports: only Orchestration pods reach them | Client ports from any Camunda pod of the release: every Camunda component reaches the client ports of every other one, not only of the components it calls |
+| Management ports (9600, 8082, 8092, 8091): no pod reaches them unless an `extraRules` or `allowedNamespaces` entry allows it | Pods that carry the `app.kubernetes.io/instance: <release>` and `app.kubernetes.io/part-of: camunda-platform` labels without being Camunda components |
+| Non-Camunda pods of the release namespace: they reach no component port unless allowed | Pods the chart does not render, such as companion charts, a database or Keycloak in the release namespace: no policy selects them |
+| Ingress from outside the release namespace, beyond `allowedNamespaces` and `extraRules` | Components with `networkPolicy.enabled: false`, or egress for components with `networkPolicy.egress.enabled: false` |
+| With egress on, each component reaches only the components and client ports it calls (see [Egress](#egress)), DNS, and the egress `allowedNamespaces` and `extraRules` | Host-network pods and node traffic: most CNIs always allow kubelet probes from the node |
+| | Layer-7 traffic: a rule allows a port, not a path, method or hostname |
+
+With `global.networkPolicy.releaseNamespace: namespace`, traffic between pods in the
+release namespace is not isolated: every pod in the namespace reaches every component
+port, including the Orchestration ports 26501, 26502 and 9600, and with egress on every
+component reaches every pod of the namespace on any port. Ingress from outside the
+namespace and egress outside it are isolated as above.
+
+The chart does not render a default-deny policy for the namespace. Add one yourself to
+isolate pods the chart does not select.
 
 ## Allowing other namespaces
 
@@ -396,12 +464,29 @@ upgrade; keeping both is harmless but leaves the wider rule in place.
 
 With egress on, each policy allows:
 
-1. Any pod in the release namespace (`podSelector: {}`).
+1. Inside the release namespace: with `releaseNamespace: component`, the components the
+   component calls, on their client ports, and for Orchestration its own pods on the cluster
+   ports (table below); with `releaseNamespace: namespace`, any pod (`podSelector: {}`) on
+   any port.
 2. With `allowDNS`, the `kube-dns` pods (`k8s-app: kube-dns`) in `kube-system` on port 53
    over UDP and TCP. Clusters whose DNS uses other labels or another namespace set
    `allowDNS: false` and add their own rule.
 3. The resolved egress `allowedNamespaces` list, one rule per entry.
 4. `global.networkPolicy.egress.extraRules`, then the component `extraRules`.
+
+| Component | Egress inside the release namespace with `releaseNamespace: component` |
+|---|---|
+| Orchestration Cluster | Orchestration pods on 26501, 26502; Identity on 8084; Camunda Hub REST API on 8081 (Hub ping) |
+| Connectors | Orchestration on 8080, 26500; Identity on 8084 |
+| Identity | None |
+| Optimize | Identity on 8084 |
+| Camunda Hub REST API | Orchestration on 8080, 26500; Identity on 8084; WebSockets on 8060 |
+| Camunda Hub WebSockets | None |
+
+A rule is rendered only when the called component is enabled in the release. A database,
+search engine or OIDC provider in the release namespace is not a component: allow it with an
+egress `allowedNamespaces` entry naming the release namespace with a `podSelector` and
+`ports`, or an `extraRules` entry.
 
 Everything else is blocked. The chart does not generate `ipBlock` rules for the
 external endpoints it is configured with: a `NetworkPolicy` matches pods, namespaces and
@@ -575,8 +660,11 @@ The runs are:
 | S13 | egress `allowedNamespaces` opens the allowed namespace only |
 | S14 | two releases split across namespaces reach each other only |
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
+| S16 | `releaseNamespace: component` — a non-Camunda pod of the release namespace reaches Orchestration 8080 and 26500 through an `allowedNamespaces` entry (positive control) but not 9600, 26501 or 26502; Connectors reach Orchestration on 8080 and 26500 only; Orchestration egress reaches DNS but not Connectors or the probe |
 
-The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
+S1–S15 run with `releaseNamespace: namespace`, set in `values-slim.yaml`, so their
+in-namespace probe reaches every port; S16 switches to `component`. S16 is newer than the
+recorded S1–S15 evidence. The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
 runs, not 15.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the

@@ -26,15 +26,26 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/part-of: camunda-platform
+              app.kubernetes.io/component: zeebe-broker
       ports:
-        - protocol: TCP
-          port: 8080
         - protocol: TCP
           port: 26501
         - protocol: TCP
           port: 26502
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: "camunda-platform-test"
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
         - protocol: TCP
-          port: 9600
+          port: 8080
         - protocol: TCP
           port: 26500
