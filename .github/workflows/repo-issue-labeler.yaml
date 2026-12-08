@@ -27,4 +27,4 @@ jobs:
           fetch-depth: 0
       - name: Ensure PR branch is up to date
         run: |
-          git rev-list --left-right --count origin/main...HEAD | grep -q "^0"
+          grep -q "^0" <<<"$(git rev-list --left-right --count origin/main...HEAD)"
