@@ -3425,15 +3425,294 @@ Usage:
 {{- end -}}
 
 {{/*
+[camunda-platform] Lists the dependency endpoints that the chart values configure for a component, given
+as its values key ("orchestration", "connectors", "identity", "optimize", "camundaHub.restapi" or
+"camundaHub.websockets"): secondary storage, the Optimize database, the Identity and Web Modeler
+databases, the OIDC provider when global.identity.auth.enabled is true, and the Identity service.
+Returns JSON of the form {"dependencies": [{"value": "<values key>", "url": "..."} or
+{"value": "<values key>", "host": "...", "port": "..."}]}.
+
+Usage:
+{{ (include "camundaPlatform.networkPolicyEgressDependencies" (dict "component" "optimize" "context" $) | fromJson).dependencies }}
+*/}}
+{{- define "camundaPlatform.networkPolicyEgressDependencies" -}}
+{{- $context := .context -}}
+{{- $values := $context.Values -}}
+{{- $component := .component | default "" -}}
+{{- $deps := list -}}
+{{- if and (eq $component "orchestration") (not $values.global.noSecondaryStorage) -}}
+  {{- $storage := $values.orchestration.data.secondaryStorage -}}
+  {{- $type := include "orchestration.secondaryStorage" $context -}}
+  {{- if eq $type "elasticsearch" -}}
+    {{- if $storage.elasticsearch.url -}}
+      {{- $deps = append $deps (dict "value" "orchestration.data.secondaryStorage.elasticsearch.url" "url" $storage.elasticsearch.url) -}}
+    {{- else if $values.optimize.database.elasticsearch.url.host -}}
+      {{- $deps = append $deps (dict "tpl" true "value" "optimize.database.elasticsearch.url.host" "host" $values.optimize.database.elasticsearch.url.host "port" $values.optimize.database.elasticsearch.url.port) -}}
+    {{- end -}}
+  {{- else if eq $type "opensearch" -}}
+    {{- if $storage.opensearch.url -}}
+      {{- $deps = append $deps (dict "value" "orchestration.data.secondaryStorage.opensearch.url" "url" $storage.opensearch.url) -}}
+    {{- else if $values.optimize.database.opensearch.url.host -}}
+      {{- $deps = append $deps (dict "tpl" true "value" "optimize.database.opensearch.url.host" "host" $values.optimize.database.opensearch.url.host "port" $values.optimize.database.opensearch.url.port) -}}
+    {{- end -}}
+  {{- else if and (eq $type "rdbms") $storage.rdbms.url -}}
+    {{- $deps = append $deps (dict "value" "orchestration.data.secondaryStorage.rdbms.url" "url" $storage.rdbms.url) -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (eq $component "optimize") (not $values.global.noSecondaryStorage) -}}
+  {{- range $type := list "elasticsearch" "opensearch" -}}
+    {{- $database := get $values.optimize.database $type -}}
+    {{- if and $database.enabled $database.url.host -}}
+      {{- $deps = append $deps (dict "tpl" true "value" (printf "optimize.database.%s.url.host" $type) "host" $database.url.host "port" $database.url.port) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- if and (eq $component "identity") $values.identity.externalDatabase.enabled $values.identity.externalDatabase.host -}}
+  {{- $deps = append $deps (dict "value" "identity.externalDatabase.host" "host" $values.identity.externalDatabase.host "port" $values.identity.externalDatabase.port) -}}
+{{- end -}}
+{{- if eq $component "camundaHub.restapi" -}}
+  {{- $database := (include "camundaHub.values" $context | fromYaml).restapi.externalDatabase | default dict -}}
+  {{- if $database.url -}}
+    {{- $deps = append $deps (dict "value" "camundaHub.restapi.externalDatabase.url" "url" $database.url) -}}
+  {{- else if $database.host -}}
+    {{- $deps = append $deps (dict "value" "camundaHub.restapi.externalDatabase.host" "host" $database.host "port" $database.port) -}}
+  {{- end -}}
+{{- end -}}
+{{- if ne $component "camundaHub.websockets" -}}
+  {{- $auth := $values.global.identity.auth -}}
+  {{- if $auth.enabled -}}
+    {{- $keycloakUrl := $values.global.identity.keycloak.url | default dict -}}
+    {{- if $auth.issuerBackendUrl -}}
+      {{- $deps = append $deps (dict "tpl" true "value" "global.identity.auth.issuerBackendUrl" "url" $auth.issuerBackendUrl) -}}
+    {{- else if $keycloakUrl.host -}}
+      {{- $deps = append $deps (dict "tpl" true "value" "global.identity.keycloak.url.host" "host" $keycloakUrl.host "port" ($keycloakUrl.port | default (ternary "443" "80" (eq $keycloakUrl.protocol "https")))) -}}
+    {{- end -}}
+    {{- range $key := list "tokenUrl" "jwksUrl" -}}
+      {{- with get $auth $key -}}
+        {{- $deps = append $deps (dict "tpl" true "value" (printf "global.identity.auth.%s" $key) "url" .) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (ne $component "identity") $values.global.identity.service.url -}}
+    {{- $deps = append $deps (dict "value" "global.identity.service.url" "url" $values.global.identity.service.url) -}}
+  {{- end -}}
+{{- end -}}
+{{- dict "dependencies" $deps | toJson -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Parses a dependency endpoint into its host and port. A url is read as
+scheme://[user@]host[:port] or a JDBC URL; without a port, the default port of the scheme is used.
+Otherwise host and port are used as given. The url or host is templated when the dependency sets tpl,
+as the chart does for that value. Returns JSON of the form
+{"host": "...", "port": "..."}, with an empty host when the url cannot be read.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyEndpoint" (dict "dependency" $dependency "context" $) | fromJson }}
+*/}}
+{{- define "camundaPlatform.networkPolicyEndpoint" -}}
+{{- $dependency := .dependency -}}
+{{- $host := "" -}}
+{{- $port := "" -}}
+{{- if $dependency.url -}}
+  {{- $url := toString $dependency.url | trim -}}
+  {{- if $dependency.tpl -}}
+    {{- $url = tpl $url .context -}}
+  {{- end -}}
+  {{- $pattern := `^(?:jdbc:)?([a-zA-Z][a-zA-Z0-9+.-]*):(?:thin:@)?(?://)?(?:[^@/]*@)?([^/:;?#,\[\]]+)(?::([0-9]+))?(?:[/;?#,].*)?$` -}}
+  {{- if regexMatch $pattern $url -}}
+    {{- $scheme := lower (regexReplaceAll $pattern $url "${1}") -}}
+    {{- $host = regexReplaceAll $pattern $url "${2}" -}}
+    {{- $port = regexReplaceAll $pattern $url "${3}" -}}
+    {{- if not $port -}}
+      {{- $port = get (dict "http" "80" "https" "443" "postgresql" "5432" "mysql" "3306" "mariadb" "3306" "sqlserver" "1433" "oracle" "1521") $scheme -}}
+    {{- end -}}
+  {{- end -}}
+{{- else -}}
+  {{- $host = toString $dependency.host | trim -}}
+  {{- if $dependency.tpl -}}
+    {{- $host = tpl $host .context -}}
+  {{- end -}}
+  {{- $port = toString ($dependency.port | default "") -}}
+{{- end -}}
+{{- dict "host" (lower $host | trimSuffix ".") "port" $port | toJson -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Renders the egress rules derived from the component dependency endpoints, see
+camundaPlatform.networkPolicyEgressDependencies. A short host name or a <service>.<release namespace>.svc
+host adds a rule to every pod of the release namespace on the endpoint port when
+global.networkPolicy.releaseNamespace is "component" and the port is known, and adds nothing when it is "namespace", whose
+release namespace rule covers it. A <service>.<namespace>.svc host, with an
+optional .cluster.local suffix, adds a rule to that namespace, and an IPv4 address adds an ipBlock /32
+rule, both on the endpoint port. Any other host is a DNS name that a NetworkPolicy cannot match: the
+render fails unless an egress allowedNamespaces entry or extraRules entry of the component allows its
+port, or every port.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyEgressDependencyRules" (dict "component" "optimize" "allowedNamespaces" $list "extraRules" $rules "context" $) }}
+*/}}
+{{- define "camundaPlatform.networkPolicyEgressDependencyRules" -}}
+{{- $context := .context -}}
+{{- $component := .component -}}
+{{- $userRules := concat (.allowedNamespaces | default list) (.extraRules | default list) -}}
+{{- $seen := dict -}}
+{{- $perComponent := include "camundaPlatform.networkPolicyPerComponent" $context -}}
+{{- range $dependency := (include "camundaPlatform.networkPolicyEgressDependencies" (dict "component" $component "context" $context) | fromJson).dependencies }}
+{{- $endpoint := include "camundaPlatform.networkPolicyEndpoint" (dict "dependency" $dependency "context" $context) | fromJson -}}
+{{- $host := $endpoint.host -}}
+{{- $port := $endpoint.port -}}
+{{- $peer := dict -}}
+{{- $svcPattern := `^.+\.([a-z0-9]([-a-z0-9]*[a-z0-9])?)\.svc(\.cluster\.local)?$` -}}
+{{- if regexMatch `^[0-9]{1,3}(\.[0-9]{1,3}){3}$` $host -}}
+  {{- $peer = dict "ipBlock" (dict "cidr" (printf "%s/32" $host)) -}}
+{{- else if and $host (not (contains "." $host)) -}}
+  {{- if and $perComponent $port -}}
+    {{- $peer = dict "podSelector" dict -}}
+  {{- end -}}
+{{- else if regexMatch $svcPattern $host -}}
+  {{- $namespace := regexReplaceAll $svcPattern $host "${1}" -}}
+  {{- if ne $namespace $context.Release.Namespace -}}
+    {{- $peer = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $namespace)) -}}
+  {{- else if and $perComponent $port -}}
+    {{- $peer = dict "podSelector" dict -}}
+  {{- end -}}
+{{- else -}}
+  {{- $covered := false -}}
+  {{- range $rule := $userRules -}}
+    {{- if or (not (kindIs "map" $rule)) (not (hasKey $rule "ports")) -}}
+      {{- $covered = true -}}
+    {{- else if $port -}}
+      {{- range $rulePort := $rule.ports -}}
+        {{- if and (kindIs "map" $rulePort) (eq (toString $rulePort.port) $port) -}}
+          {{- $covered = true -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not $covered -}}
+    {{- $target := ternary (printf "host %q, an external DNS name that a NetworkPolicy cannot match" $host) (printf "%q, whose host the chart cannot read" (toString $dependency.url)) (ne $host "") -}}
+    {{- $portText := ternary (printf "port %s" $port) "every port" (ne $port "") -}}
+    {{- fail (printf "[camunda][error] global.networkPolicy.egress.enabled=true blocks egress from %s to %s, %s. Allow it with an entry of global.networkPolicy.egress.extraRules or %s.networkPolicy.egress.extraRules, for example an ipBlock with the addresses of the host on %s, or an egress allowedNamespaces entry on %s; or set %s.networkPolicy.egress.enabled=false and enforce hostname-based egress with CNI-specific policy (Cilium toFQDNs, Calico DNS policy). See docs/network-policies.md." $component $dependency.value $target $component $portText $portText $component) -}}
+  {{- end -}}
+{{- end -}}
+{{- if $peer -}}
+{{- $key := printf "%s:%s" (toJson $peer) $port -}}
+{{- if not (hasKey $seen $key) -}}
+{{- $_ := set $seen $key true }}
+- to:
+    {{- toYaml (list $peer) | nindent 4 }}
+  {{- if $port }}
+  ports:
+    - protocol: TCP
+      port: {{ $port }}
+  {{- end }}
+{{- end -}}
+{{- end -}}
+{{- end }}
+{{- end -}}
+
+{{/*
+[camunda-platform] "true" when global.networkPolicy.releaseNamespace is "component", that is when the
+NetworkPolicies allow traffic inside the release namespace per component and port instead of from and
+to every pod of the namespace.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyPerComponent" $ }}
+*/}}
+{{- define "camundaPlatform.networkPolicyPerComponent" -}}
+{{- if eq (toString ((.Values.global.networkPolicy | default dict).releaseNamespace | default "component")) "component" -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Returns JSON describing the enabled components that render a NetworkPolicy peer,
+keyed by component: the pod matchLabels, the clientPorts other components call and the clusterPorts
+only the component's own pods call.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyComponents" $ | fromJson }}
+*/}}
+{{- define "camundaPlatform.networkPolicyComponents" -}}
+{{- $components := dict -}}
+{{- if eq (include "camundaPlatform.orchestrationEnabled" .) "true" -}}
+  {{- $svc := .Values.orchestration.service -}}
+  {{- $_ := set $components "orchestration" (dict "matchLabels" (include "orchestration.serviceMatchLabels" . | fromYaml) "clientPorts" (list $svc.httpPort $svc.grpcPort) "clusterPorts" (list $svc.commandPort $svc.internalPort)) -}}
+{{- end -}}
+{{- if eq (include "camundaPlatform.connectorsEnabled" .) "true" -}}
+  {{- $_ := set $components "connectors" (dict "matchLabels" (include "connectors.matchLabels" . | fromYaml) "clientPorts" (list .Values.connectors.service.serverPort)) -}}
+{{- end -}}
+{{- if eq (include "camundaPlatform.identityEnabled" .) "true" -}}
+  {{- $_ := set $components "identity" (dict "matchLabels" (include "identity.matchLabels" . | fromYaml) "clientPorts" (list 8084)) -}}
+{{- end -}}
+{{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (not .Values.global.noSecondaryStorage) -}}
+  {{- $_ := set $components "optimize" (dict "matchLabels" (include "optimize.matchLabels" . | fromYaml) "clientPorts" (list 8090)) -}}
+{{- end -}}
+{{- if eq (include "camundaHub.webModelerEnabled" .) "true" -}}
+  {{- $_ := set $components "restapi" (dict "matchLabels" (include "webModeler.restapi.matchLabels" . | fromYaml) "clientPorts" (list 8081)) -}}
+  {{- $_ := set $components "websockets" (dict "matchLabels" (include "webModeler.websockets.matchLabels" . | fromYaml) "clientPorts" (list 8060)) -}}
+{{- end -}}
+{{- toJson $components -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Renders the release-namespace egress rules of a component NetworkPolicy when
+global.networkPolicy.releaseNamespace is "component": the component's own pods on its cluster ports, then each enabled component it calls on that component's client ports.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyComponentEgressRules" (dict "component" "connectors" "context" $) }}
+*/}}
+{{- define "camundaPlatform.networkPolicyComponentEgressRules" -}}
+{{- $components := include "camundaPlatform.networkPolicyComponents" .context | fromJson -}}
+{{- $callees := dict
+      "orchestration" (list "identity" "restapi")
+      "connectors" (list "orchestration" "identity")
+      "identity" (list)
+      "optimize" (list "identity")
+      "restapi" (list "orchestration" "identity" "websockets")
+      "websockets" (list) -}}
+{{- with (get $components .component).clusterPorts }}
+- to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml (get $components $.component).matchLabels | nindent 10 }}
+  ports:
+    {{- range . }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+{{- end }}
+{{- range get $callees .component }}
+{{- with get $components . }}
+- to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml .matchLabels | nindent 10 }}
+  ports:
+    {{- range .clientPorts }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
 [camunda-platform] Renders the component NetworkPolicy. Ingress rules allow pods in the release
 namespace to reach the given pod ports, then the namespaces in the resolved allowedNamespaces list
 to reach the publicPorts, followed by global.networkPolicy.ingress.extraRules. Egress
 rules allow the release namespace and, with global.networkPolicy.egress.allowDNS, kube-dns on port 53,
+then the rules derived from the dependency endpoints of the component, see
+camundaPlatform.networkPolicyEgressDependencyRules,
 then the namespaces in the resolved egress allowedNamespaces list on any port unless an entry sets ports,
 followed by global.networkPolicy.egress.extraRules and the component networkPolicy.egress.extraRules.
 
+With global.networkPolicy.releaseNamespace "component", the release-namespace rules are replaced:
+ingress allows the component's own pods on the clusterPorts and the Camunda pods of the release on
+the publicPorts, so the remaining ports, such as management ports, need an allowedNamespaces entry
+or an extraRules entry; egress allows the rules of camundaPlatform.networkPolicyComponentEgressRules.
+
 Usage:
-{{ include "camundaPlatform.networkPolicy" (dict "name" $name "labels" $labels "matchLabels" $matchLabels "ports" (list 8080) "publicPorts" (list 8080) "networkPolicy" .Values.connectors.networkPolicy "context" $) }}
+{{ include "camundaPlatform.networkPolicy" (dict "name" $name "peer" "connectors" "labels" $labels "matchLabels" $matchLabels "ports" (list 8080) "publicPorts" (list 8080) "networkPolicy" .Values.connectors.networkPolicy "component" "connectors" "context" $) }}
 */}}
 {{- define "camundaPlatform.networkPolicy" -}}
 {{- $ingress := .context.Values.global.networkPolicy.ingress | default dict -}}
@@ -3441,6 +3720,7 @@ Usage:
 {{- $componentEgress := (.networkPolicy | default dict).egress | default dict -}}
 {{- $ingressEnabled := include "camundaPlatform.networkPolicyIngressEnabled" . -}}
 {{- $egressEnabled := include "camundaPlatform.networkPolicyEgressEnabled" . -}}
+{{- $perComponent := include "camundaPlatform.networkPolicyPerComponent" .context -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -3465,6 +3745,29 @@ spec:
     {{- end }}
   {{- if $ingressEnabled }}
   ingress:
+    {{- if $perComponent }}
+    {{- with .clusterPorts }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- $.matchLabels | nindent 14 }}
+      ports:
+        {{- range . }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .context.Release.Name | quote }}
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
+        {{- range .publicPorts }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- else }}
     - from:
         - podSelector: {}
       ports:
@@ -3472,6 +3775,7 @@ spec:
         - protocol: TCP
           port: {{ . }}
         {{- end }}
+    {{- end }}
     {{- $allowedNamespaces := (include "camundaPlatform.networkPolicyAllowedNamespacesList" . | fromJson).allowedNamespaces }}
     {{- with $allowedNamespaces }}
     {{- include "camundaPlatform.networkPolicyAllowedNamespaceRules" (dict "allowedNamespaces" . "defaultPorts" $.publicPorts "context" $.context) | trim | nindent 4 }}
@@ -3482,8 +3786,12 @@ spec:
   {{- end }}
   {{- if $egressEnabled }}
   egress:
+    {{- if $perComponent }}
+    {{- include "camundaPlatform.networkPolicyComponentEgressRules" (dict "component" .peer "context" .context) | trim | nindent 4 }}
+    {{- else }}
     - to:
         - podSelector: {}
+    {{- end }}
     {{- if ne (toString $egress.allowDNS) "false" }}
     - to:
         - namespaceSelector:
@@ -3499,6 +3807,10 @@ spec:
           port: 53
     {{- end }}
     {{- $egressAllowedNamespaces := (include "camundaPlatform.networkPolicyAllowedNamespacesList" (dict "networkPolicy" .networkPolicy "direction" "egress" "context" .context) | fromJson).allowedNamespaces }}
+    {{- $dependencyRules := include "camundaPlatform.networkPolicyEgressDependencyRules" (dict "component" .component "allowedNamespaces" $egressAllowedNamespaces "extraRules" (concat ($egress.extraRules | default list) ($componentEgress.extraRules | default list)) "context" .context) | trim }}
+    {{- with $dependencyRules }}
+    {{- . | nindent 4 }}
+    {{- end }}
     {{- with $egressAllowedNamespaces }}
     {{- include "camundaPlatform.networkPolicyAllowedNamespaceRules" (dict "allowedNamespaces" . "peerKey" "to" "context" $.context) | trim | nindent 4 }}
     {{- end }}

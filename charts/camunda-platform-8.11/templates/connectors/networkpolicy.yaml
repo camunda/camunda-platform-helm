@@ -1,10 +1,12 @@
 {{- if and (eq (include "camundaPlatform.connectorsEnabled" .) "true") (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.connectors.networkPolicy "context" .)) "true") -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "connectors.fullname" .)
+      "peer" "connectors"
       "labels" (include "connectors.labels" .)
       "matchLabels" (include "connectors.matchLabels" .)
       "ports" (list .Values.connectors.service.serverPort)
       "publicPorts" (list .Values.connectors.service.serverPort)
       "networkPolicy" .Values.connectors.networkPolicy
+      "component" "connectors"
       "context" .) }}
 {{- end -}}

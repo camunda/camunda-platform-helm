@@ -1422,6 +1422,10 @@ The following values inside your values.yaml need to be set but were not:
 {{- end }}
 
 {{- define "camunda.constraints.networkPolicyAllowedNamespaces" }}
+  {{- $releaseNamespace := toString (($.Values.global.networkPolicy | default dict).releaseNamespace | default "component") }}
+  {{- if not (has $releaseNamespace (list "component" "namespace")) }}
+    {{- fail (printf "[camunda][error] global.networkPolicy.releaseNamespace must be one of component or namespace; got %q." $releaseNamespace) }}
+  {{- end }}
   {{- $lists := dict }}
   {{- range $direction := list "ingress" "egress" }}
     {{- $_ := set $lists (printf "global.networkPolicy.%s.allowedNamespaces" $direction) (get ($.Values.global.networkPolicy | default dict) $direction | default dict).allowedNamespaces }}
@@ -1478,19 +1482,28 @@ The following values inside your values.yaml need to be set but were not:
   {{- if and $networkPolicy.enabled $egress.enabled (empty $extraRules) (empty $allowedNamespaces) }}
     {{- $dependencies := list }}
     {{- $secondaryStorage := .Values.orchestration.data.secondaryStorage.type | default "" }}
-    {{- if and (eq (include "camundaPlatform.orchestrationEnabled" .) "true") (not .Values.global.noSecondaryStorage) $secondaryStorage }}
+    {{- $storageDerived := false }}
+    {{- range (include "camundaPlatform.networkPolicyEgressDependencies" (dict "component" "orchestration" "context" .) | fromJson).dependencies }}
+      {{- if or (hasPrefix "orchestration.data." .value) (hasPrefix "optimize.database." .value) }}
+        {{- $storageDerived = true }}
+      {{- end }}
+    {{- end }}
+    {{- if and (eq (include "camundaPlatform.orchestrationEnabled" .) "true") (not .Values.global.noSecondaryStorage) $secondaryStorage (not $storageDerived) }}
       {{- $dependencies = append $dependencies (printf "secondary storage (%s)" $secondaryStorage) }}
     {{- end }}
-    {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (or .Values.optimize.database.elasticsearch.enabled .Values.optimize.database.opensearch.enabled) }}
+    {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (or (and .Values.optimize.database.elasticsearch.enabled (not .Values.optimize.database.elasticsearch.url.host)) (and .Values.optimize.database.opensearch.enabled (not .Values.optimize.database.opensearch.url.host))) }}
       {{- $dependencies = append $dependencies "the Optimize database" }}
     {{- end }}
-    {{- if .Values.global.identity.auth.enabled }}
+    {{- if and .Values.global.identity.auth.enabled (not .Values.global.identity.auth.issuerBackendUrl) (not (.Values.global.identity.keycloak.url | default dict).host) }}
       {{- $dependencies = append $dependencies "the OIDC provider" }}
     {{- end }}
     {{- if $dependencies }}
       {{- $warningMessage := printf "%s %s %s"
           "[camunda][warning]"
-          (printf "global.networkPolicy.egress.enabled=true blocks all egress except the release namespace and DNS, but no global.networkPolicy.egress.extraRules or egress allowedNamespaces are set. The release connects to %s, which is unreachable unless it runs in the release namespace." (join ", " $dependencies))
+          (ternary
+            (printf "global.networkPolicy.egress.enabled=true blocks all egress except the Camunda components each component calls and DNS, but no global.networkPolicy.egress.extraRules or egress allowedNamespaces are set. The release connects to %s, which is unreachable, also when it runs in the release namespace." (join ", " $dependencies))
+            (printf "global.networkPolicy.egress.enabled=true blocks all egress except the release namespace and DNS, but no global.networkPolicy.egress.extraRules or egress allowedNamespaces are set. The release connects to %s, which is unreachable unless it runs in the release namespace." (join ", " $dependencies))
+            (eq (include "camundaPlatform.networkPolicyPerComponent" .) "true"))
           "Allow it with global.networkPolicy.egress.allowedNamespaces for in-cluster namespaces, or global.networkPolicy.egress.extraRules or the component networkPolicy.egress.extraRules; NetworkPolicies match IP blocks and labels, not hostnames."
       -}}
       {{ printf "\n%s" $warningMessage | trimSuffix "\n" }}

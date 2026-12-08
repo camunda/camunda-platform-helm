@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 )
 
 const (
@@ -44,6 +45,7 @@ type reach struct {
 	component string
 	ports     []int
 	want      bool
+	control   []int
 }
 
 type target int
@@ -57,7 +59,10 @@ const (
 	targetExternal
 )
 
-const probePort = 8080
+const (
+	probePort         = 8080
+	elasticsearchPort = 9200
+)
 
 func (t target) String() string {
 	return [...]string{"inside-probe", "outsider-probe", "allowed-probe", "connectors", "dns", "external"}[t]
@@ -179,8 +184,13 @@ func (r runner) checkReaches(ctx context.Context, s step) error {
 }
 
 func (r runner) checkReach(ctx context.Context, c reach) error {
+	for _, port := range c.control {
+		if err := r.expectReach(ctx, r.sourceNamespace(c.from), c.component, port, true); err != nil {
+			return fmt.Errorf("control: %w", err)
+		}
+	}
 	for _, port := range c.ports {
-		if !c.want {
+		if !c.want && c.control == nil {
 			if err := r.expectReach(ctx, r.sourceNamespace(inside), c.component, port, true); err != nil {
 				return fmt.Errorf("precondition: %w", err)
 			}
@@ -230,7 +240,7 @@ func egressOpen() []egress {
 }
 
 func (r runner) steps() []step {
-	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps())
+	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps(), r.derivedEgressSteps(), r.releaseNamespaceSteps())
 }
 
 func (r runner) ingressSteps() []step {
@@ -291,6 +301,21 @@ func (r runner) allowedNamespaceSteps() []step {
 	}
 }
 
+func (r runner) derivedEgressSteps() []step {
+	both := []string{"zeebe", "connectors"}
+	enforced := append(all(inside, true), all(outsider, false)...)
+	elasticsearch := "http://elasticsearch." + r.sourceNamespace(allowed) + ".svc:" + strconv.Itoa(elasticsearchPort)
+	return []step{
+		{name: "S16 egress derived from the Elasticsearch URL opens its namespace and port only", action: r.deploy("upgrade", append(r.values("values-egress.yaml", "values-egress-derived.yaml"), "--set", "orchestration.data.secondaryStorage.elasticsearch.url="+elasticsearch)...), policies: both, reaches: enforced, egress: []egress{
+			{targetConnectors, true}, {targetDNS, true}, {targetAllowed, false}, {targetOutsider, false}, {targetExternal, false},
+		}, cross: []crossReach{
+			{from: r.hub(zeebe), to: r.probe(allowed), ports: []int{elasticsearchPort}, want: true},
+			{from: r.hub(connectors), to: r.probe(allowed), ports: []int{elasticsearchPort}, want: false},
+			{from: r.hub(zeebe), to: r.probe(outsider), ports: []int{elasticsearchPort}, want: false},
+		}},
+	}
+}
+
 func (r runner) then(actions ...func(context.Context) error) func(context.Context) error {
 	return func(ctx context.Context) error {
 		for _, action := range actions {
@@ -299,5 +324,23 @@ func (r runner) then(actions ...func(context.Context) error) func(context.Contex
 			}
 		}
 		return nil
+	}
+}
+
+func (r runner) releaseNamespaceSteps() []step {
+	both := []string{"zeebe", "connectors"}
+	clientPorts := []int{8080, 26500}
+	internalPorts := []int{9600, 26501, 26502}
+	return []step{
+		{name: "S18 component rules keep a non-Camunda pod of the release namespace off the internal ports", action: r.deploy("upgrade", r.values("values-release-namespace-component.yaml")...), policies: both, reaches: []reach{
+			{from: inside, component: zeebe, ports: clientPorts, want: true},
+			{from: inside, component: zeebe, ports: internalPorts, want: false, control: clientPorts},
+			{from: inside, component: connectors, ports: componentPorts[connectors], want: true},
+		}, cross: []crossReach{
+			{from: r.hub(connectors), to: r.hub(zeebe), ports: clientPorts, want: true},
+			{from: r.hub(connectors), to: r.hub(zeebe), ports: internalPorts, want: false},
+		}, egress: []egress{
+			{targetDNS, true}, {targetConnectors, false}, {targetInside, false},
+		}},
 	}
 }

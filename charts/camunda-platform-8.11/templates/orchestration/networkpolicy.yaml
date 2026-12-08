@@ -2,10 +2,13 @@
 {{- $svc := .Values.orchestration.service -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "orchestration.fullname" .)
+      "peer" "orchestration"
       "labels" (include "orchestration.labels" .)
       "matchLabels" (include "orchestration.serviceMatchLabels" .)
       "ports" (list $svc.httpPort $svc.commandPort $svc.internalPort $svc.managementPort $svc.grpcPort)
+      "clusterPorts" (list $svc.commandPort $svc.internalPort)
       "publicPorts" (list $svc.httpPort $svc.grpcPort)
       "networkPolicy" .Values.orchestration.networkPolicy
+      "component" "orchestration"
       "context" .) }}
 {{- end -}}

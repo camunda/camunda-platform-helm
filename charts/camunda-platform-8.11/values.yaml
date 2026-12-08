@@ -813,9 +813,11 @@ global:
   networkPolicy:
     ## @param global.networkPolicy.enabled if true, renders NetworkPolicies for the components whose own networkPolicy.enabled is true. Requires a CNI that enforces NetworkPolicies.
     enabled: false
+    ## @param global.networkPolicy.releaseNamespace defines the rules for traffic inside the release namespace. "component" allows ingress from the Camunda pods of the release on the component client ports only, the Orchestration command and internal ports from Orchestration pods only, no management port, and egress only to the components and client ports each component calls. "namespace" allows ingress from and egress to every pod of the release namespace on every component port.
+    releaseNamespace: component
     ## @extra global.networkPolicy.ingress configuration of the ingress rules of the rendered NetworkPolicies.
     ingress:
-      ## @param global.networkPolicy.ingress.enabled if true, adds ingress rules to the rendered NetworkPolicies that allow traffic from pods in the release namespace on the component pod ports, plus global.networkPolicy.ingress.allowedNamespaces and global.networkPolicy.ingress.extraRules; if false, ingress is not restricted and a NetworkPolicy is rendered only when global.networkPolicy.egress.enabled is true.
+      ## @param global.networkPolicy.ingress.enabled if true, adds ingress rules to the rendered NetworkPolicies that allow traffic from the release namespace as set by global.networkPolicy.releaseNamespace, plus global.networkPolicy.ingress.allowedNamespaces and global.networkPolicy.ingress.extraRules; if false, ingress is not restricted and a NetworkPolicy is rendered only when global.networkPolicy.egress.enabled is true.
       enabled: true
       ## @param global.networkPolicy.ingress.extraRules can be used to append NetworkPolicyIngressRule entries to every rendered NetworkPolicy, for example to allow an ingress controller namespace. An entry without ports allows traffic on every port of every component.
       ## Example:
@@ -845,7 +847,7 @@ global:
       allowedNamespaces: []
     ## @extra global.networkPolicy.egress configuration of the egress rules of the rendered NetworkPolicies.
     egress:
-      ## @param global.networkPolicy.egress.enabled if true, adds egress rules to the rendered NetworkPolicies that allow traffic to pods in the release namespace, DNS if global.networkPolicy.egress.allowDNS is true, plus the egress extraRules; all other egress, such as an external database or OIDC provider, is blocked.
+      ## @param global.networkPolicy.egress.enabled if true, adds egress rules to the rendered NetworkPolicies that allow traffic to the release namespace as set by global.networkPolicy.releaseNamespace, DNS if global.networkPolicy.egress.allowDNS is true, plus the egress extraRules; all other egress, such as an external database or OIDC provider, is blocked.
       enabled: false
       ## @param global.networkPolicy.egress.allowDNS if true, allows egress to the kube-dns pods in the kube-system namespace on port 53 over UDP and TCP.
       allowDNS: true
