@@ -38,6 +38,7 @@ type state struct {
 	selector      bool
 	connectorsNs  bool
 	egressAllowed bool
+	derivedES     bool
 }
 
 type splitState struct {
@@ -59,6 +60,8 @@ type fakeCluster struct {
 	splitEgressBlock bool
 	splitLeaky       bool
 	rollbackDrops    bool
+	derivedLeaky     bool
+	derivedIgnored   bool
 	split            splitState
 	splitRevisions   []splitState
 	labeled          map[string]bool
@@ -96,6 +99,7 @@ func (f *fakeCluster) helm(args []string) {
 			connectorsOff: strings.Contains(joined, "connectors.networkPolicy.enabled=false"),
 			allowedNs:     strings.Contains(joined, "values-allowed-namespaces.yaml") || strings.Contains(joined, "values-allowed-component-override.yaml"),
 			selector:      strings.Contains(joined, "values-allowed-selector.yaml"),
+			derivedES:     strings.Contains(joined, "values-egress-derived.yaml") && strings.Contains(joined, "elasticsearch.netpol-allowed.svc:9200") && !f.derivedIgnored,
 			connectorsNs:  !strings.Contains(joined, "values-allowed-component-override.yaml") || f.ignoreReplace,
 		}
 		f.revisions = append(f.revisions, f.current)
@@ -158,6 +162,9 @@ func (f *fakeCluster) kubectl(args []string) (string, error) {
 		}
 		return "10.2.0.2", nil
 	case args[0] == "get" && args[1] == "pod" && strings.Contains(args[len(args)-1], "metadata.name"):
+		if strings.Contains(strings.Join(args, " "), "component=connectors") {
+			return "netpol-connectors-0", nil
+		}
 		return "netpol-zeebe-0", nil
 	case args[0] == "get" && args[1] == "pod":
 		if strings.Contains(strings.Join(args, " "), "component=connectors") {
@@ -246,6 +253,9 @@ func (f *fakeCluster) egressExec(args []string) error {
 	if f.dnsBlocked && target == "dns" && f.current.egress {
 		return errors.New("blocked")
 	}
+	if f.enforcing && f.current.derivedES && target == "allowed" && args[len(args)-1] == "9200" && (args[1] == "netpol-zeebe-0" || f.derivedLeaky) {
+		return nil
+	}
 	if !f.enforcing || f.egressIgnored || !f.current.egress || target == "connectors" || target == "dns" || ((f.current.egressExtra || f.current.egressAllowed) && target == "allowed") {
 		return nil
 	}
@@ -285,6 +295,20 @@ func TestRunPassesOnEnforcingCluster(t *testing.T) {
 	}
 	if !slices.ContainsFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "kubectl delete namespace netpol-allowed") }) {
 		t.Fatalf("cleanup did not delete namespaces: %v", f.calls)
+	}
+}
+
+func TestRunFailsWhenDerivedEgressIsMissing(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, derivedIgnored: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "netpol-allowed/netpol-probe:9200 reachable=false, expected true") {
+		t.Fatalf("expected S16 failure on the derived Elasticsearch, got %v", err)
+	}
+}
+
+func TestRunFailsWhenDerivedEgressOpensOtherComponents(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, derivedLeaky: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "netpol/netpol-connectors -> netpol-allowed/netpol-probe:9200 reachable=true, expected false") {
+		t.Fatalf("expected S16 failure on connectors, got %v", err)
 	}
 }
 

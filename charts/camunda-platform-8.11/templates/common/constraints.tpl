@@ -1478,13 +1478,19 @@ The following values inside your values.yaml need to be set but were not:
   {{- if and $networkPolicy.enabled $egress.enabled (empty $extraRules) (empty $allowedNamespaces) }}
     {{- $dependencies := list }}
     {{- $secondaryStorage := .Values.orchestration.data.secondaryStorage.type | default "" }}
-    {{- if and (eq (include "camundaPlatform.orchestrationEnabled" .) "true") (not .Values.global.noSecondaryStorage) $secondaryStorage }}
+    {{- $storageDerived := false }}
+    {{- range (include "camundaPlatform.networkPolicyEgressDependencies" (dict "component" "orchestration" "context" .) | fromJson).dependencies }}
+      {{- if or (hasPrefix "orchestration.data." .value) (hasPrefix "optimize.database." .value) }}
+        {{- $storageDerived = true }}
+      {{- end }}
+    {{- end }}
+    {{- if and (eq (include "camundaPlatform.orchestrationEnabled" .) "true") (not .Values.global.noSecondaryStorage) $secondaryStorage (not $storageDerived) }}
       {{- $dependencies = append $dependencies (printf "secondary storage (%s)" $secondaryStorage) }}
     {{- end }}
-    {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (or .Values.optimize.database.elasticsearch.enabled .Values.optimize.database.opensearch.enabled) }}
+    {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (or (and .Values.optimize.database.elasticsearch.enabled (not .Values.optimize.database.elasticsearch.url.host)) (and .Values.optimize.database.opensearch.enabled (not .Values.optimize.database.opensearch.url.host))) }}
       {{- $dependencies = append $dependencies "the Optimize database" }}
     {{- end }}
-    {{- if .Values.global.identity.auth.enabled }}
+    {{- if and .Values.global.identity.auth.enabled (not .Values.global.identity.auth.issuerBackendUrl) (not (.Values.global.identity.keycloak.url | default dict).host) }}
       {{- $dependencies = append $dependencies "the OIDC provider" }}
     {{- end }}
     {{- if $dependencies }}

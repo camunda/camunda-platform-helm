@@ -400,16 +400,82 @@ With egress on, each policy allows:
 2. With `allowDNS`, the `kube-dns` pods (`k8s-app: kube-dns`) in `kube-system` on port 53
    over UDP and TCP. Clusters whose DNS uses other labels or another namespace set
    `allowDNS: false` and add their own rule.
-3. The resolved egress `allowedNamespaces` list, one rule per entry.
-4. `global.networkPolicy.egress.extraRules`, then the component `extraRules`.
+3. The rules derived from the dependency endpoints set in the chart values, see
+   [Derived dependency rules](#derived-dependency-rules).
+4. The resolved egress `allowedNamespaces` list, one rule per entry.
+5. `global.networkPolicy.egress.extraRules`, then the component `extraRules`.
 
-Everything else is blocked. The chart does not generate `ipBlock` rules for the
-external endpoints it is configured with: a `NetworkPolicy` matches pods, namespaces and
-CIDRs, not hostnames, and the IP behind a hostname such as a managed database or an
-OIDC provider can change. Add those destinations through `extraRules`, or in-cluster
-namespaces through `allowedNamespaces`. When egress is on with an external dependency
-and no egress `extraRules` or egress `allowedNamespaces` on any component, `helm install`
-prints a warning.
+Everything else is blocked.
+
+### Derived dependency rules
+
+The chart reads the host of each dependency it configures and adds an egress rule for it
+to the policy of each component that uses it:
+
+| Dependency | Values read | Components |
+|---|---|---|
+| Secondary storage | `orchestration.data.secondaryStorage.elasticsearch.url`, `.opensearch.url` or `.rdbms.url`, by `orchestration.data.secondaryStorage.type`; without a URL, `optimize.database.elasticsearch.url.host` or `optimize.database.opensearch.url.host` | Orchestration Cluster |
+| Optimize database | `optimize.database.elasticsearch.url.{host,port}` or `optimize.database.opensearch.url.{host,port}`, when enabled | Optimize |
+| Identity database | `identity.externalDatabase.{host,port}`, when `identity.externalDatabase.enabled` | Identity |
+| Camunda Hub database | `camundaHub.restapi.externalDatabase.url`, or `.host` and `.port` | Camunda Hub REST API |
+| OIDC provider or Keycloak | `global.identity.auth.issuerBackendUrl`, or `global.identity.keycloak.url.{host,port}` without it, plus `global.identity.auth.tokenUrl` and `jwksUrl`, when `global.identity.auth.enabled` | every component except Camunda Hub WebSockets |
+| Management Identity | `global.identity.service.url` | every component except Identity and Camunda Hub WebSockets |
+
+A URL without a port uses the default port of its scheme (http 80, https 443,
+PostgreSQL 5432, MySQL and MariaDB 3306, SQL Server 1433, Oracle 1521). The host decides
+the rule:
+
+| Host | Rule |
+|---|---|
+| A short name (`elasticsearch`) or `<service>.<release namespace>.svc` | None: the release namespace rule already allows it |
+| `<service>.<namespace>.svc` or `<service>.<namespace>.svc.cluster.local` | `namespaceSelector` on `kubernetes.io/metadata.name: <namespace>`, on the dependency port |
+| An IPv4 address | `ipBlock` with `<address>/32`, on the dependency port |
+| Any other DNS name | None; the render fails unless an egress rule of the component covers the port |
+
+A derived namespace rule opens the dependency port to every pod of that namespace.
+`NetworkPolicy` rules are additive, so an `allowedNamespaces` entry with a `podSelector`
+for the same namespace does not narrow it.
+
+A `NetworkPolicy` matches pods, namespaces and CIDRs, not hostnames, and the addresses
+behind a hostname such as a managed database or an OIDC provider can change. The chart
+therefore fails closed: when a dependency host is an external DNS name, the render fails
+with a message that names the value, unless an egress `allowedNamespaces` entry or an
+egress `extraRules` entry of that component (global or component level) allows the
+dependency port, or has no `ports` and so allows every port. The chart cannot check that
+the rule's peer contains the host; it only checks the port. Supply the addresses with an
+`ipBlock`:
+
+```yaml
+global:
+  networkPolicy:
+    egress:
+      extraRules:
+        - to:
+            - ipBlock:
+                cidr: 203.0.113.0/24
+          ports:
+            - protocol: TCP
+              port: 443
+```
+
+The chart does not derive rules for endpoints that come from `env`, `configuration`,
+`extraConfiguration` or secrets, nor for the document store, backup store or exporters;
+add those through `extraRules` or `allowedNamespaces`. When egress is on, a dependency
+is enabled without a host the chart can read (for example `global.identity.auth.enabled`
+without an issuer backend URL), and no component sets egress `extraRules` or egress
+`allowedNamespaces`, `helm install` prints a warning.
+
+### Hostname-based egress
+
+Allowing a destination by DNS name needs policy that the Kubernetes `NetworkPolicy` API
+does not have. Use the CNI's own resources, outside this chart: a Cilium
+`CiliumNetworkPolicy` with `toFQDNs`, or a Calico `NetworkPolicy` or
+`GlobalNetworkPolicy` with a `destination.domains` rule (Calico DNS policy, Calico
+Enterprise or Calico Cloud). Keep both kinds of policy consistent: Kubernetes
+`NetworkPolicy` rules are additive with each other, but how they combine with
+CNI-specific tiers and ordering depends on the CNI. For a component whose external
+dependencies are enforced only by CNI policy, set its `networkPolicy.egress.enabled:
+false`, so the chart neither blocks that traffic nor fails the render.
 
 | Component | Egress outside the release namespace |
 |---|---|
@@ -471,8 +537,9 @@ Each entry renders one egress rule after the DNS rule and before the egress
 ### Connectors
 
 Outbound connectors call endpoints that are defined in process models, not in the chart
-values, so a fixed list of destinations rarely holds. Either keep egress off for
-Connectors:
+values, so the chart cannot derive them and a fixed list of destinations rarely holds.
+The Connectors policy gets only the derived OIDC and Identity rules; every other
+outbound call is blocked once egress is on. Either keep egress off for Connectors:
 
 ```yaml
 connectors:
@@ -481,7 +548,9 @@ connectors:
       enabled: false
 ```
 
-or allow HTTPS to any address and keep the rest blocked:
+allow the destinations by name with CNI-specific policy (see
+[Hostname-based egress](#hostname-based-egress)), or allow HTTPS to any address and
+keep the rest blocked:
 
 ```yaml
 connectors:
@@ -499,8 +568,9 @@ connectors:
 ### Migrating from ingress-only policies
 
 Egress is off by default, so an upgrade does not change existing ingress-only policies.
-To turn egress on, list the external dependencies of each component from the table
-above, add them as `extraRules` or egress `allowedNamespaces`, then set `global.networkPolicy.egress.enabled: true`.
+To turn egress on, render the chart with egress on first: in-cluster and IP dependencies
+are derived, and the render fails for each external hostname. Add those as `extraRules`,
+plus the dependencies the chart does not read from the table above, then set `global.networkPolicy.egress.enabled: true`.
 The policies keep their names and are updated in place; `helm rollback` to a revision
 without egress removes the egress rules again.
 
@@ -510,7 +580,7 @@ The KIND + Calico evidence proves the chart renders the policies and that an enf
 acts on them. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate **G0**, the runner
-leg **S1–S15 (16 runs)**, then the real-image leg **D1–D4**.
+leg **S1–S16 (17 runs)**, then the real-image leg **D1–D4**.
 
 ### G0 — deny-all canary gate
 
@@ -530,11 +600,11 @@ own. G0 is independent of the chart and runs once the Calico addon from
 If any part of G0 fails, stop. The cluster does not enforce `NetworkPolicy` on the path
 the chart relies on, and neither of the legs below can be trusted.
 
-### Runner leg — S1–S15 (16 runs)
+### Runner leg — S1–S16 (17 runs)
 
 `scripts/networkpolicy-enforcement/` drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is **S1–S15 (16 runs)** — 16 chain-linked
+previous one left behind. The recorded evidence is **S1–S16 (17 runs)** — 17 chain-linked
 runs. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
 and let the runner apply Calico v3.30.3 with `-install-calico`:
 
@@ -575,9 +645,10 @@ The runs are:
 | S13 | egress `allowedNamespaces` opens the allowed namespace only |
 | S14 | two releases split across namespaces reach each other only |
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
+| S16 | egress derived from the Elasticsearch URL lets the Orchestration Cluster reach that namespace on 9200 only; Connectors, other ports, other namespaces and the external target stay blocked |
 
-The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
-runs, not 15.
+The S11 step runs twice — the label applied, then removed — which is why S1–S16 is 17
+runs, not 16.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
 cluster to prove egress is blocked. `EXTERNAL_TARGET` selects it: a host or `host:port`,
