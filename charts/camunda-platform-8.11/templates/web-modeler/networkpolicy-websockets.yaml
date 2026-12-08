@@ -8,6 +8,7 @@
       "ports" (list 8060)
       "publicPorts" (list 8060)
       "networkPolicy" $hub.websockets.networkPolicy
+      "component" "camundaHub.websockets"
       "context" .) }}
 {{- end -}}
 {{- end -}}
