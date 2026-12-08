@@ -6,5 +6,6 @@
       "ports" (list .Values.connectors.service.serverPort)
       "publicPorts" (list .Values.connectors.service.serverPort)
       "networkPolicy" .Values.connectors.networkPolicy
+      "component" "connectors"
       "context" .) }}
 {{- end -}}

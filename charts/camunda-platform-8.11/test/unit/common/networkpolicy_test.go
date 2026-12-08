@@ -814,6 +814,149 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
 
+func networkPolicyDependencyValues(extra map[string]string) map[string]string {
+	values := map[string]string{"orchestration.data.secondaryStorage.type": "elasticsearch"}
+	maps.Copy(values, extra)
+	return networkPolicyValues(networkPolicyEgress(values))
+}
+
+func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromDependencies() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name: "TestEgressDependencySameNamespaceAddsNoRule",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "http://elasticsearch:9200",
+				"identity.externalDatabase.enabled":                     "true",
+				"identity.externalDatabase.host":                        "postgres." + s.namespace + ".svc.cluster.local",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				policies := networkPoliciesByName(t, output)
+				for _, name := range []string{"camunda-platform-test-zeebe", "camunda-platform-test-identity"} {
+					require.Lenf(t, policies[name].Spec.Egress, 2, "policy %s", name)
+				}
+				require.NotContains(t, output, "port: 9200")
+				require.NotContains(t, output, "port: 5432")
+			},
+		},
+		{
+			Name: "TestEgressDependencyOtherNamespace",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "https://es-http.elastic-system.svc:9200",
+				"global.identity.auth.enabled":                          "true",
+				"global.identity.keycloak.url.protocol":                 "http",
+				"global.identity.keycloak.url.host":                     "keycloak.iam.svc.cluster.local",
+				"global.identity.keycloak.url.port":                     "8080",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				zeebe := networkPolicyDoc(t, output, "camunda-platform-test-zeebe")
+				require.Contains(t, zeebe, "    - to:\n        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: elastic-system\n      ports:\n        - protocol: TCP\n          port: 9200\n")
+				require.Contains(t, zeebe, "kubernetes.io/metadata.name: iam\n      ports:\n        - protocol: TCP\n          port: 8080\n")
+				connectors := networkPolicyDoc(t, output, "camunda-platform-test-connectors")
+				require.NotContains(t, connectors, "elastic-system")
+				require.Contains(t, connectors, "kubernetes.io/metadata.name: iam\n")
+				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-web-modeler-websockets"), "iam")
+				require.NotContains(t, output, "blocks all egress")
+			},
+		},
+		{
+			Name: "TestEgressDependencyIP",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "http://10.20.30.40:9200",
+				"camundaHub.restapi.externalDatabase.url":               "jdbc:postgresql://10.20.30.50/modeler",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), "    - to:\n        - ipBlock:\n            cidr: 10.20.30.40/32\n      ports:\n        - protocol: TCP\n          port: 9200\n")
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-web-modeler-restapi"), "    - to:\n        - ipBlock:\n            cidr: 10.20.30.50/32\n      ports:\n        - protocol: TCP\n          port: 5432\n")
+				require.Equal(t, 1, strings.Count(output, "10.20.30.40/32"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalHostnameFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "https://es.example.com",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "[camunda][error] global.networkPolicy.egress.enabled=true blocks egress from orchestration to orchestration.data.secondaryStorage.elasticsearch.url, host \"es.example.com\", an external DNS name that a NetworkPolicy cannot match. Allow it with an entry of global.networkPolicy.egress.extraRules or orchestration.networkPolicy.egress.extraRules, for example an ipBlock with the addresses of the host on port 443, or an egress allowedNamespaces entry on port 443")
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalOIDCFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"global.identity.auth.enabled":          "true",
+				"global.identity.auth.issuerBackendUrl": "https://login.example.com/realms/camunda",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "global.identity.auth.issuerBackendUrl, host \"login.example.com\"")
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalHostnameExtraRuleOnOtherPortFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url":               "https://es.example.com",
+				"orchestration.networkPolicy.egress.extraRules[0].to[0].ipBlock.cidr": "10.9.0.0/16",
+				"orchestration.networkPolicy.egress.extraRules[0].ports[0].port":      "5432",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), "es.example.com")
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalHostnameCoveredByExtraRule",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url":               "https://es.example.com",
+				"orchestration.networkPolicy.egress.extraRules[0].to[0].ipBlock.cidr": "10.9.0.0/16",
+				"orchestration.networkPolicy.egress.extraRules[0].ports[0].port":      "443",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				zeebe := networkPolicyDoc(t, output, "camunda-platform-test-zeebe")
+				require.Contains(t, zeebe, "cidr: 10.9.0.0/16")
+				require.NotContains(t, zeebe, "es.example.com")
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalHostnameCoveredByAllowedNamespaces",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "https://es.example.com",
+				"global.networkPolicy.egress.allowedNamespaces[0]":      "egress-proxy",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+			},
+		},
+		{
+			Name: "TestEgressDependencyIgnoredWithoutEgress",
+			Values: networkPolicyValues(map[string]string{
+				"global.networkPolicy.enabled":                          "true",
+				"orchestration.data.secondaryStorage.type":              "elasticsearch",
+				"orchestration.data.secondaryStorage.elasticsearch.url": "https://es.example.com",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.NotContains(t, output, "egress:")
+			},
+		},
+		{
+			Name: "TestEgressDependencyExternalHostnameComponentEgressDisabled",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "https://es.example.com",
+				"orchestration.networkPolicy.egress.enabled":            "false",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
+
 func TestGoldenNetworkPolicies(t *testing.T) {
 	t.Parallel()
 

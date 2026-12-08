@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 )
 
 const (
@@ -57,7 +58,10 @@ const (
 	targetExternal
 )
 
-const probePort = 8080
+const (
+	probePort         = 8080
+	elasticsearchPort = 9200
+)
 
 func (t target) String() string {
 	return [...]string{"inside-probe", "outsider-probe", "allowed-probe", "connectors", "dns", "external"}[t]
@@ -230,7 +234,7 @@ func egressOpen() []egress {
 }
 
 func (r runner) steps() []step {
-	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps())
+	return slices.Concat(r.ingressSteps(), r.egressSteps(), r.allowedNamespaceSteps(), r.splitSteps(), r.derivedEgressSteps())
 }
 
 func (r runner) ingressSteps() []step {
@@ -287,6 +291,21 @@ func (r runner) allowedNamespaceSteps() []step {
 		{name: "S12 an empty component list replaces the global list", action: r.deploy("upgrade", r.values("values-allowed-component-override.yaml")...), policies: both, reaches: []reach{
 			{from: allowed, component: zeebe, ports: clientPorts, want: true},
 			{from: allowed, component: connectors, ports: componentPorts[connectors], want: false},
+		}},
+	}
+}
+
+func (r runner) derivedEgressSteps() []step {
+	both := []string{"zeebe", "connectors"}
+	enforced := append(all(inside, true), all(outsider, false)...)
+	elasticsearch := "http://elasticsearch." + r.sourceNamespace(allowed) + ".svc:" + strconv.Itoa(elasticsearchPort)
+	return []step{
+		{name: "S16 egress derived from the Elasticsearch URL opens its namespace and port only", action: r.deploy("upgrade", append(r.values("values-egress.yaml", "values-egress-derived.yaml"), "--set", "orchestration.data.secondaryStorage.elasticsearch.url="+elasticsearch)...), policies: both, reaches: enforced, egress: []egress{
+			{targetConnectors, true}, {targetDNS, true}, {targetAllowed, false}, {targetOutsider, false}, {targetExternal, false},
+		}, cross: []crossReach{
+			{from: r.hub(zeebe), to: r.probe(allowed), ports: []int{elasticsearchPort}, want: true},
+			{from: r.hub(connectors), to: r.probe(allowed), ports: []int{elasticsearchPort}, want: false},
+			{from: r.hub(zeebe), to: r.probe(outsider), ports: []int{elasticsearchPort}, want: false},
 		}},
 	}
 }
