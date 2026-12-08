@@ -17,6 +17,7 @@ package camunda
 import (
 	"camunda-platform/test/unit/testhelpers"
 	"camunda-platform/test/unit/utils"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -834,6 +835,7 @@ func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromDependencies() {
 		{
 			Name: "TestEgressDependencySameNamespaceAddsNoRule",
 			Values: networkPolicyDependencyValues(map[string]string{
+				"global.networkPolicy.releaseNamespace":                 "namespace",
 				"orchestration.data.secondaryStorage.elasticsearch.url": "http://elasticsearch:9200",
 				"identity.externalDatabase.enabled":                     "true",
 				"identity.externalDatabase.host":                        "postgres." + s.namespace + ".svc.cluster.local",
@@ -846,6 +848,25 @@ func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromDependencies() {
 				}
 				require.NotContains(t, output, "port: 9200")
 				require.NotContains(t, output, "port: 5432")
+			},
+		},
+		{
+			Name: "TestEgressDependencySameNamespaceComponentModeAddsPortRule",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "http://elasticsearch:9200",
+				"identity.externalDatabase.enabled":                     "true",
+				"identity.externalDatabase.host":                        "postgres." + s.namespace + ".svc.cluster.local",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				rule := "    - to:\n        - podSelector: {}\n      ports:\n        - protocol: TCP\n          port: %d\n"
+				zeebe := networkPolicyDoc(t, output, "camunda-platform-test-zeebe")
+				require.Contains(t, zeebe, fmt.Sprintf(rule, 9200))
+				require.NotContains(t, zeebe, "port: 5432")
+				identity := networkPolicyDoc(t, output, "camunda-platform-test-identity")
+				require.Contains(t, identity, fmt.Sprintf(rule, 5432))
+				require.NotContains(t, identity, "port: 9200")
+				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-connectors"), "podSelector: {}")
 			},
 		},
 		{
