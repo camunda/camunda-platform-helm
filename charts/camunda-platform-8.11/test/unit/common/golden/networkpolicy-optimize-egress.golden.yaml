@@ -25,15 +25,7 @@ spec:
   policyTypes:
     - Ingress
     - Egress
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/instance: "camunda-platform-test"
-              app.kubernetes.io/part-of: camunda-platform
-      ports:
-        - protocol: TCP
-          port: 8090
+  ingress: []
   egress:
     - to:
         - podSelector:

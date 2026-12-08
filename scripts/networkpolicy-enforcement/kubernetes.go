@@ -70,6 +70,29 @@ func (r runner) createProbeNamespace(ctx context.Context, namespace string) erro
 	return nil
 }
 
+// impersonate starts a pod in the release namespace that carries the match
+// labels of a component the release does not install.
+func (r runner) impersonate(component, name string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		pod := r.cfg.release + "-" + component + "-caller"
+		labels := strings.Join([]string{
+			"app=camunda-platform",
+			"app.kubernetes.io/name=" + name,
+			"app.kubernetes.io/instance=" + r.cfg.release,
+			"app.kubernetes.io/managed-by=Helm",
+			"app.kubernetes.io/part-of=camunda-platform",
+			"app.kubernetes.io/component=" + component,
+		}, ",")
+		if _, err := r.kubectl(ctx, "run", pod, "--namespace", r.cfg.namespace, "--image", "busybox:1.36", "--restart", "Never", "--labels", labels, "--command", "--", "sleep", "86400"); err != nil {
+			return fmt.Errorf("start %s: %w", pod, err)
+		}
+		if _, err := r.kubectl(ctx, "wait", "--for=condition=Ready", "pod/"+pod, "--namespace", r.cfg.namespace, "--timeout", r.cfg.timeout); err != nil {
+			return fmt.Errorf("wait for %s: %w", pod, err)
+		}
+		return nil
+	}
+}
+
 func (r runner) labelNamespace(namespace, label string) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if _, err := r.kubectl(ctx, "label", "namespace", namespace, label, "--overwrite"); err != nil {

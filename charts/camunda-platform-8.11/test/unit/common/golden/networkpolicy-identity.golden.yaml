@@ -28,7 +28,35 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/instance: "camunda-platform-test"
+              app: camunda-platform
+              app.kubernetes.io/component: connectors
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/part-of: camunda-platform
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: optimize
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/part-of: camunda-platform
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: zeebe-broker
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/part-of: camunda-platform
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: restapi
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: web-modeler
               app.kubernetes.io/part-of: camunda-platform
       ports:
         - protocol: TCP

@@ -63,9 +63,22 @@ component are:
 Which pods of the release namespace reach which ports depends on
 `global.networkPolicy.releaseNamespace`:
 
-- `component` (default): pods labelled `app.kubernetes.io/instance: <release>` and
-  `app.kubernetes.io/part-of: camunda-platform`, that is the Camunda pods of the release,
-  reach the client ports. Only Orchestration pods reach the Orchestration cluster ports.
+- `component` (default): only the pods of the components that call a component reach
+  its client ports, the inverse of the [egress table](#egress):
+
+  | Component | Callers allowed on its client ports |
+  |---|---|
+  | Orchestration Cluster | Connectors, Camunda Hub REST API |
+  | Connectors | None |
+  | Identity | Orchestration Cluster, Connectors, Optimize, Camunda Hub REST API |
+  | Optimize | None |
+  | Camunda Hub REST API | Orchestration Cluster |
+  | Camunda Hub WebSockets | Camunda Hub REST API |
+
+  A caller is allowed only when it is enabled in the release, and the rule holds whether
+  egress is on or off. A component without callers, such as Connectors or Optimize, renders
+  `ingress: []` unless `allowedNamespaces` or `extraRules` add a rule: it receives no traffic
+  from the release namespace. Only Orchestration pods reach the Orchestration cluster ports.
   No pod reaches a management port until you allow it.
 - `namespace`: any pod in the release namespace reaches every port in the table.
 
@@ -133,8 +146,9 @@ With `global.networkPolicy.releaseNamespace: component` (default):
 
 | Isolated | Not isolated |
 |---|---|
-| Orchestration command (26501) and internal (26502) ports: only Orchestration pods reach them | Client ports from any Camunda pod of the release: every Camunda component reaches the client ports of every other one, not only of the components it calls |
-| Management ports (9600, 8082, 8092, 8091): no pod reaches them unless an `extraRules` or `allowedNamespaces` entry allows it | Pods that carry the `app.kubernetes.io/instance: <release>` and `app.kubernetes.io/part-of: camunda-platform` labels without being Camunda components |
+| Orchestration command (26501) and internal (26502) ports: only Orchestration pods reach them | Pods that carry the match labels of a calling component without being that component |
+| Client ports: only the components that call a component reach them (see [Rendered policies](#rendered-policies)), with egress on or off | |
+| Management ports (9600, 8082, 8092, 8091): no pod reaches them unless an `extraRules` or `allowedNamespaces` entry allows it | |
 | Non-Camunda pods of the release namespace: they reach no component port unless allowed | Pods the chart does not render, such as companion charts, a database or Keycloak in the release namespace: no policy selects them |
 | Ingress from outside the release namespace, beyond `allowedNamespaces` and `extraRules` | Components with `networkPolicy.enabled: false`, or egress for components with `networkPolicy.egress.enabled: false` |
 | With egress on, each component reaches only the components and client ports it calls (see [Egress](#egress)), DNS, and the egress `allowedNamespaces` and `extraRules` | Host-network pods and node traffic: most CNIs always allow kubelet probes from the node |
@@ -777,10 +791,12 @@ The runs are:
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
 | S16 | egress derived from the Elasticsearch URL lets the Orchestration Cluster reach that namespace on 9200 only; Connectors, other ports, other namespaces and the external target stay blocked |
 | S18 | `releaseNamespace: component` — a non-Camunda pod of the release namespace reaches Orchestration 8080 and 26500 through an `allowedNamespaces` entry (positive control) but not 9600, 26501 or 26502; Connectors reach Orchestration on 8080 and 26500 only; Orchestration egress reaches DNS but not Connectors or the probe |
+| S19 | `releaseNamespace: component` with egress off — Identity enabled; pods with the Camunda Hub WebSockets and Optimize labels do not reach Identity 8084 and Connectors 8080 respectively; Connectors reach Identity 8084, and both labelled pods reach a probe pod (positive controls). Optimize is not installed, so Identity does not list it as a caller |
 
 S1–S16 run with `releaseNamespace: namespace`, set in `values-slim.yaml`, so their
-in-namespace probe reaches every port; S18 switches to `component`. S18 is newer than the
-recorded S1–S15 evidence. S17 is left to the step of another pull request. The S11 step
+in-namespace probe reaches every port; S18 and S19 switch to `component`. S18 and S19 are
+newer than the recorded S1–S15 evidence. S19 starts pods that carry the match labels of
+Optimize and the Camunda Hub WebSockets instead of installing those components. S17 is left to the step of another pull request. The S11 step
 runs twice — the label applied, then removed — which is why S1–S16 is 17 runs, not 16.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
@@ -986,5 +1002,6 @@ The shared helpers `camundaPlatform.networkPolicyEnabled`,
 `camundaPlatform.networkPolicyIngressEnabled`,
 `camundaPlatform.networkPolicyEgressEnabled`,
 `camundaPlatform.networkPolicyAllowedNamespacesList`,
-`camundaPlatform.networkPolicyAllowedNamespaceRules` and `camundaPlatform.networkPolicy` live in
+`camundaPlatform.networkPolicyAllowedNamespaceRules`, `camundaPlatform.networkPolicyCallees`,
+`camundaPlatform.networkPolicyComponentIngressRules` and `camundaPlatform.networkPolicy` live in
 `templates/common/_helpers.tpl`. Unit and golden tests are in `test/unit/common/networkpolicy_test.go`.

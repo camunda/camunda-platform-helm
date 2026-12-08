@@ -25,6 +25,9 @@ import (
 const (
 	zeebe      = "zeebe-broker"
 	connectors = "connectors"
+	identity   = "identity"
+	optimize   = "optimize"
+	websockets = "websockets"
 )
 
 var componentPorts = map[string][]int{
@@ -341,6 +344,17 @@ func (r runner) releaseNamespaceSteps() []step {
 			{from: r.hub(connectors), to: r.hub(zeebe), ports: internalPorts, want: false},
 		}, egress: []egress{
 			{targetDNS, true}, {targetConnectors, false}, {targetInside, false},
+		}},
+		{name: "S19 component rules let only the calling components reach a client port with egress off", action: r.then(
+			r.deploy("upgrade", r.values("values-release-namespace-callers.yaml")...),
+			r.impersonate(optimize, "camunda-platform"),
+			r.impersonate(websockets, "web-modeler"),
+		), policies: []string{"zeebe", "connectors", "identity"}, cross: []crossReach{
+			{from: r.hub(connectors), to: r.hub(identity), ports: []int{8084}, want: true},
+			{from: r.hub(optimize), to: r.probe(inside), ports: []int{probePort}, want: true},
+			{from: r.hub(websockets), to: r.probe(inside), ports: []int{probePort}, want: true},
+			{from: r.hub(websockets), to: r.hub(identity), ports: []int{8084}, want: false},
+			{from: r.hub(optimize), to: r.hub(connectors), ports: []int{8080}, want: false},
 		}},
 	}
 }
