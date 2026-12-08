@@ -866,7 +866,36 @@ func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromDependencies() {
 				identity := networkPolicyDoc(t, output, "camunda-platform-test-identity")
 				require.Contains(t, identity, fmt.Sprintf(rule, 5432))
 				require.NotContains(t, identity, "port: 9200")
+				require.Equal(t, 1, strings.Count(zeebe, "podSelector: {}"))
+				require.Equal(t, 1, strings.Count(identity, "podSelector: {}"))
 				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-connectors"), "podSelector: {}")
+			},
+		},
+		{
+			Name: "TestEgressDependencySameNamespaceComponentModeWithoutPortAddsNoRule",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "es://elasticsearch",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), "podSelector: {}")
+			},
+		},
+		{
+			Name: "TestEgressDependencyComponentModeNoReleaseNamespaceRuleForOtherHosts",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url":               "https://es.example.com",
+				"orchestration.networkPolicy.egress.extraRules[0].to[0].ipBlock.cidr": "10.9.0.0/16",
+				"orchestration.networkPolicy.egress.extraRules[0].ports[0].port":      "443",
+				"identity.externalDatabase.enabled":                                   "true",
+				"identity.externalDatabase.host":                                      "postgres.db.svc.cluster.local",
+				"camundaHub.restapi.externalDatabase.url":                             "jdbc:postgresql://10.20.30.50/modeler",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				for _, name := range []string{"zeebe", "identity", "web-modeler-restapi"} {
+					require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-"+name), "podSelector: {}", name)
+				}
 			},
 		},
 		{

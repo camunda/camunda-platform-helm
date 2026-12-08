@@ -3542,7 +3542,7 @@ Usage:
 [camunda-platform] Renders the egress rules derived from the component dependency endpoints, see
 camundaPlatform.networkPolicyEgressDependencies. A short host name or a <service>.<release namespace>.svc
 host adds a rule to every pod of the release namespace on the endpoint port when
-global.networkPolicy.releaseNamespace is "component", and adds nothing when it is "namespace", whose
+global.networkPolicy.releaseNamespace is "component" and the port is known, and adds nothing when it is "namespace", whose
 release namespace rule covers it. A <service>.<namespace>.svc host, with an
 optional .cluster.local suffix, adds a rule to that namespace, and an IPv4 address adds an ipBlock /32
 rule, both on the endpoint port. Any other host is a DNS name that a NetworkPolicy cannot match: the
@@ -3567,14 +3567,14 @@ Usage:
 {{- if regexMatch `^[0-9]{1,3}(\.[0-9]{1,3}){3}$` $host -}}
   {{- $peer = dict "ipBlock" (dict "cidr" (printf "%s/32" $host)) -}}
 {{- else if and $host (not (contains "." $host)) -}}
-  {{- if $perComponent -}}
+  {{- if and $perComponent $port -}}
     {{- $peer = dict "podSelector" dict -}}
   {{- end -}}
 {{- else if regexMatch $svcPattern $host -}}
   {{- $namespace := regexReplaceAll $svcPattern $host "${1}" -}}
   {{- if ne $namespace $context.Release.Namespace -}}
     {{- $peer = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $namespace)) -}}
-  {{- else if $perComponent -}}
+  {{- else if and $perComponent $port -}}
     {{- $peer = dict "podSelector" dict -}}
   {{- end -}}
 {{- else -}}

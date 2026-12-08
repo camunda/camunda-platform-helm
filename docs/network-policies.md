@@ -560,6 +560,8 @@ the rule:
 | An IPv4 address | `ipBlock` with `<address>/32`, on the dependency port |
 | Any other DNS name | None; the render fails unless an egress rule of the component covers the port |
 
+In component mode, a derived dependency port inside the release namespace is open to every pod of the release namespace.
+The chart renders that rule only when it knows the dependency port; without a port it renders none.
 A derived namespace rule opens the dependency port to every pod of that namespace.
 `NetworkPolicy` rules are additive, so an `allowedNamespaces` entry with a `podSelector`
 for the same namespace does not narrow it.
