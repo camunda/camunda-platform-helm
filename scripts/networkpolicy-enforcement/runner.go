@@ -332,7 +332,7 @@ func (r runner) releaseNamespaceSteps() []step {
 	clientPorts := []int{8080, 26500}
 	internalPorts := []int{9600, 26501, 26502}
 	return []step{
-		{name: "S16 component rules keep a non-Camunda pod of the release namespace off the internal ports", action: r.deploy("upgrade", r.values("values-release-namespace-component.yaml")...), policies: both, reaches: []reach{
+		{name: "S18 component rules keep a non-Camunda pod of the release namespace off the internal ports", action: r.deploy("upgrade", r.values("values-release-namespace-component.yaml")...), policies: both, reaches: []reach{
 			{from: inside, component: zeebe, ports: clientPorts, want: true},
 			{from: inside, component: zeebe, ports: internalPorts, want: false, control: clientPorts},
 			{from: inside, component: connectors, ports: componentPorts[connectors], want: true},
