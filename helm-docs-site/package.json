@@ -23,14 +23,15 @@
     "docusaurus-theme-github-codeblock": "^2.0.2",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "serialize-javascript": "^7.1.5"
   },
   "devDependencies": {
     "@docusaurus/module-type-aliases": "3.10.2",
     "@docusaurus/types": "3.10.2"
   },
   "overrides": {
-    "serialize-javascript": "^7.1.3",
+    "serialize-javascript": "$serialize-javascript",
     "tinypool": "^2.1.2"
   },
   "browserslist": {
