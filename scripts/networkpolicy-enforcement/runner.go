@@ -351,7 +351,7 @@ func (r runner) releaseNamespaceSteps() []step {
 			r.impersonate(websockets, "web-modeler"),
 		), policies: []string{"zeebe", "connectors", "identity"}, cross: []crossReach{
 			{from: r.hub(connectors), to: r.hub(identity), ports: []int{8084}, want: true},
-			{from: r.hub(optimize), to: r.hub(identity), ports: []int{8084}, want: true},
+			{from: r.hub(optimize), to: r.probe(inside), ports: []int{probePort}, want: true},
 			{from: r.hub(websockets), to: r.probe(inside), ports: []int{probePort}, want: true},
 			{from: r.hub(websockets), to: r.hub(identity), ports: []int{8084}, want: false},
 			{from: r.hub(optimize), to: r.hub(connectors), ports: []int{8080}, want: false},

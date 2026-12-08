@@ -247,7 +247,7 @@ func (f *fakeCluster) callersExec(args []string) error {
 	switch {
 	case ip == "10.1.0.0":
 		return nil
-	case ip == "10.0.0.3" && port == "8084" && (open || from == "netpol-connectors-0" || from == "netpol-optimize-caller"):
+	case ip == "10.0.0.3" && port == "8084" && (open || from == "netpol-connectors-0"):
 		return nil
 	case ip == "10.0.0.2" && port == "8080" && open:
 		return nil
