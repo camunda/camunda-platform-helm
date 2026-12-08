@@ -37,6 +37,15 @@ var networkPolicyClientPorts = map[string][]int32{
 	"camunda-platform-test-zeebe":                  {8080, 26500},
 }
 
+var networkPolicyCallers = map[string][]string{
+	"camunda-platform-test-connectors":             nil,
+	"camunda-platform-test-identity":               {"zeebe-broker", "connectors", "optimize", "restapi"},
+	"camunda-platform-test-optimize":               nil,
+	"camunda-platform-test-web-modeler-restapi":    {"zeebe-broker"},
+	"camunda-platform-test-web-modeler-websockets": {"restapi"},
+	"camunda-platform-test-zeebe":                  {"connectors", "restapi"},
+}
+
 var networkPolicyCamundaPeer = map[string]string{
 	"app.kubernetes.io/instance": "camunda-platform-test",
 	"app.kubernetes.io/part-of":  "camunda-platform",
@@ -124,25 +133,68 @@ func (s *NetworkPolicyTemplateTest) TestReleaseNamespaceRules() {
 			},
 		},
 		{
-			Name:   "TestCamundaPodsReachOnlyClientPorts",
+			Name:   "TestCallersReachOnlyClientPorts",
 			Values: egressValues,
 			Verifier: func(t *testing.T, output string, err error) {
 				require.NoError(t, err)
 				policies := networkPoliciesByName(t, output)
 				require.Len(t, policies, len(networkPolicyClientPorts))
 				for name, policy := range policies {
-					var rule *networkingv1.NetworkPolicyIngressRule
-					for i := range policy.Spec.Ingress {
-						from := policy.Spec.Ingress[i].From
-						if len(from) == 1 && from[0].PodSelector != nil && from[0].NamespaceSelector == nil &&
-							len(from[0].PodSelector.MatchLabels) == len(networkPolicyCamundaPeer) {
-							rule = &policy.Spec.Ingress[i]
+					callers := map[string][]int32{}
+					for _, rule := range policy.Spec.Ingress {
+						for _, peer := range rule.From {
+							require.Nilf(t, peer.NamespaceSelector, "policy %s", name)
+							component := peer.PodSelector.MatchLabels["app.kubernetes.io/component"]
+							if component == policy.Spec.PodSelector.MatchLabels["app.kubernetes.io/component"] {
+								continue
+							}
+							require.Equalf(t, "camunda-platform-test", peer.PodSelector.MatchLabels["app.kubernetes.io/instance"], "policy %s", name)
+							callers[component] = networkPolicyPorts(rule.Ports)
 						}
 					}
-					require.NotNilf(t, rule, "policy %s has no rule for the Camunda pods", name)
-					require.Equal(t, networkPolicyCamundaPeer, rule.From[0].PodSelector.MatchLabels, name)
-					require.Equal(t, networkPolicyClientPorts[name], networkPolicyPorts(rule.Ports), name)
+					expected := map[string][]int32{}
+					for _, caller := range networkPolicyCallers[name] {
+						expected[caller] = networkPolicyClientPorts[name]
+					}
+					require.Equalf(t, expected, callers, "policy %s", name)
 				}
+			},
+		},
+		{
+			Name:   "TestCallersOnlyWithEgressOff",
+			Values: networkPolicyValues(map[string]string{"global.networkPolicy.enabled": "true"}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				policies := networkPoliciesByName(t, output)
+				identity := policies["camunda-platform-test-identity"].Spec.Ingress
+				require.Len(t, identity, 1)
+				var callers []string
+				for _, peer := range identity[0].From {
+					callers = append(callers, peer.PodSelector.MatchLabels["app.kubernetes.io/component"])
+				}
+				require.ElementsMatch(t, networkPolicyCallers["camunda-platform-test-identity"], callers)
+				require.NotContains(t, callers, "websockets")
+				require.Empty(t, policies["camunda-platform-test-connectors"].Spec.Ingress)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-connectors"), "  ingress: []\n")
+				require.NotContains(t, output, "app.kubernetes.io/instance: \"camunda-platform-test\"\n              app.kubernetes.io/part-of: camunda-platform\n      ports:")
+			},
+		},
+		{
+			Name: "TestIngressSkipsDisabledCaller",
+			Values: networkPolicyValues(map[string]string{
+				"global.networkPolicy.enabled": "true",
+				"optimize.enabled":             "false",
+				"camundaHub.enabled":           "false",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				identity := networkPoliciesByName(t, output)["camunda-platform-test-identity"].Spec.Ingress
+				require.Len(t, identity, 1)
+				var callers []string
+				for _, peer := range identity[0].From {
+					callers = append(callers, peer.PodSelector.MatchLabels["app.kubernetes.io/component"])
+				}
+				require.ElementsMatch(t, []string{"zeebe-broker", "connectors"}, callers)
 			},
 		},
 		{
