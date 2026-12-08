@@ -26,14 +26,6 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/instance: "camunda-platform-test"
-              app.kubernetes.io/part-of: camunda-platform
-      ports:
-        - protocol: TCP
-          port: 8080
-    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: "camunda-platform-test-allowed"
