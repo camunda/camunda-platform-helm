@@ -39,6 +39,7 @@ type state struct {
 	connectorsNs  bool
 	egressAllowed bool
 	derivedES     bool
+	component     bool
 }
 
 type splitState struct {
@@ -62,6 +63,9 @@ type fakeCluster struct {
 	rollbackDrops    bool
 	derivedLeaky     bool
 	derivedIgnored   bool
+	componentLeak    bool
+	componentClosed  bool
+	componentEgress  bool
 	split            splitState
 	splitRevisions   []splitState
 	labeled          map[string]bool
@@ -91,8 +95,8 @@ func (f *fakeCluster) helm(args []string) {
 	case "install", "upgrade":
 		f.current = state{
 			installed:     true,
-			policies:      strings.Contains(joined, "global.networkPolicy.enabled=true") || strings.Contains(joined, "values-extrarules.yaml") || strings.Contains(joined, "values-egress") || strings.Contains(joined, "values-allowed-"),
-			egress:        strings.Contains(joined, "values-egress.yaml") || strings.Contains(joined, "values-egress-allowed-namespaces.yaml"),
+			policies:      strings.Contains(joined, "global.networkPolicy.enabled=true") || strings.Contains(joined, "values-extrarules.yaml") || strings.Contains(joined, "values-egress") || strings.Contains(joined, "values-allowed-") || strings.Contains(joined, "values-release-namespace-component.yaml"),
+			egress:        strings.Contains(joined, "values-egress.yaml") || strings.Contains(joined, "values-egress-allowed-namespaces.yaml") || strings.Contains(joined, "values-release-namespace-component.yaml"),
 			egressAllowed: strings.Contains(joined, "values-egress-allowed-namespaces.yaml") && !f.egressNsIgnored,
 			egressExtra:   strings.Contains(joined, "values-egress-extrarules.yaml"),
 			extraRules:    strings.Contains(joined, "values-extrarules.yaml"),
@@ -101,6 +105,7 @@ func (f *fakeCluster) helm(args []string) {
 			selector:      strings.Contains(joined, "values-allowed-selector.yaml"),
 			derivedES:     strings.Contains(joined, "values-egress-derived.yaml") && strings.Contains(joined, "elasticsearch.netpol-allowed.svc:9200") && !f.derivedIgnored,
 			connectorsNs:  !strings.Contains(joined, "values-allowed-component-override.yaml") || f.ignoreReplace,
+			component:     strings.Contains(joined, "values-release-namespace-component.yaml"),
 		}
 		f.revisions = append(f.revisions, f.current)
 	case "rollback":
@@ -173,6 +178,8 @@ func (f *fakeCluster) kubectl(args []string) (string, error) {
 		return "10.0.0.1", nil
 	case args[0] == "exec" && args[1] == "netpol-split-connectors-0":
 		return "", f.splitExec(args)
+	case args[0] == "exec" && args[1] == "netpol-connectors-0":
+		return "", f.connectorsExec(args)
 	case args[0] == "exec" && args[1] != "netpol-probe":
 		return "", f.egressExec(args)
 	case args[0] == "exec":
@@ -228,6 +235,9 @@ func (f *fakeCluster) exec(args []string) error {
 }
 
 func (f *fakeCluster) allowed(from, component, port string) bool {
+	if f.enforcing && f.current.component && from == "netpol" && slices.Contains(f.policyNames(), "netpol-"+component) {
+		return (port == "8080" || (component == "zeebe" && port == "26500")) && !f.componentClosed || (f.componentLeak && port == "26502")
+	}
 	if !f.enforcing || !slices.Contains(f.policyNames(), "netpol-"+component) || from == "netpol" {
 		return true
 	}
@@ -242,7 +252,7 @@ func (f *fakeCluster) allowed(from, component, port string) bool {
 }
 
 func (f *fakeCluster) egressExec(args []string) error {
-	targets := map[string]string{"10.0.0.2": "connectors", "10.1.0.1": "outsider", "10.1.0.2": "allowed", "10.2.0.2": "allowed", nodeIP: "external"}
+	targets := map[string]string{"10.0.0.2": "connectors", "10.1.0.0": "inside", "10.1.0.1": "outsider", "10.1.0.2": "allowed", "10.2.0.2": "allowed", nodeIP: "external"}
 	if f.externalIP != "" {
 		targets[f.externalIP] = "external"
 	}
@@ -256,7 +266,10 @@ func (f *fakeCluster) egressExec(args []string) error {
 	if f.enforcing && f.current.derivedES && target == "allowed" && args[len(args)-1] == "9200" && (args[1] == "netpol-zeebe-0" || f.derivedLeaky) {
 		return nil
 	}
-	if !f.enforcing || f.egressIgnored || !f.current.egress || target == "connectors" || target == "dns" || ((f.current.egressExtra || f.current.egressAllowed) && target == "allowed") {
+	if f.enforcing && f.current.component && !f.componentEgress && (target == "connectors" || target == "inside") {
+		return errors.New("blocked")
+	}
+	if !f.enforcing || f.egressIgnored || !f.current.egress || target == "connectors" || target == "inside" || target == "dns" || ((f.current.egressExtra || f.current.egressAllowed) && target == "allowed") {
 		return nil
 	}
 	return errors.New("blocked")
@@ -278,6 +291,17 @@ func (f *fakeCluster) splitExec(args []string) error {
 		return errors.New("blocked")
 	}
 	if ip == "10.0.0.1" && f.allowed("netpol-allowed", "zeebe", port) {
+		return nil
+	}
+	return errors.New("blocked")
+}
+
+func (f *fakeCluster) connectorsExec(args []string) error {
+	ip, port := args[len(args)-2], args[len(args)-1]
+	if ip != "10.0.0.1" {
+		return errors.New("blocked")
+	}
+	if !f.enforcing || !f.current.component || port == "8080" || port == "26500" || (f.componentLeak && port == "26502") {
 		return nil
 	}
 	return errors.New("blocked")
@@ -547,5 +571,26 @@ func TestRunUsesExternalTargetOverride(t *testing.T) {
 		return strings.Contains(c, "nc -z -w 2 external.example.com "+strconv.Itoa(defaultExternalPort))
 	}) {
 		t.Fatalf("external probe did not target the override: %v", f.calls)
+	}
+}
+
+func TestRunFailsWhenComponentRulesOpenTheInternalPort(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, componentLeak: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "netpol -> zeebe-broker:26502") {
+		t.Fatalf("expected S16 failure on 26502, got %v", err)
+	}
+}
+
+func TestRunFailsWhenComponentRulesCloseTheClientPorts(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, componentClosed: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "zeebe-broker:8080") {
+		t.Fatalf("expected S16 control failure on 8080, got %v", err)
+	}
+}
+
+func TestRunFailsWhenComponentEgressStaysNamespaceWide(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, componentEgress: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "-> connectors") {
+		t.Fatalf("expected S16 egress failure, got %v", err)
 	}
 }

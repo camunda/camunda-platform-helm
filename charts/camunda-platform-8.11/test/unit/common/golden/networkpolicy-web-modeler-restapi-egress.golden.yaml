@@ -26,15 +26,52 @@ spec:
     - Egress
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: "camunda-platform-test"
+              app.kubernetes.io/part-of: camunda-platform
       ports:
         - protocol: TCP
           port: 8081
-        - protocol: TCP
-          port: 8091
   egress:
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: zeebe-broker
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 26500
+    - to:
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: identity
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: camunda-platform
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
+        - protocol: TCP
+          port: 8084
+    - to:
+        - podSelector:
+            matchLabels:
+              app: camunda-platform
+              app.kubernetes.io/component: websockets
+              app.kubernetes.io/instance: camunda-platform-test
+              app.kubernetes.io/managed-by: Helm
+              app.kubernetes.io/name: web-modeler
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
+        - protocol: TCP
+          port: 8060
     - to:
         - namespaceSelector:
             matchLabels:

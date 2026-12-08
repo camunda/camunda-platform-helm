@@ -13,6 +13,8 @@
 # limitations under the License.
 global:
   noSecondaryStorage: true
+  networkPolicy:
+    releaseNamespace: namespace
 identity: {enabled: false}
 optimize: {enabled: false}
 webModeler: {enabled: false}

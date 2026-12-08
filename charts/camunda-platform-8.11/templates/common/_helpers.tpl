@@ -3541,7 +3541,9 @@ Usage:
 {{/*
 [camunda-platform] Renders the egress rules derived from the component dependency endpoints, see
 camundaPlatform.networkPolicyEgressDependencies. A short host name or a <service>.<release namespace>.svc
-host is covered by the release namespace rule and adds nothing. A <service>.<namespace>.svc host, with an
+host adds a rule to every pod of the release namespace on the endpoint port when
+global.networkPolicy.releaseNamespace is "component", and adds nothing when it is "namespace", whose
+release namespace rule covers it. A <service>.<namespace>.svc host, with an
 optional .cluster.local suffix, adds a rule to that namespace, and an IPv4 address adds an ipBlock /32
 rule, both on the endpoint port. Any other host is a DNS name that a NetworkPolicy cannot match: the
 render fails unless an egress allowedNamespaces entry or extraRules entry of the component allows its
@@ -3555,6 +3557,7 @@ Usage:
 {{- $component := .component -}}
 {{- $userRules := concat (.allowedNamespaces | default list) (.extraRules | default list) -}}
 {{- $seen := dict -}}
+{{- $perComponent := include "camundaPlatform.networkPolicyPerComponent" $context -}}
 {{- range $dependency := (include "camundaPlatform.networkPolicyEgressDependencies" (dict "component" $component "context" $context) | fromJson).dependencies }}
 {{- $endpoint := include "camundaPlatform.networkPolicyEndpoint" (dict "dependency" $dependency "context" $context) | fromJson -}}
 {{- $host := $endpoint.host -}}
@@ -3564,10 +3567,15 @@ Usage:
 {{- if regexMatch `^[0-9]{1,3}(\.[0-9]{1,3}){3}$` $host -}}
   {{- $peer = dict "ipBlock" (dict "cidr" (printf "%s/32" $host)) -}}
 {{- else if and $host (not (contains "." $host)) -}}
+  {{- if $perComponent -}}
+    {{- $peer = dict "podSelector" dict -}}
+  {{- end -}}
 {{- else if regexMatch $svcPattern $host -}}
   {{- $namespace := regexReplaceAll $svcPattern $host "${1}" -}}
   {{- if ne $namespace $context.Release.Namespace -}}
     {{- $peer = dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" $namespace)) -}}
+  {{- else if $perComponent -}}
+    {{- $peer = dict "podSelector" dict -}}
   {{- end -}}
 {{- else -}}
   {{- $covered := false -}}
@@ -3605,6 +3613,90 @@ Usage:
 {{- end -}}
 
 {{/*
+[camunda-platform] "true" when global.networkPolicy.releaseNamespace is "component", that is when the
+NetworkPolicies allow traffic inside the release namespace per component and port instead of from and
+to every pod of the namespace.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyPerComponent" $ }}
+*/}}
+{{- define "camundaPlatform.networkPolicyPerComponent" -}}
+{{- if eq (toString ((.Values.global.networkPolicy | default dict).releaseNamespace | default "component")) "component" -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Returns JSON describing the enabled components that render a NetworkPolicy peer,
+keyed by component: the pod matchLabels, the clientPorts other components call and the clusterPorts
+only the component's own pods call.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyComponents" $ | fromJson }}
+*/}}
+{{- define "camundaPlatform.networkPolicyComponents" -}}
+{{- $components := dict -}}
+{{- if eq (include "camundaPlatform.orchestrationEnabled" .) "true" -}}
+  {{- $svc := .Values.orchestration.service -}}
+  {{- $_ := set $components "orchestration" (dict "matchLabels" (include "orchestration.serviceMatchLabels" . | fromYaml) "clientPorts" (list $svc.httpPort $svc.grpcPort) "clusterPorts" (list $svc.commandPort $svc.internalPort)) -}}
+{{- end -}}
+{{- if eq (include "camundaPlatform.connectorsEnabled" .) "true" -}}
+  {{- $_ := set $components "connectors" (dict "matchLabels" (include "connectors.matchLabels" . | fromYaml) "clientPorts" (list .Values.connectors.service.serverPort)) -}}
+{{- end -}}
+{{- if eq (include "camundaPlatform.identityEnabled" .) "true" -}}
+  {{- $_ := set $components "identity" (dict "matchLabels" (include "identity.matchLabels" . | fromYaml) "clientPorts" (list 8084)) -}}
+{{- end -}}
+{{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (not .Values.global.noSecondaryStorage) -}}
+  {{- $_ := set $components "optimize" (dict "matchLabels" (include "optimize.matchLabels" . | fromYaml) "clientPorts" (list 8090)) -}}
+{{- end -}}
+{{- if eq (include "camundaHub.webModelerEnabled" .) "true" -}}
+  {{- $_ := set $components "restapi" (dict "matchLabels" (include "webModeler.restapi.matchLabels" . | fromYaml) "clientPorts" (list 8081)) -}}
+  {{- $_ := set $components "websockets" (dict "matchLabels" (include "webModeler.websockets.matchLabels" . | fromYaml) "clientPorts" (list 8060)) -}}
+{{- end -}}
+{{- toJson $components -}}
+{{- end -}}
+
+{{/*
+[camunda-platform] Renders the release-namespace egress rules of a component NetworkPolicy when
+global.networkPolicy.releaseNamespace is "component": the component's own pods on its cluster ports, then each enabled component it calls on that component's client ports.
+
+Usage:
+{{ include "camundaPlatform.networkPolicyComponentEgressRules" (dict "component" "connectors" "context" $) }}
+*/}}
+{{- define "camundaPlatform.networkPolicyComponentEgressRules" -}}
+{{- $components := include "camundaPlatform.networkPolicyComponents" .context | fromJson -}}
+{{- $callees := dict
+      "orchestration" (list "identity" "restapi")
+      "connectors" (list "orchestration" "identity")
+      "identity" (list)
+      "optimize" (list "identity")
+      "restapi" (list "orchestration" "identity" "websockets")
+      "websockets" (list) -}}
+{{- with (get $components .component).clusterPorts }}
+- to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml (get $components $.component).matchLabels | nindent 10 }}
+  ports:
+    {{- range . }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+{{- end }}
+{{- range get $callees .component }}
+{{- with get $components . }}
+- to:
+    - podSelector:
+        matchLabels:
+          {{- toYaml .matchLabels | nindent 10 }}
+  ports:
+    {{- range .clientPorts }}
+    - protocol: TCP
+      port: {{ . }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
 [camunda-platform] Renders the component NetworkPolicy. Ingress rules allow pods in the release
 namespace to reach the given pod ports, then the namespaces in the resolved allowedNamespaces list
 to reach the publicPorts, followed by global.networkPolicy.ingress.extraRules. Egress
@@ -3614,8 +3706,13 @@ camundaPlatform.networkPolicyEgressDependencyRules,
 then the namespaces in the resolved egress allowedNamespaces list on any port unless an entry sets ports,
 followed by global.networkPolicy.egress.extraRules and the component networkPolicy.egress.extraRules.
 
+With global.networkPolicy.releaseNamespace "component", the release-namespace rules are replaced:
+ingress allows the component's own pods on the clusterPorts and the Camunda pods of the release on
+the publicPorts, so the remaining ports, such as management ports, need an allowedNamespaces entry
+or an extraRules entry; egress allows the rules of camundaPlatform.networkPolicyComponentEgressRules.
+
 Usage:
-{{ include "camundaPlatform.networkPolicy" (dict "name" $name "labels" $labels "matchLabels" $matchLabels "ports" (list 8080) "publicPorts" (list 8080) "networkPolicy" .Values.connectors.networkPolicy "component" "connectors" "context" $) }}
+{{ include "camundaPlatform.networkPolicy" (dict "name" $name "peer" "connectors" "labels" $labels "matchLabels" $matchLabels "ports" (list 8080) "publicPorts" (list 8080) "networkPolicy" .Values.connectors.networkPolicy "component" "connectors" "context" $) }}
 */}}
 {{- define "camundaPlatform.networkPolicy" -}}
 {{- $ingress := .context.Values.global.networkPolicy.ingress | default dict -}}
@@ -3623,6 +3720,7 @@ Usage:
 {{- $componentEgress := (.networkPolicy | default dict).egress | default dict -}}
 {{- $ingressEnabled := include "camundaPlatform.networkPolicyIngressEnabled" . -}}
 {{- $egressEnabled := include "camundaPlatform.networkPolicyEgressEnabled" . -}}
+{{- $perComponent := include "camundaPlatform.networkPolicyPerComponent" .context -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -3647,6 +3745,29 @@ spec:
     {{- end }}
   {{- if $ingressEnabled }}
   ingress:
+    {{- if $perComponent }}
+    {{- with .clusterPorts }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- $.matchLabels | nindent 14 }}
+      ports:
+        {{- range . }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .context.Release.Name | quote }}
+              app.kubernetes.io/part-of: camunda-platform
+      ports:
+        {{- range .publicPorts }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- else }}
     - from:
         - podSelector: {}
       ports:
@@ -3654,6 +3775,7 @@ spec:
         - protocol: TCP
           port: {{ . }}
         {{- end }}
+    {{- end }}
     {{- $allowedNamespaces := (include "camundaPlatform.networkPolicyAllowedNamespacesList" . | fromJson).allowedNamespaces }}
     {{- with $allowedNamespaces }}
     {{- include "camundaPlatform.networkPolicyAllowedNamespaceRules" (dict "allowedNamespaces" . "defaultPorts" $.publicPorts "context" $.context) | trim | nindent 4 }}
@@ -3664,8 +3786,12 @@ spec:
   {{- end }}
   {{- if $egressEnabled }}
   egress:
+    {{- if $perComponent }}
+    {{- include "camundaPlatform.networkPolicyComponentEgressRules" (dict "component" .peer "context" .context) | trim | nindent 4 }}
+    {{- else }}
     - to:
         - podSelector: {}
+    {{- end }}
     {{- if ne (toString $egress.allowDNS) "false" }}
     - to:
         - namespaceSelector:
