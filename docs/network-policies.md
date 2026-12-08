@@ -545,7 +545,7 @@ The KIND + Calico evidence proves the chart renders the policies and that an enf
 acts on them. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate **G0**, the runner
-leg **S1–S15 (16 runs)**, then the real-image leg **D1–D4**.
+leg **S1–S16 (18 runs)**, then the real-image leg **D1–D4**.
 
 ### G0 — deny-all canary gate
 
@@ -565,11 +565,11 @@ own. G0 is independent of the chart and runs once the Calico addon from
 If any part of G0 fails, stop. The cluster does not enforce `NetworkPolicy` on the path
 the chart relies on, and neither of the legs below can be trusted.
 
-### Runner leg — S1–S15 (16 runs)
+### Runner leg — S1–S16 (18 runs)
 
 `scripts/networkpolicy-enforcement/` drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is **S1–S15 (16 runs)** — 16 chain-linked
+previous one left behind. The sequence is **S1–S16 (18 runs)** — 18 chain-linked
 runs. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
 and let the runner apply Calico v3.30.3 with `-install-calico`:
 
@@ -619,8 +619,8 @@ requests `/hub/` and `/hub-ws/` through the controller from the outsider probe. 
 blocked check restarts the controller because its keep-alive connections to the
 upstream pods survive a policy change.
 
-The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
-runs, not 15.
+The S11 step runs twice — the label applied, then removed — and so does S16 — allowed, then
+blocked — which is why S1–S16 is 18 runs, not 16.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
 cluster to prove egress is blocked. `EXTERNAL_TARGET` selects it: a host or `host:port`,
