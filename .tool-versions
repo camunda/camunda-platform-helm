@@ -3,7 +3,7 @@ git-cliff 2.14.2
 golang 1.27.4
 golangci-lint 2.15.0
 shellcheck 0.11.0
-helm 4.3.2
+helm 4.3.3
 # renovate: datasource=github-releases depName=helm/chart-releaser extractVersion=^v(?<version>.+)$
 helm-cr 1.10.1
 # renovate: datasource=github-releases depName=helm/chart-testing extractVersion=^v(?<version>.+)$

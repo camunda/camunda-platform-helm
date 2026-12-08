@@ -62,7 +62,7 @@ jobs:
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential gawk make
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@3f60be8e74aee97b521a8b1e5dee46c4e7098a32 # 3.0.20
       - name: Docker Hub login
         env:
           TEST_DOCKER_USERNAME: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_USERNAME }}
