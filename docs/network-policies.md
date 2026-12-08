@@ -784,7 +784,8 @@ No `extraRules` entry is needed. With `allowDNS: false`, `kube-dns` is blocked.
 
 What was run: scenario S13/openshift of the enforcement runner
 (`-install-calico -env openshift`), on kind with Calico v3.30.3, with
-`values-openshift-egress-dns.yaml`. It used a `<namespace>-dns` namespace holding a CoreDNS
+`values-openshift-egress-dns.yaml`. The `-env openshift` flag, the S13/openshift and
+S7/openshift scenarios and that values file are on draft PR #7947, not on this branch. It used a `<namespace>-dns` namespace holding a CoreDNS
 pod labelled `dns.operator.openshift.io/daemonset-dns=default` that listens on 5353 behind a
 port-53 Service, standing in for `openshift-dns`; the entry named that namespace, not
 `openshift-dns`. S7/openshift showed the default `allowDNS` blocks that shape. No live
