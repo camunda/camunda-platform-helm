@@ -1,6 +1,7 @@
 {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (not .Values.global.noSecondaryStorage) (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.optimize.networkPolicy "context" .)) "true") -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "optimize.fullname" .)
+      "peer" "optimize"
       "labels" (include "optimize.labels" .)
       "matchLabels" (include "optimize.matchLabels" .)
       "ports" (list 8090 8092)

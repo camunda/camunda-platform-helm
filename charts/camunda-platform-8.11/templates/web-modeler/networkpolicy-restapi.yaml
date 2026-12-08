@@ -3,6 +3,7 @@
 {{- if eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" $hub.restapi.networkPolicy "context" .)) "true" -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "webModeler.restapi.fullname" .)
+      "peer" "restapi"
       "labels" (include "webModeler.restapi.labels" .)
       "matchLabels" (include "webModeler.restapi.matchLabels" .)
       "ports" (list 8081 8091)
