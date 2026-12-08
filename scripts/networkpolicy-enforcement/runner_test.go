@@ -297,6 +297,9 @@ func (f *fakeCluster) splitExec(args []string) error {
 }
 
 func (f *fakeCluster) connectorsExec(args []string) error {
+	if !f.current.component {
+		return f.egressExec(args)
+	}
 	ip, port := args[len(args)-2], args[len(args)-1]
 	if ip != "10.0.0.1" {
 		return errors.New("blocked")
