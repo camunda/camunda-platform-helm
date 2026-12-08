@@ -511,7 +511,7 @@ With egress on, each policy allows:
    any port.
 2. With `allowDNS`, the `kube-dns` pods (`k8s-app: kube-dns`) in `kube-system` on port 53
    over UDP and TCP. Clusters whose DNS uses other labels or another namespace set
-   `allowDNS: false` and add their own rule.
+   `allowDNS: false` and add their own rule, see [OpenShift DNS](#openshift-dns).
 3. The rules derived from the dependency endpoints set in the chart values, see
    [Derived dependency rules](#derived-dependency-rules).
 4. The resolved egress `allowedNamespaces` list, one rule per entry.
@@ -572,21 +572,30 @@ therefore fails closed: when a dependency host is an external DNS name, the rend
 with a message that names the value, unless an egress `allowedNamespaces` entry or an
 egress `extraRules` entry of that component (global or component level) allows the
 dependency port, or has no `ports` and so allows every port. The chart cannot check that
-the rule's peer contains the host; it only checks the port. Supply the addresses with an
-`ipBlock`:
+the rule's peer contains the host; it only checks the port. Fix the render in one of
+these ways:
 
-```yaml
-global:
-  networkPolicy:
-    egress:
-      extraRules:
-        - to:
-            - ipBlock:
-                cidr: 203.0.113.0/24
-          ports:
-            - protocol: TCP
-              port: 443
-```
+- Supply the addresses of the host with an `ipBlock` in `extraRules`:
+
+  ```yaml
+  global:
+    networkPolicy:
+      egress:
+        extraRules:
+          - to:
+              - ipBlock:
+                  cidr: 203.0.113.0/24
+            ports:
+              - protocol: TCP
+                port: 443
+  ```
+
+- If the dependency runs in the cluster, allow its namespace with an egress
+  `allowedNamespaces` entry, see [Egress to other namespaces](#egress-to-other-namespaces).
+- Set `<component>.networkPolicy.egress.enabled: false` and enforce hostname-based egress
+  with CNI-specific policy, see
+  [Chart NetworkPolicies vs CNI-specific policies](#chart-networkpolicies-vs-cni-specific-policies).
+  The component keeps its ingress policy.
 
 The chart does not derive rules for endpoints that come from `env`, `configuration`,
 `extraConfiguration` or secrets, nor for the document store, backup store or exporters;
@@ -703,6 +712,84 @@ are derived, and the render fails for each external hostname. Add those as `extr
 plus the dependencies the chart does not read from the table above, then set `global.networkPolicy.egress.enabled: true`.
 The policies keep their names and are updated in place; `helm rollback` to a revision
 without egress removes the egress rules again.
+
+## Chart NetworkPolicies vs CNI-specific policies
+
+The chart renders standard Kubernetes `NetworkPolicy` resources. CNIs such as Cilium and
+Calico add their own resources (`CiliumNetworkPolicy`, `CiliumClusterwideNetworkPolicy`,
+the Calico `NetworkPolicy` and `GlobalNetworkPolicy`).
+
+### When the chart's policies suffice
+
+Use the chart's policies for a portable baseline on any CNI that enforces
+`NetworkPolicy`:
+
+- Ingress isolation by component and port, inside and outside the release namespace.
+- Egress limited to the release namespace, DNS, in-cluster namespaces, IP ranges and the
+  [derived dependency rules](#derived-dependency-rules).
+- Policies that ship and upgrade with the Helm release.
+
+### When to use Cilium or Calico resources
+
+Use the CNI's own resources for what the `NetworkPolicy` API cannot express:
+
+- Egress by DNS name (FQDN), such as a managed database or an OIDC provider: Cilium
+  `toFQDNs`, Calico DNS policy (`destination.domains`, Calico Enterprise or Calico Cloud).
+- Layer-7 rules, such as HTTP paths and methods; a `NetworkPolicy` allows a port only.
+- Explicit deny rules; a `NetworkPolicy` only allows.
+- Cluster-wide baselines or tiers, such as a default deny for every namespace or rules an
+  application team cannot override.
+
+### How the two combine
+
+- Kubernetes `NetworkPolicy` rules are additive: a pod gets the union of what every policy
+  selecting it allows. An additional `NetworkPolicy` only widens the chart's policies.
+- How CNI-specific policies are evaluated against the chart's allow rules (deny
+  precedence, tier order) depends on the CNI. Unverified: this repository has no test that
+  combines the chart's policies with Cilium or Calico resources; check the CNI
+  documentation.
+- For a component whose external dependencies are enforced with CNI policy, set
+  `<component>.networkPolicy.egress.enabled: false`. The chart then neither blocks that
+  traffic nor fails the render for external DNS names; the component keeps its ingress
+  policy.
+
+## OpenShift DNS
+
+`allowDNS` allows only `kube-system` pods labelled `k8s-app: kube-dns` on port 53.
+OpenShift runs DNS in `openshift-dns`, and the DNS pods listen on 5353 behind a port-53
+Service. Policies match the pod port, so with `egress.enabled: true` and the default
+`allowDNS`, lookups to OpenShift DNS are blocked. Turn the chart's DNS rule off and allow
+`openshift-dns` on 5353, UDP and TCP:
+
+```yaml
+global:
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+      allowDNS: false
+      allowedNamespaces:
+        - name: openshift-dns
+          podSelector:
+            matchLabels:
+              dns.operator.openshift.io/daemonset-dns: default
+          ports:
+            - protocol: UDP
+              port: 5353
+            - protocol: TCP
+              port: 5353
+```
+
+No `extraRules` entry is needed. With `allowDNS: false`, `kube-dns` is blocked.
+
+What was run: scenario S13/openshift of the enforcement runner
+(`-install-calico -env openshift`), on kind with Calico v3.30.3, with
+`values-openshift-egress-dns.yaml`. It used a `<namespace>-dns` namespace holding a CoreDNS
+pod labelled `dns.operator.openshift.io/daemonset-dns=default` that listens on 5353 behind a
+port-53 Service, standing in for `openshift-dns`; the entry named that namespace, not
+`openshift-dns`. S7/openshift showed the default `allowDNS` blocks that shape. No live
+OpenShift cluster was run, so the recipe is unverified on OpenShift; the `openshift-dns`
+name entry relies on OpenShift 4.x setting `kubernetes.io/metadata.name`, which was not run.
 
 ## December proof runbook (GKE/distroci)
 
