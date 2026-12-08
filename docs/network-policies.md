@@ -60,7 +60,27 @@ any pod in the release namespace on the pod ports:
 | Camunda Hub WebSockets | `templates/web-modeler/networkpolicy-websockets.yaml` | 8060 |
 
 Traffic from outside the namespace, such as an ingress controller or Prometheus, is
-blocked unless it is allowed through `allowedNamespaces` or `extraRules`:
+blocked unless it is allowed through `allowedNamespaces` or `extraRules`.
+
+### Ingress controller
+
+An ingress controller in its own namespace needs access to every component it routes to,
+not only to the Orchestration Cluster on 8080. List its namespace in `allowedNamespaces`;
+each component then opens its default client ports to it:
+
+```yaml
+global:
+  networkPolicy:
+    enabled: true
+    ingress:
+      allowedNamespaces:
+        - ingress-nginx
+```
+
+A NetworkPolicy matches the pod port the controller connects to, not the Service port.
+The Identity, Optimize and Camunda Hub Services listen on port 80 and forward to the
+pod ports below, so an `extraRules` entry written with port 80 does not open them.
+To use `extraRules` instead, list the pod ports:
 
 ```yaml
 global:
@@ -73,9 +93,24 @@ global:
                 matchLabels:
                   kubernetes.io/metadata.name: ingress-nginx
           ports:
-            - protocol: TCP
-              port: 8080
+            - {protocol: TCP, port: 8080} # Orchestration Cluster (Operate, Tasklist, Admin) and Connectors
+            - {protocol: TCP, port: 8081} # Camunda Hub REST API and UI
+            - {protocol: TCP, port: 8060} # Camunda Hub WebSockets
+            - {protocol: TCP, port: 8084} # Identity
+            - {protocol: TCP, port: 8090} # Optimize
 ```
+
+| Ingress path | Service port | Pod port |
+|---|---|---|
+| Orchestration Cluster | `orchestration.service.httpPort` (8080) | 8080 |
+| Connectors | `connectors.service.serverPort` (8080) | 8080 |
+| Camunda Hub (`contextPath`) | 80 | 8081 |
+| Camunda Hub WebSockets (`contextPath` + `-ws`) | 80 | 8060 |
+| Identity | 80 | 8084 |
+| Optimize | 80 | 8090 |
+
+Camunda Hub has no separate webapp or frontend pod in this chart: the REST API pod
+serves the UI on 8081, and the WebSockets pod serves 8060. Both pods have a policy.
 
 > **Warning:** an `extraRules` entry without `ports` allows traffic on every port.
 > Each entry is appended to every rendered policy, so it opens all ports of all
@@ -510,7 +545,7 @@ The KIND + Calico evidence proves the chart renders the policies and that an enf
 acts on them. The December proof carries that to GKE/distroci, whose datapath differs
 (Dataplane V2, private nodes, node-local DNS) and where the chart runs with the real
 Camunda images. It has three parts, run in this order: the canary gate **G0**, the runner
-leg **S1–S15 (16 runs)**, then the real-image leg **D1–D4**.
+leg **S1–S16 (18 runs)**, then the real-image leg **D1–D4**.
 
 ### G0 — deny-all canary gate
 
@@ -530,11 +565,11 @@ own. G0 is independent of the chart and runs once the Calico addon from
 If any part of G0 fails, stop. The cluster does not enforce `NetworkPolicy` on the path
 the chart relies on, and neither of the legs below can be trusted.
 
-### Runner leg — S1–S15 (16 runs)
+### Runner leg — S1–S16 (18 runs)
 
 `scripts/networkpolicy-enforcement/` drives the chart through a chain-linked sequence of
 installs, upgrades, rollbacks and label changes; each run builds on the revision the
-previous one left behind. The recorded evidence is **S1–S15 (16 runs)** — 16 chain-linked
+previous one left behind. The sequence is **S1–S16 (18 runs)** — 18 chain-linked
 runs. On KIND, create the cluster from `kind-calico.yaml` (which disables the default CNI)
 and let the runner apply Calico v3.30.3 with `-install-calico`:
 
@@ -545,7 +580,7 @@ make test.networkpolicy-enforcement networkPolicyArgs=-install-calico
 
 The make target builds the runner, runs its Go tests, then executes the sequence against
 `charts/camunda-platform-8.11`. The runner refuses to start if any of its namespaces
-(`<ns>`, `<ns>-outsider`, `<ns>-allowed`) already exist, and it cleans them up when it
+(`<ns>`, `<ns>-outsider`, `<ns>-allowed`, `ingress-nginx`) already exist, and it cleans them up when it
 finishes. On GKE/distroci the cluster CNI already enforces policies, so omit
 `-install-calico` and run the binary directly:
 
@@ -575,9 +610,17 @@ The runs are:
 | S13 | egress `allowedNamespaces` opens the allowed namespace only |
 | S14 | two releases split across namespaces reach each other only |
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
+| S16 | ingress-nginx in its own namespace reaches Camunda Hub (8081, 8060) when listed in `allowedNamespaces` |
+| S16 | without the entry, after an ingress-nginx restart, the controller is blocked from Camunda Hub |
 
-The S11 step runs twice — the label applied, then removed — which is why S1–S15 is 16
-runs, not 15.
+S16 applies the ingress-nginx v1.13.3 static manifest (override with
+`INGRESS_NGINX_MANIFEST`), reinstalls the release with Camunda Hub on busybox and
+requests `/hub/` and `/hub-ws/` through the controller from the outsider probe. The
+blocked check restarts the controller because its keep-alive connections to the
+upstream pods survive a policy change.
+
+The S11 step runs twice — the label applied, then removed — and so does S16 — allowed, then
+blocked — which is why S1–S16 is 18 runs, not 16.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
 cluster to prove egress is blocked. `EXTERNAL_TARGET` selects it: a host or `host:port`,
