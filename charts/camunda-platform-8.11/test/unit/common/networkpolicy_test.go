@@ -957,6 +957,132 @@ func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromDependencies() {
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
 
+func (s *NetworkPolicyTemplateTest) TestEgressDerivedFromStorageDependencies() {
+	namespaceRule := func(namespace, port string) string {
+		return "    - to:\n        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: " + namespace + "\n      ports:\n        - protocol: TCP\n          port: " + port + "\n"
+	}
+	ipRule := func(ip, port string) string {
+		return "    - to:\n        - ipBlock:\n            cidr: " + ip + "/32\n      ports:\n        - protocol: TCP\n          port: " + port + "\n"
+	}
+	externalError := func(component, value, host string) string {
+		return "[camunda][error] global.networkPolicy.egress.enabled=true blocks egress from " + component + " to " + value + ", host \"" + host + "\", an external DNS name that a NetworkPolicy cannot match."
+	}
+
+	testCases := []testhelpers.TestCase{
+		{
+			Name: "TestEgressDependencyOpenSearchOtherNamespace",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":           "opensearch",
+				"orchestration.data.secondaryStorage.opensearch.url": "https://opensearch.search.svc:9201",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), namespaceRule("search", "9201"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyOpenSearchIP",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":           "opensearch",
+				"orchestration.data.secondaryStorage.opensearch.url": "http://10.20.31.40:9201",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), ipRule("10.20.31.40", "9201"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyOpenSearchExternalHostnameFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":           "opensearch",
+				"orchestration.data.secondaryStorage.opensearch.url": "https://os.example.com",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), externalError("orchestration", "orchestration.data.secondaryStorage.opensearch.url", "os.example.com"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyRDBMSOtherNamespace",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":      "rdbms",
+				"orchestration.data.secondaryStorage.rdbms.url": "jdbc:postgresql://postgres.db.svc.cluster.local:5433/camunda",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), namespaceRule("db", "5433"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyRDBMSIP",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":      "rdbms",
+				"orchestration.data.secondaryStorage.rdbms.url": "jdbc:postgresql://10.20.32.40/camunda",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), ipRule("10.20.32.40", "5432"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyRDBMSExternalHostnameFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":      "rdbms",
+				"orchestration.data.secondaryStorage.rdbms.url": "jdbc:postgresql://pg.example.com:5432/camunda",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), externalError("orchestration", "orchestration.data.secondaryStorage.rdbms.url", "pg.example.com"))
+			},
+		},
+		{
+			Name: "TestEgressDependencyOptimizeDatabaseOtherNamespace",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "http://elasticsearch:9200",
+				"optimize.database.elasticsearch.enabled":               "true",
+				"optimize.database.elasticsearch.url.host":              "es-optimize.analytics.svc",
+				"optimize.database.elasticsearch.url.port":              "9202",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-optimize"), namespaceRule("analytics", "9202"))
+				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), "analytics")
+			},
+		},
+		{
+			Name: "TestEgressDependencyOptimizeOpenSearchIP",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.type":           "opensearch",
+				"orchestration.data.secondaryStorage.opensearch.url": "http://opensearch:9200",
+				"optimize.database.elasticsearch.enabled":            "false",
+				"optimize.database.opensearch.enabled":               "true",
+				"optimize.database.opensearch.url.host":              "10.20.33.40",
+				"optimize.database.opensearch.url.port":              "9203",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-optimize"), ipRule("10.20.33.40", "9203"))
+				require.NotContains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), "10.20.33.40")
+			},
+		},
+		{
+			Name: "TestEgressDependencyOptimizeDatabaseExternalHostnameFails",
+			Values: networkPolicyDependencyValues(map[string]string{
+				"orchestration.data.secondaryStorage.elasticsearch.url": "http://elasticsearch:9200",
+				"optimize.database.elasticsearch.enabled":               "true",
+				"optimize.database.elasticsearch.url.host":              "es-optimize.example.com",
+				"optimize.database.elasticsearch.url.port":              "9200",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.Error(t, err)
+				require.Contains(t, err.Error(), externalError("optimize", "optimize.database.elasticsearch.url.host", "es-optimize.example.com"))
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
+
 func TestGoldenNetworkPolicies(t *testing.T) {
 	t.Parallel()
 
