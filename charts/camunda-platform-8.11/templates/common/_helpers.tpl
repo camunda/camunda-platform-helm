@@ -3629,6 +3629,10 @@ Usage:
 keyed by component: the pod matchLabels, the pod ports the NetworkPolicy covers, the clientPorts other
 components call and the clusterPorts only the component's own pods call. All ports are pod ports,
 the Service targetPorts, since a NetworkPolicy matches the destination pod port.
+The literal identity, optimize, restapi and websockets ports mirror the containerPort and targetPort
+literals in identity/deployment.yaml and identity/service.yaml, optimize/deployment.yaml and
+optimize/service.yaml, web-modeler/deployment-restapi.yaml and web-modeler/service-restapi.yaml,
+web-modeler/deployment-websockets.yaml and web-modeler/service-websockets.yaml.
 
 Usage:
 {{ include "camundaPlatform.networkPolicyComponents" $ | fromJson }}
