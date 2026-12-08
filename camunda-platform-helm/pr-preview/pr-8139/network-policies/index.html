@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Network policies | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/network-policies"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Network policies | Camunda Helm Charts"><meta data-rh="true" name="description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><meta data-rh="true" property="og:description" content="The 8.11 chart (charts/camunda-platform-8.11) can render one Kubernetes"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-8139/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/network-policies"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/network-policies" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/network-policies" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Network Policies","item":"https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8139/network-policies"}]}</script><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-8139/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-8139/assets/js/runtime~main.3f9e0581.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-8139/assets/js/main.d4d2364e.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8139/assets/js/runtime~main.169f2ea2.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8139/assets/js/main.9b2115d1.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -323,7 +323,8 @@ Service. Policies match the pod port, so with <code>egress.enabled: true</code> 
 <p>No <code>extraRules</code> entry is needed. With <code>allowDNS: false</code>, <code>kube-dns</code> is blocked.</p>
 <p>What was run: scenario S13/openshift of the enforcement runner
 (<code>-install-calico -env openshift</code>), on kind with Calico v3.30.3, with
-<code>values-openshift-egress-dns.yaml</code>. It used a <code>&lt;namespace&gt;-dns</code> namespace holding a CoreDNS
+<code>values-openshift-egress-dns.yaml</code>. The <code>-env openshift</code> flag, the S13/openshift and
+S7/openshift scenarios and that values file are on draft PR #7947, not on this branch. It used a <code>&lt;namespace&gt;-dns</code> namespace holding a CoreDNS
 pod labelled <code>dns.operator.openshift.io/daemonset-dns=default</code> that listens on 5353 behind a
 port-53 Service, standing in for <code>openshift-dns</code>; the entry named that namespace, not
 <code>openshift-dns</code>. S7/openshift showed the default <code>allowDNS</code> blocks that shape. No live
