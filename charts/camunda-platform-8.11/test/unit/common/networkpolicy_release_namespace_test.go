@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -320,6 +321,66 @@ func (s *NetworkPolicyTemplateTest) TestReleaseNamespaceRules() {
 					require.Nil(t, policy.Spec.Egress[0].Ports, name)
 				}
 				require.Equal(t, []int32{8080, 9600, 26500, 26501, 26502}, networkPolicyIngressPorts(policies["camunda-platform-test-zeebe"]))
+			},
+		},
+		{
+			Name: "TestPolicyPortsFollowServicePorts",
+			Values: networkPolicyValues(networkPolicyEgress(map[string]string{
+				"orchestration.service.httpPort": "8888",
+			})),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				policies := networkPoliciesByName(t, output)
+				ingressPorts := networkPolicyIngressPorts(policies["camunda-platform-test-zeebe"])
+				sort.Slice(ingressPorts, func(i, j int) bool { return ingressPorts[i] < ingressPorts[j] })
+				require.Equal(t, []int32{8888, 26500, 26501, 26502}, ingressPorts)
+				require.Equal(t, map[string][]int32{
+					"zeebe-broker": {8888, 26500},
+					"identity":     {8084},
+				}, networkPolicyEgressPeers(t, policies["camunda-platform-test-connectors"]))
+			},
+		},
+		{
+			Name: "TestPolicyPortsAreServiceTargetPorts",
+			Values: networkPolicyValues(map[string]string{
+				"global.networkPolicy.enabled":              "true",
+				"global.networkPolicy.releaseNamespace":     "namespace",
+				"connectors.service.serverPort":             "8889",
+				"identity.service.port":                     "8000",
+				"identity.service.metricsPort":              "8001",
+				"optimize.service.port":                     "8002",
+				"optimize.service.managementPort":           "8003",
+				"camundaHub.restapi.service.port":           "8004",
+				"camundaHub.restapi.service.managementPort": "8005",
+				"camundaHub.websockets.service.port":        "8006",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				policies := networkPoliciesByName(t, output)
+				services := map[string][]int32{}
+				for _, doc := range strings.Split(output, "\n---") {
+					var svc corev1.Service
+					if yaml.Unmarshal([]byte(doc), &svc) != nil || svc.Kind != "Service" {
+						continue
+					}
+					for _, port := range svc.Spec.Ports {
+						services[svc.Name] = append(services[svc.Name], port.TargetPort.IntVal)
+					}
+				}
+				for _, name := range []string{
+					"camunda-platform-test-connectors",
+					"camunda-platform-test-identity",
+					"camunda-platform-test-optimize",
+					"camunda-platform-test-web-modeler-restapi",
+					"camunda-platform-test-web-modeler-websockets",
+				} {
+					targetPorts := services[name]
+					sort.Slice(targetPorts, func(i, j int) bool { return targetPorts[i] < targetPorts[j] })
+					require.NotEmptyf(t, targetPorts, "service %s", name)
+					require.Equalf(t, targetPorts, networkPolicyIngressPorts(policies[name]), "policy %s", name)
+				}
+				require.Equal(t, []int32{8889}, services["camunda-platform-test-connectors"])
+				require.Equal(t, []int32{8082, 8084}, services["camunda-platform-test-identity"])
 			},
 		},
 		{
