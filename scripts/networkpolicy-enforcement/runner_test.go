@@ -576,21 +576,21 @@ func TestRunUsesExternalTargetOverride(t *testing.T) {
 
 func TestRunFailsWhenComponentRulesOpenTheInternalPort(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, componentLeak: true}).run(context.Background())
-	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "netpol -> zeebe-broker:26502") {
-		t.Fatalf("expected S16 failure on 26502, got %v", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "S18") || !strings.Contains(err.Error(), "netpol -> zeebe-broker:26502") {
+		t.Fatalf("expected S18 failure on 26502, got %v", err)
 	}
 }
 
 func TestRunFailsWhenComponentRulesCloseTheClientPorts(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, componentClosed: true}).run(context.Background())
-	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "zeebe-broker:8080") {
-		t.Fatalf("expected S16 control failure on 8080, got %v", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "S18") || !strings.Contains(err.Error(), "zeebe-broker:8080") {
+		t.Fatalf("expected S18 control failure on 8080, got %v", err)
 	}
 }
 
 func TestRunFailsWhenComponentEgressStaysNamespaceWide(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, componentEgress: true}).run(context.Background())
-	if err == nil || !strings.HasPrefix(err.Error(), "S16") || !strings.Contains(err.Error(), "-> connectors") {
-		t.Fatalf("expected S16 egress failure, got %v", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "S18") || !strings.Contains(err.Error(), "-> connectors") {
+		t.Fatalf("expected S18 egress failure, got %v", err)
 	}
 }

@@ -140,6 +140,46 @@ With `global.networkPolicy.releaseNamespace: component` (default):
 | With egress on, each component reaches only the components and client ports it calls (see [Egress](#egress)), DNS, and the egress `allowedNamespaces` and `extraRules` | Host-network pods and node traffic: most CNIs always allow kubelet probes from the node |
 | | Layer-7 traffic: a rule allows a port, not a path, method or hostname |
 
+The management ports `component` mode leaves closed, also to pods of the release
+namespace such as a Prometheus or a probe:
+
+| Component | Closed management port |
+|---|---|
+| Orchestration Cluster | `orchestration.service.managementPort` (9600) |
+| Identity | 8082 |
+| Optimize | 8092 |
+| Camunda Hub REST API | 8091 |
+
+Connectors serve management on `connectors.service.serverPort` (8080), a client port, so
+no Connectors port is closed. The Orchestration ports 26501 and 26502 stay closed to every
+pod but Orchestration. To open a management port, add an `allowedNamespaces` entry with
+`ports`, which also accepts the release namespace, or an `extraRules` entry:
+
+```yaml
+global:
+  networkPolicy:
+    enabled: true
+    ingress:
+      allowedNamespaces:
+        - name: monitoring
+          ports:
+            - protocol: TCP
+              port: 9600
+            - protocol: TCP
+              port: 8092
+      extraRules:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: prometheus
+          ports:
+            - protocol: TCP
+              port: 9600
+```
+
+To keep the earlier behaviour, where every pod of the release namespace reaches every
+port, set `global.networkPolicy.releaseNamespace: namespace`.
+
 With `global.networkPolicy.releaseNamespace: namespace`, traffic between pods in the
 release namespace is not isolated: every pod in the namespace reaches every component
 port, including the Orchestration ports 26501, 26502 and 9600, and with egress on every
@@ -170,7 +210,8 @@ or management ports:
 | Camunda Hub WebSockets | 8060 |
 
 The broker ports 26501 and 26502 and the management ports (9600, 8082, 8092, 8091) are
-never opened by default. Open a management port only through an entry `ports` list.
+never opened by default. Open a management port through an entry `ports` list or an
+`extraRules` entry.
 
 ### Entry forms
 
@@ -733,12 +774,12 @@ The runs are:
 | S14 | two releases split across namespaces reach each other only |
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
 | S16 | egress derived from the Elasticsearch URL lets the Orchestration Cluster reach that namespace on 9200 only; Connectors, other ports, other namespaces and the external target stay blocked |
-| S16 | `releaseNamespace: component` — a non-Camunda pod of the release namespace reaches Orchestration 8080 and 26500 through an `allowedNamespaces` entry (positive control) but not 9600, 26501 or 26502; Connectors reach Orchestration on 8080 and 26500 only; Orchestration egress reaches DNS but not Connectors or the probe |
+| S18 | `releaseNamespace: component` — a non-Camunda pod of the release namespace reaches Orchestration 8080 and 26500 through an `allowedNamespaces` entry (positive control) but not 9600, 26501 or 26502; Connectors reach Orchestration on 8080 and 26500 only; Orchestration egress reaches DNS but not Connectors or the probe |
 
 S1–S16 run with `releaseNamespace: namespace`, set in `values-slim.yaml`, so their
-in-namespace probe reaches every port; the `releaseNamespace` step switches to `component`
-and is newer than the recorded S1–S15 evidence. The S11 step runs twice — the label
-applied, then removed — which is why S1–S16 is 17 runs, not 16.
+in-namespace probe reaches every port; S18 switches to `component`. S18 is newer than the
+recorded S1–S15 evidence. S17 is left to the step of another pull request. The S11 step
+runs twice — the label applied, then removed — which is why S1–S16 is 17 runs, not 16.
 
 The external-egress probe in S7, S8 and the rollback runs dials a target outside the
 cluster to prove egress is blocked. `EXTERNAL_TARGET` selects it: a host or `host:port`,
