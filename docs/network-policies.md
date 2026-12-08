@@ -791,7 +791,7 @@ The runs are:
 | S15 | rollback of both releases keeps ingress enforced and reopens egress |
 | S16 | egress derived from the Elasticsearch URL lets the Orchestration Cluster reach that namespace on 9200 only; Connectors, other ports, other namespaces and the external target stay blocked |
 | S18 | `releaseNamespace: component` — a non-Camunda pod of the release namespace reaches Orchestration 8080 and 26500 through an `allowedNamespaces` entry (positive control) but not 9600, 26501 or 26502; Connectors reach Orchestration on 8080 and 26500 only; Orchestration egress reaches DNS but not Connectors or the probe |
-| S19 | `releaseNamespace: component` with egress off — Identity enabled; pods with the Camunda Hub WebSockets and Optimize labels do not reach Identity 8084 and Connectors 8080 respectively; Optimize-labelled pods reach Identity 8084 and Connectors reach Identity 8084 (positive controls) |
+| S19 | `releaseNamespace: component` with egress off — Identity enabled; pods with the Camunda Hub WebSockets and Optimize labels do not reach Identity 8084 and Connectors 8080 respectively; Connectors reach Identity 8084, and both labelled pods reach a probe pod (positive controls). Optimize is not installed, so Identity does not list it as a caller |
 
 S1–S16 run with `releaseNamespace: namespace`, set in `values-slim.yaml`, so their
 in-namespace probe reaches every port; S18 and S19 switch to `component`. S18 and S19 are
