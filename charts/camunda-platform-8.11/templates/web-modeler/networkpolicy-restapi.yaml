@@ -1,4 +1,5 @@
-{{- if eq (include "camundaHub.webModelerEnabled" .) "true" -}}
+{{- $component := get (include "camundaPlatform.networkPolicyComponents" . | fromJson) "restapi" -}}
+{{- if $component -}}
 {{- $hub := include "camundaHub.values" . | fromYaml -}}
 {{- if eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" $hub.restapi.networkPolicy "context" .)) "true" -}}
 {{- include "camundaPlatform.networkPolicy" (dict
@@ -6,8 +7,8 @@
       "peer" "restapi"
       "labels" (include "webModeler.restapi.labels" .)
       "matchLabels" (include "webModeler.restapi.matchLabels" .)
-      "ports" (list 8081 8091)
-      "publicPorts" (list 8081)
+      "ports" $component.ports
+      "publicPorts" $component.clientPorts
       "networkPolicy" $hub.restapi.networkPolicy
       "component" "camundaHub.restapi"
       "context" .) }}

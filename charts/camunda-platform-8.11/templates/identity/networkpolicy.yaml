@@ -1,11 +1,13 @@
-{{- if and (eq (include "camundaPlatform.identityEnabled" .) "true") (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.identity.networkPolicy "context" .)) "true") -}}
+{{- $component := get (include "camundaPlatform.networkPolicyComponents" . | fromJson) "identity" -}}
+{{- if and $component (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.identity.networkPolicy "context" .)) "true") -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "identity.fullname" .)
       "peer" "identity"
       "labels" (include "identity.labels" .)
       "matchLabels" (include "identity.matchLabels" .)
-      "ports" (list 8084 8082)
-      "publicPorts" (list 8084)
+      "ports" $component.ports
+      "clusterPorts" $component.clusterPorts
+      "publicPorts" $component.clientPorts
       "networkPolicy" .Values.identity.networkPolicy
       "component" "identity"
       "context" .) }}
