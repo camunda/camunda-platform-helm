@@ -108,8 +108,9 @@ fails with "is not on main branch", use the dev tag of the last `main` build.
   `-f orchestration-image-tag=<tag from values.yaml>`.
 - A dry run of `chart-release-public.yaml` skips the `post-release` job. A dry run cannot test a
   change in this job. Tell the user. Do not mark the PR ready until the user gives a test plan.
-- `post-release` starts `chart-release-pr-merge.yaml`. To test a change in that workflow after it is
-  on `main`, run it on the branch for a merged release-please PR:
+- `post-release` starts `chart-release-pr-merge.yaml`. GitHub can dispatch that workflow from a
+  branch only after the workflow exists on `main`. From then on, test a change in it from the PR
+  branch, for a merged release-please PR:
   `gh workflow run chart-release-pr-merge.yaml --ref <branch> -f pr-number=<PR> -f chart-version=<version>`.
   The shepherd step reports `merged` on its first poll and sends no Slack message.
 - If a release workflow has a `dry-run` input, always test it with `dry-run=true`. Never test it
