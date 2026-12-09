@@ -402,6 +402,24 @@ jobs:
       - name: CI Setup - Configure Git safe directory
         run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
 
+      - name: CI Setup - Record the deployed chart revision
+        env:
+          CHART_REF: ${{ inputs.camunda-helm-git-ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/chart-revision"
+          jq -n --arg sha "$(git rev-parse HEAD)" --arg ref "${CHART_REF}" \
+            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref}' \
+            > "${RUNNER_TEMP}/chart-revision/chart-revision.json"
+          cat "${RUNNER_TEMP}/chart-revision/chart-revision.json"
+
+      - name: CI Setup - Upload the deployed chart revision
+        uses: ./.github/actions/upload-artifact-retry
+        with:
+          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/chart-revision
+          retention-days: 14
+
       - name: Download deploy-camunda binary
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -916,6 +934,24 @@ jobs:
 
       - name: CI Setup - Configure Git safe directory
         run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+
+      - name: CI Setup - Record the deployed chart revision
+        env:
+          CHART_REF: ${{ inputs.camunda-helm-git-ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/chart-revision"
+          jq -n --arg sha "$(git rev-parse HEAD)" --arg ref "${CHART_REF}" \
+            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref}' \
+            > "${RUNNER_TEMP}/chart-revision/chart-revision.json"
+          cat "${RUNNER_TEMP}/chart-revision/chart-revision.json"
+
+      - name: CI Setup - Upload the deployed chart revision
+        uses: ./.github/actions/upload-artifact-retry
+        with:
+          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/chart-revision
+          retention-days: 14
 
       - name: Download deploy-camunda binary
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
