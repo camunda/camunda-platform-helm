@@ -155,36 +155,58 @@ file that turns off the Prometheus ServiceMonitor, the ingresses and Optimize,
 and sets a default hostname (see below). It is opt-in: without it the values
 chain and the environment are unchanged.
 
-> **Unproven on kind.** "Works on kind" is not established. It stays
-> unproven until a rehearsal re-runs the command below on a fresh kind
-> cluster. Each point below is marked **observed** (ran, or read in the code)
-> or **inferred** (not run). The context name `kind-kind` is kind's default for
-> a cluster named `kind`; nothing in deploy-camunda sets or checks it
-> (`--kube-context` is passed through, `cmd/root.go:140`). Use
-> `kubectl config get-contexts` to find yours.
+> **Status on kind.** A rehearsal on 9 Dec 2026 reported that 8.10 and 8.11
+> `elasticsearch-basic` deployed on kind. That run is reported, not re-checked
+> here. Each point below is marked **observed**
+> (ran, or read in the code), **reported** or **inferred** (not run). The
+> context name `kind-kind` is kind's default for a cluster named `kind`;
+> nothing in deploy-camunda sets or checks it (`--kube-context` is passed
+> through, `cmd/root.go:140`). Use `kubectl config get-contexts` to find yours.
 
 With `--local-preset` set, a direct `--scenario` deploy gets no infra layer
 (see "Node label" below), so no node label is needed:
 
 ```bash
 deploy-camunda config init
+deploy-camunda deploy scenario elasticsearch-basic --chart-version 8.10 \
+  --kube-context kind-kind -n camunda --local-preset kind \
+  --skip-dependency-update=false
+```
+
+`deploy scenario` picks the chart path and the scenario from the builtin
+catalogue. `elasticsearch-basic` exists in several chart versions, so pass
+`--chart-version` or use the `<version>/<name>` form
+(`8.10/elasticsearch-basic`, `catalogue/find.go:26`). It refuses `--chart-path`
+and `--scenario` (`cmd/deploy_scenario.go`). The direct form still works:
+
+```bash
 deploy-camunda --chart-path charts/camunda-platform-8.10 \
   --scenario elasticsearch-basic \
-  --kube-context kind-kind --namespace camunda --release integration \
-  --local-preset kind
+  --kube-context kind-kind --namespace camunda \
+  --local-preset kind --skip-dependency-update=false
 ```
+
+Chart dependencies: `--skip-dependency-update` defaults to `true`
+(`cmd/root.go:99`). On a fresh checkout, `charts/<version>/charts/` is empty,
+so without `--skip-dependency-update=false` (or a prior
+`make helm.dependency-update chartPath=charts/camunda-platform-8.10`) helm
+stops with `found in Chart.yaml, but missing in charts/ directory: common`
+(observed). This default is expected to change in a separate fix; until then,
+pass the flag or run the make target.
 
 Flags used here, all defined in `cmd/root.go`: `--chart-path` (88),
 `-n/--namespace` (91), `-r/--release` (93), `-s/--scenario` (94),
-`--platform` (97, default `gke`), `--local-preset` (125), `--kube-context`
-(140). Add `--compact-output` (151) for a short deploy plan instead of the full
-flag dump and a one-line error for flag mistakes. There is no `--infra-type` flag on the deploy command; it exists only
-on `prepare-values` (`cmd/prepare_values.go:108`).
+`--platform` (97, default `gke`), `--skip-dependency-update` (99),
+`--local-preset` (125), `--kube-context` (140). Add `--compact-output` (151)
+for a short deploy plan instead of the full flag dump and a one-line error for
+flag mistakes. `--chart-version` is defined on `deploy scenario` only
+(`cmd/deploy_scenario.go:59`). There is no `--infra-type` flag on the deploy
+command; it exists only on `prepare-values` (`cmd/prepare_values.go:108`).
 
 How the pieces fit (observed in the code):
 
 - The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
-  `--extra-values` (`deploy/local_preset.go:58`, `deploy/values.go:722`), and
+  `--extra-values` (`deploy/local_preset.go:58`, `deploy/values.go:884`), and
   extra values come after the scenario layers (`deploy/chain.go:36`). Your own
   `--extra-values` still win over the preset.
 - Hostname: the scenario base layer needs `$CAMUNDA_HOSTNAME`
@@ -199,8 +221,9 @@ How the pieces fit (observed in the code):
   If your profile has an `ingressBaseDomain` (`config init` asks for one),
   `--ingress-hostname` is refused (`config/merge.go:498`).
 - Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
-  platform: platforms come from `values/platform/*.yaml` in the chart, and the
-  8.10 `gke.yaml` is `{}`.
+  platform: `--platform kind` fails with `invalid --test-platform value "kind":
+  must be one of: eks, gke` (observed). Platforms come from
+  `values/platform/*.yaml` in the chart, and the 8.10 `gke.yaml` is `{}`.
 - Node label: a single `--scenario` deploy resolves the scenario from the
   registry (`cmd/root.go:222`), which sets the infra type from the scenario's
   `infra-type` map for the platform, except under any `--local-preset`, where
@@ -215,7 +238,9 @@ How the pieces fit (observed in the code):
   labelled `workload=distroci`, the preflight warns
   (`deploy/preflight.go:780`) and those pods stay Pending. With
   `--local-preset kind` none of this applies (unit test:
-  `TestResolveScenarioLocalPresetDropsInfraLayer` in `matrix/registry_test.go`).
+  `TestResolveScenarioLocalPresetDropsInfraLayer` in `matrix/registry_test.go`): the resolved layers end at
+  `values/platform/gke.yaml` and the log shows `infraType=` (observed in a
+  `--render-templates` run).
 - Without the ExternalSecret CRD, the deploy logs a warning and skips
   ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
 - The preflight reads the preset too, so it does not ask for the ServiceMonitor
@@ -233,8 +258,10 @@ Observed and inferred:
   `elasticsearch-basic` needed the three overrides in the preset, and an
   offline `--render-templates` run rendered no Ingress, no ServiceMonitor and
   no Optimize.
-- Inferred, not run: that the deploy succeeds and the pods become ready on
-  kind, that `kind-kind` is your context name, and that other chart versions or scenarios work. Scenarios with Keycloak, OIDC, TLS or companion
+- Reported, not re-checked here: a 9 Dec 2026 rehearsal deployed 8.10 and
+  8.11 `elasticsearch-basic` on kind with `--local-preset kind`.
+- Inferred, not run: that `kind-kind` is your context name, and that other
+  chart versions or scenarios work. Scenarios with Keycloak, OIDC, TLS or companion
   charts may need more than this preset.
 
 ## Scenario catalog
