@@ -121,6 +121,7 @@ func NewRootCommand() *cobra.Command {
 	f.StringVar(&flags.Deployment.RenderOutputDir, "render-output-dir", "", "Output directory for rendered manifests (defaults to ./rendered/<release>)")
 	f.StringSliceVar(&flags.Deployment.ExtraValues, "extra-values", nil, "Additional Helm values files to apply last (comma-separated or repeatable)")
 	f.StringArrayVar(&flags.Deployment.ImageOverrides, "image-override", nil, "Pin one component's image above every values file (repeatable), e.g. orchestration=registry.camunda.cloud/team-camunda/camunda:8.10.0-SNAPSHOT or connectors=camunda/connectors-bundle@sha256:...")
+	f.BoolVar(&flags.Deployment.CICommonValues, "ci-common-values", false, "Layer the CI-only values files from scenarios/common (integration-test settings, pull secrets, platform files) under the scenario values")
 	f.BoolVar(&flags.Deployment.AllowDigestShadow, "allow-digest-shadow", false, "Keep a pinned digest when a later values file changes only the image registry/repository (e.g. a pull-through mirror)")
 	f.StringSliceVar(&flags.Chart.ChartRootOverlays, "values-preset", nil, "Chart-root overlay files to apply (comma-separated or repeatable): enterprise, digest, latest, local, bitnami-legacy (resolves to values-{name}.yaml)")
 	f.StringVar(&flags.Ingress.IngressSubdomain, "ingress-subdomain", "", "Ingress subdomain (requires --ingress-base-domain)")
