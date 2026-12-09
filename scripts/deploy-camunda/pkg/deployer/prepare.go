@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"scripts/camunda-core/pkg/logging"
 	"scripts/camunda-core/pkg/scenarios"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -38,12 +39,7 @@ var ExcludedCommonValuesFiles = []string{
 
 // IsExcludedCommonValuesFile reports whether name is in ExcludedCommonValuesFiles.
 func IsExcludedCommonValuesFile(name string) bool {
-	for _, f := range ExcludedCommonValuesFiles {
-		if f == name {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ExcludedCommonValuesFiles, name)
 }
 
 // BuildValuesList composes the values file list in precedence order:
