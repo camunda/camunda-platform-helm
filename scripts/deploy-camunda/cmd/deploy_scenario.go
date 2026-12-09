@@ -37,8 +37,9 @@ func newDeployCommand(root *cobra.Command) *cobra.Command {
 
 // newDeployScenarioCommand shares the root command's flag set and its
 // prepareDeploy/runDeploy functions, so a recipe deploys through exactly the
-// path of `deploy-camunda --scenario ...`. PreRunE only translates the recipe
-// into the flags that path already understands.
+// path of `deploy-camunda --scenario ...`. PreRunE translates the recipe into
+// the flags that path already understands and, unless --skip-dependency-update
+// or the config file says otherwise, runs helm dependency update.
 func newDeployScenarioCommand(root *cobra.Command) *cobra.Command {
 	var chartVersion string
 	cmd := &cobra.Command{
@@ -50,6 +51,9 @@ func newDeployScenarioCommand(root *cobra.Command) *cobra.Command {
 		PreRunE: func(cmd *cobra.Command, args []string) error {
 			if err := applyRecipeFlags(cmd, args[0], chartVersion); err != nil {
 				return err
+			}
+			if !cmd.Flags().Changed("skip-dependency-update") {
+				flags.Chart.SkipDependencyUpdate = false
 			}
 			return prepareDeploy(cmd, args)
 		},
