@@ -576,6 +576,17 @@ func writeLegacyScenarioHelp(helpMsg *strings.Builder, scenario, scenarioDir str
 // Each invocation builds an isolated env map via buildScenarioEnv so that parallel
 // calls never race on the process environment. The resulting map is passed to
 // values.Process via EnvOverrides.
+func ciCommonValues(ctx context.Context, flags *config.RuntimeFlags, scenarioDir, tempDir string, envMap map[string]string) ([]string, error) {
+	if !flags.Deployment.CICommonValues {
+		return []string{}, nil
+	}
+	files, err := processCommonValues(ctx, scenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process common values: %w", err)
+	}
+	return files, nil
+}
+
 func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, flags *config.RuntimeFlags) (_ *PreparedScenario, err error) {
 	logging.Logger.Debug().
 		Str("scenario", scenarioCtx.ScenarioName).
@@ -642,12 +653,9 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 	if effectiveScenarioDir == "" {
 		effectiveScenarioDir = filepath.Join(flags.Chart.ChartPath, "test/integration/scenarios/chart-full-setup")
 	}
-	processedCommonFiles := []string{}
-	if flags.Deployment.CICommonValues {
-		processedCommonFiles, err = processCommonValues(ctx, effectiveScenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
-		if err != nil {
-			return nil, fmt.Errorf("failed to process common values: %w", err)
-		}
+	processedCommonFiles, err := ciCommonValues(ctx, flags, effectiveScenarioDir, tempDir, envMap)
+	if err != nil {
+		return nil, err
 	}
 	isLayered := scenarios.HasLayeredValues(effectiveScenarioDir)
 
