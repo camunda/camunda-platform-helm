@@ -16,6 +16,7 @@ package deploy
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"scripts/camunda-core/pkg/logging"
@@ -85,9 +86,9 @@ func TestDeploymentSummaryPrintsAccessInstructions(t *testing.T) {
 			"http://localhost:8080/orchestration/v2",
 			"localhost:26500",
 			"user: demo",
-			"orchestration.security.initialization.users",
+			"password: demo (chart default; scenario values may override)",
 		} {
-			if terminal && want == "user: demo" {
+			if terminal && (want == "user: demo" || strings.HasPrefix(want, "password: ")) {
 				continue
 			}
 			require.Contains(t, output.String(), want)
@@ -95,7 +96,14 @@ func TestDeploymentSummaryPrintsAccessInstructions(t *testing.T) {
 		for _, unwanted := range []string{"integration-test-credentials", "get secret", "base64", "--context"} {
 			require.NotContains(t, output.String(), unwanted)
 		}
-		require.NotRegexp(t, `(?i)password\W+demo`, output.String())
+		if terminal {
+			require.Regexp(t, `Password\s*: demo \(chart default; scenario values may override\)\n`, output.String())
+		}
+		require.Equal(t, 1, strings.Count(strings.ToLower(output.String()), "password"))
+		require.Regexp(t, `(?i)password\W+demo \(chart default; scenario values may override\)`, output.String())
+		for _, secret := range []string{"connector\n", "connector ", "connectors", "demo@demo.com"} {
+			require.NotContains(t, output.String(), secret)
+		}
 	}
 }
 

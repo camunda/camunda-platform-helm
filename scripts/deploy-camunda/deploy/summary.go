@@ -189,7 +189,7 @@ const (
 	orchestrationGRPCPort    = 26500
 	orchestrationContextPath = "/orchestration"
 	credentialsDefaultUser   = "demo"
-	credentialsPasswordHint  = "chart default for this user, unless the scenario values override orchestration.security.initialization.users"
+	credentialsPasswordHint  = "demo (chart default; scenario values may override)"
 )
 
 func accessPortForwardCommand(kubeContext, namespace, release string) string {
