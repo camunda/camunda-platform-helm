@@ -55,6 +55,9 @@ func newDeployScenarioCommand(root *cobra.Command) *cobra.Command {
 			if !cmd.Flags().Changed("skip-dependency-update") {
 				flags.Chart.SkipDependencyUpdate = false
 			}
+			if flags.Deployment.Release == "" {
+				flags.Deployment.Release = config.DefaultRelease
+			}
 			return prepareDeploy(cmd, args)
 		},
 		RunE: runDeploy,
