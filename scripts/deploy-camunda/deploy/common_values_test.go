@@ -46,3 +46,22 @@ func TestProcessCommonValuesResolvesSiblingCommonDir(t *testing.T) {
 		}
 	}
 }
+
+func TestCommonValuesSourceFilesSkipsAlpha7(t *testing.T) {
+	t.Parallel()
+
+	commonDir := t.TempDir()
+	for _, name := range []string{"values-integration-test.yaml", "values-integration-test-alpha7.yaml"} {
+		if err := os.WriteFile(filepath.Join(commonDir, name), []byte("{}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := commonValuesSourceFiles(commonDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || filepath.Base(got[0]) != "values-integration-test.yaml" {
+		t.Errorf("commonValuesSourceFiles() = %v, want only values-integration-test.yaml", got)
+	}
+}
