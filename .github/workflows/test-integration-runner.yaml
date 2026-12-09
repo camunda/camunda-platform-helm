@@ -405,18 +405,25 @@ jobs:
       - name: CI Setup - Record the deployed chart revision
         env:
           CHART_REF: ${{ inputs.camunda-helm-git-ref }}
+          CHART_VERSION: ${{ inputs.helmChartVersion }}
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/chart-revision"
+          source=checkout
+          if [ -n "${CHART_VERSION}" ]; then
+            source=oci
+          fi
           jq -n --arg sha "$(git rev-parse HEAD)" --arg ref "${CHART_REF}" \
-            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref}' \
+            --arg source "${source}" --arg version "${CHART_VERSION}" \
+            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref,
+              source: $source, chart_version: $version}' \
             > "${RUNNER_TEMP}/chart-revision/chart-revision.json"
           cat "${RUNNER_TEMP}/chart-revision/chart-revision.json"
 
       - name: CI Setup - Upload the deployed chart revision
         uses: ./.github/actions/upload-artifact-retry
         with:
-          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.distro-platform }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/chart-revision
           retention-days: 14
 
@@ -938,18 +945,25 @@ jobs:
       - name: CI Setup - Record the deployed chart revision
         env:
           CHART_REF: ${{ inputs.camunda-helm-git-ref }}
+          CHART_VERSION: ${{ inputs.helmChartVersion }}
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/chart-revision"
+          source=checkout
+          if [ -n "${CHART_VERSION}" ]; then
+            source=oci
+          fi
           jq -n --arg sha "$(git rev-parse HEAD)" --arg ref "${CHART_REF}" \
-            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref}' \
+            --arg source "${source}" --arg version "${CHART_VERSION}" \
+            '{repository: "camunda/camunda-platform-helm", sha: $sha, ref: $ref,
+              source: $source, chart_version: $version}' \
             > "${RUNNER_TEMP}/chart-revision/chart-revision.json"
           cat "${RUNNER_TEMP}/chart-revision/chart-revision.json"
 
       - name: CI Setup - Upload the deployed chart revision
         uses: ./.github/actions/upload-artifact-retry
         with:
-          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: deployed-chart-revision-${{ github.job }}-${{ inputs.identifier }}-${{ inputs.distro-platform }}-${{ inputs.flow }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/chart-revision
           retention-days: 14
 
