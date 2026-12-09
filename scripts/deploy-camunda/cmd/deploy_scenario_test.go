@@ -179,3 +179,53 @@ func TestDeployScenarioRenderChainMatchesFlagInvocation(t *testing.T) {
 		})
 	}
 }
+
+func renderStdoutWithoutRelease(t *testing.T, repoRoot string, args []string) string {
+	t.Helper()
+	resetRootState(t)
+	workdir := t.TempDir()
+	bin := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "helm"), []byte(fakeHelm), 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("HELM_RECORD", t.TempDir())
+	t.Setenv("RDBMS_POSTGRESQL_USERNAME", "u")
+	t.Setenv("RDBMS_POSTGRESQL_PASSWORD", "p")
+	t.Chdir(workdir)
+
+	out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
+	require.NoError(t, err)
+	origStdout := os.Stdout
+	os.Stdout = out
+	t.Cleanup(func() { os.Stdout = origStdout })
+
+	root := NewRootCommand()
+	root.AddCommand(newDeployCommand(root))
+	root.SetArgs(append(args,
+		"--render-templates", "--render-output-dir", filepath.Join(workdir, "rendered"),
+		"--skip-preflight", "--interactive=false", "-n", "chain",
+		"--auto-generate-secrets", "--keycloak-realm", "chain", "--ingress-hostname", "chain.example.com",
+		"--log-level", "warn", "--repo-root", repoRoot,
+	))
+	require.NoError(t, root.Execute())
+	os.Stdout = origStdout
+	require.NoError(t, out.Close())
+	data, err := os.ReadFile(out.Name())
+	require.NoError(t, err)
+	return string(data)
+}
+
+func TestDeployScenarioDoesNotWarnAboutRelease(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	logs := renderStdoutWithoutRelease(t, repoRoot, []string{"deploy", "scenario", "8.11/elasticsearch"})
+	assert.NotContains(t, logs, "--release not set")
+	assert.Equal(t, config.DefaultRelease, flags.Deployment.Release)
+}
+
+func TestRootDeployStillWarnsAboutRelease(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	logs := renderStdoutWithoutRelease(t, repoRoot, []string{
+		"--chart-path", filepath.Join(repoRoot, "charts", "camunda-platform-8.11"),
+		"--scenario", "elasticsearch",
+	})
+	assert.Contains(t, logs, "-r/--release not set; the release is named integration")
+}

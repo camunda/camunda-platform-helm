@@ -51,6 +51,9 @@ func newDeployScenarioCommand(root *cobra.Command) *cobra.Command {
 			if err := applyRecipeFlags(cmd, args[0], chartVersion); err != nil {
 				return err
 			}
+			if flags.Deployment.Release == "" {
+				flags.Deployment.Release = config.DefaultRelease
+			}
 			return prepareDeploy(cmd, args)
 		},
 		RunE: runDeploy,
