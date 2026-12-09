@@ -762,7 +762,7 @@ jobs:
             --versions "${CHART_VERSION}" \
             --platform "${INPUTS_DISTRO_PLATFORM}" \
             --namespace-override "${TEST_NAMESPACE}" \
-            --external-secrets \
+            --external-secrets --ci-common-values \
             --use-vault-backed-secrets-eks \
             --skip-dependency-update=false \
             --timeout 20 \
@@ -1175,7 +1175,7 @@ jobs:
             --versions "${CHART_VERSION}" \
             --platform "${INPUTS_DISTRO_PLATFORM}" \
             --namespace-override "${TEST_NAMESPACE}" \
-            --external-secrets \
+            --external-secrets --ci-common-values \
             --use-vault-backed-secrets-eks \
             --skip-dependency-update=false \
             --timeout 20 \
