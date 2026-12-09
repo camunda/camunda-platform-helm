@@ -146,7 +146,7 @@ func commonValuesSourceFiles(commonDir string) ([]string, error) {
 			continue
 		}
 		name := entry.Name()
-		if predefinedSet[name] {
+		if predefinedSet[name] || deployer.IsExcludedCommonValuesFile(name) {
 			continue
 		}
 		if strings.HasPrefix(name, "values-") && strings.HasSuffix(name, ".yaml") {
