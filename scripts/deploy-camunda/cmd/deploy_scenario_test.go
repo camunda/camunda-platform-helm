@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -130,7 +131,7 @@ func renderChain(t *testing.T, repoRoot, workdir string, args []string) renderRe
 		"--render-templates", "--render-output-dir", filepath.Join(workdir, "rendered"),
 		"--skip-preflight", "--interactive=false", "-n", "chain", "-r", "chain",
 		"--auto-generate-secrets", "--keycloak-realm", "chain", "--ingress-hostname", "chain.example.com",
-		"--log-level", "error", "--repo-root", repoRoot,
+		"--log-level", "error", "--repo-root", repoRoot, "--skip-dependency-update",
 	}
 	root.SetArgs(append(args, common...))
 	require.NoError(t, root.Execute())
@@ -176,6 +177,53 @@ func TestDeployScenarioRenderChainMatchesFlagInvocation(t *testing.T) {
 			require.NotEmpty(t, byFlags.values)
 			assert.Equal(t, byFlags.args, byRecipe.args, "helm arguments incl. ordered -f chain")
 			assert.Equal(t, byFlags.values, byRecipe.values, "content of every values file, in order")
+		})
+	}
+}
+
+func TestDeployScenarioDependencyUpdateDefault(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	t.Setenv("RDBMS_POSTGRESQL_USERNAME", "u")
+	t.Setenv("RDBMS_POSTGRESQL_PASSWORD", "p")
+	t.Setenv("CAMUNDA_SKIP_DEPENDENCY_UPDATE", "")
+	chartPath := filepath.Join(repoRoot, "charts", "camunda-platform-8.11")
+	scenario := []string{"deploy", "scenario", "8.11/elasticsearch"}
+	rootDeploy := []string{"--chart-path", chartPath, "--scenario", "elasticsearch"}
+
+	for _, tc := range []struct {
+		name     string
+		args     []string
+		config   string
+		wantSkip bool
+	}{
+		{name: "scenario updates by default", args: scenario, wantSkip: false},
+		{name: "scenario respects explicit flag", args: append(slices.Clone(scenario), "--skip-dependency-update"), wantSkip: true},
+		{name: "scenario respects config file", args: scenario, config: "skipDependencyUpdate: true\n", wantSkip: true},
+		{name: "root default still skips", args: rootDeploy, wantSkip: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resetRootState(t)
+			workdir, record, bin := t.TempDir(), t.TempDir(), t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(bin, "helm"), []byte(fakeHelm), 0o755))
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			t.Setenv("HELM_RECORD", record)
+			t.Chdir(workdir)
+			args := slices.Clone(tc.args)
+			if tc.config != "" {
+				cfg := filepath.Join(workdir, "deploy.yaml")
+				require.NoError(t, os.WriteFile(cfg, []byte(tc.config), 0o600))
+				args = append(args, "--config", cfg)
+			}
+			root := NewRootCommand()
+			root.AddCommand(newDeployCommand(root))
+			root.SetArgs(append(args,
+				"--render-templates", "--render-output-dir", filepath.Join(workdir, "rendered"),
+				"--skip-preflight", "--interactive=false", "-n", "dep", "-r", "dep",
+				"--auto-generate-secrets", "--keycloak-realm", "dep", "--ingress-hostname", "dep.example.com",
+				"--log-level", "error", "--repo-root", repoRoot,
+			))
+			require.NoError(t, root.Execute())
+			assert.Equal(t, tc.wantSkip, flags.Chart.SkipDependencyUpdate)
 		})
 	}
 }
