@@ -166,8 +166,7 @@ chain and the environment are unchanged.
 ```bash
 deploy-camunda config init
 deploy-camunda deploy scenario elasticsearch-basic --chart-version 8.10 \
-  --kube-context kind-kind -n camunda --local-preset kind \
-  --skip-dependency-update=false
+  --kube-context kind-kind -n camunda --local-preset kind
 ```
 
 `deploy scenario` picks the chart path and the scenario from the builtin
@@ -183,13 +182,16 @@ deploy-camunda --chart-path charts/camunda-platform-8.10 \
   --local-preset kind --skip-dependency-update=false
 ```
 
-Chart dependencies: `--skip-dependency-update` defaults to `true`
-(`cmd/root.go:99`). On a fresh checkout, `charts/<version>/charts/` is empty,
-so without `--skip-dependency-update=false` (or a prior
-`make helm.dependency-update chartPath=charts/camunda-platform-8.10`) helm
-stops with `found in Chart.yaml, but missing in charts/ directory: common`
-(observed). This default is expected to change in a separate fix; until then,
-pass the flag or run the make target.
+Chart dependencies: `deploy scenario` runs `helm dependency update` by
+default, unless you pass `--skip-dependency-update` or set
+`skipDependencyUpdate` in the config file (#8147, `cmd/deploy_scenario.go`;
+not yet merged, so this needs #8147 on your branch). The root form with
+`--chart-path` keeps the root default, `--skip-dependency-update=true`
+(`cmd/root.go:99`): on a fresh checkout `charts/<version>/charts/` is empty,
+so pass `--skip-dependency-update=false` as above, or run
+`make helm.dependency-update chartPath=charts/camunda-platform-8.10` first.
+Without either, helm stops with
+`found in Chart.yaml, but missing in charts/ directory: common` (observed).
 
 Flags used here, all defined in `cmd/root.go`: `--chart-path` (88),
 `-n/--namespace` (91), `-r/--release` (93), `-s/--scenario` (94),
