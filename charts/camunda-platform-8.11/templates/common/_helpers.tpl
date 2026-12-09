@@ -3626,8 +3626,13 @@ Usage:
 
 {{/*
 [camunda-platform] Returns JSON describing the enabled components that render a NetworkPolicy peer,
-keyed by component: the pod matchLabels, the clientPorts other components call and the clusterPorts
-only the component's own pods call.
+keyed by component: the pod matchLabels, the pod ports the NetworkPolicy covers, the clientPorts other
+components call and the clusterPorts only the component's own pods call. All ports are pod ports,
+the Service targetPorts, since a NetworkPolicy matches the destination pod port.
+The literal identity, optimize, restapi and websockets ports mirror the containerPort and targetPort
+literals in identity/deployment.yaml and identity/service.yaml, optimize/deployment.yaml and
+optimize/service.yaml, web-modeler/deployment-restapi.yaml and web-modeler/service-restapi.yaml,
+web-modeler/deployment-websockets.yaml and web-modeler/service-websockets.yaml.
 
 Usage:
 {{ include "camundaPlatform.networkPolicyComponents" $ | fromJson }}
@@ -3636,20 +3641,20 @@ Usage:
 {{- $components := dict -}}
 {{- if eq (include "camundaPlatform.orchestrationEnabled" .) "true" -}}
   {{- $svc := .Values.orchestration.service -}}
-  {{- $_ := set $components "orchestration" (dict "matchLabels" (include "orchestration.serviceMatchLabels" . | fromYaml) "clientPorts" (list $svc.httpPort $svc.grpcPort) "clusterPorts" (list $svc.commandPort $svc.internalPort)) -}}
+  {{- $_ := set $components "orchestration" (dict "matchLabels" (include "orchestration.serviceMatchLabels" . | fromYaml) "ports" (list $svc.httpPort $svc.commandPort $svc.internalPort $svc.managementPort $svc.grpcPort) "clientPorts" (list $svc.httpPort $svc.grpcPort) "clusterPorts" (list $svc.commandPort $svc.internalPort)) -}}
 {{- end -}}
 {{- if eq (include "camundaPlatform.connectorsEnabled" .) "true" -}}
-  {{- $_ := set $components "connectors" (dict "matchLabels" (include "connectors.matchLabels" . | fromYaml) "clientPorts" (list .Values.connectors.service.serverPort)) -}}
+  {{- $_ := set $components "connectors" (dict "matchLabels" (include "connectors.matchLabels" . | fromYaml) "ports" (list .Values.connectors.service.serverPort) "clientPorts" (list .Values.connectors.service.serverPort)) -}}
 {{- end -}}
 {{- if eq (include "camundaPlatform.identityEnabled" .) "true" -}}
-  {{- $_ := set $components "identity" (dict "matchLabels" (include "identity.matchLabels" . | fromYaml) "clientPorts" (list 8084)) -}}
+  {{- $_ := set $components "identity" (dict "matchLabels" (include "identity.matchLabels" . | fromYaml) "ports" (list 8084 8082) "clientPorts" (list 8084)) -}}
 {{- end -}}
 {{- if and (eq (include "camundaPlatform.optimizeEnabled" .) "true") (not .Values.global.noSecondaryStorage) -}}
-  {{- $_ := set $components "optimize" (dict "matchLabels" (include "optimize.matchLabels" . | fromYaml) "clientPorts" (list 8090)) -}}
+  {{- $_ := set $components "optimize" (dict "matchLabels" (include "optimize.matchLabels" . | fromYaml) "ports" (list 8090 8092) "clientPorts" (list 8090)) -}}
 {{- end -}}
 {{- if eq (include "camundaHub.webModelerEnabled" .) "true" -}}
-  {{- $_ := set $components "restapi" (dict "matchLabels" (include "webModeler.restapi.matchLabels" . | fromYaml) "clientPorts" (list 8081)) -}}
-  {{- $_ := set $components "websockets" (dict "matchLabels" (include "webModeler.websockets.matchLabels" . | fromYaml) "clientPorts" (list 8060)) -}}
+  {{- $_ := set $components "restapi" (dict "matchLabels" (include "webModeler.restapi.matchLabels" . | fromYaml) "ports" (list 8081 8091) "clientPorts" (list 8081)) -}}
+  {{- $_ := set $components "websockets" (dict "matchLabels" (include "webModeler.websockets.matchLabels" . | fromYaml) "ports" (list 8060) "clientPorts" (list 8060)) -}}
 {{- end -}}
 {{- toJson $components -}}
 {{- end -}}
