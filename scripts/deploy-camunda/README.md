@@ -767,6 +767,18 @@ users to copy. Everything under `charts/<v>/test/ci/registry/` is
 part of the scenario catalog — external users add new scenarios there
 by PR, but should not edit existing entries without owning the change.
 
+### CI common values (`--ci-common-values`)
+
+`charts/<v>/test/integration/scenarios/common/` holds CI-only values:
+`values-integration-test.yaml`, `values-integration-test-pull-secrets.yaml`,
+any other `values-*.yaml` there, and the platform files in `common/<platform>/`
+(for example `common/gke/tls.yaml`). `deploy` and `matrix run` layer them
+under the scenario values only when `--ci-common-values` is set; the default
+is `false`, so a local deploy gets none of them. The integration runner
+workflow passes the flag on both of its `matrix run` calls.
+`values-integration-test-alpha7.yaml` is never picked up, with or without
+the flag.
+
 ## Troubleshooting
 
 The three issues that come up most often on first contact:
@@ -950,6 +962,7 @@ For a full command reference and operational patterns, see
 | `--upgrade-from-version` | `""` | Override auto-resolved base chart version for upgrade flows (e.g. `13.5.0`). |
 | `--use-latest` | `false` | Use `values-latest.yaml` from chart root instead of `values-digest.yaml`. |
 | `--use-qa` | `false` | Force `base-qa` layer inclusion for all entries regardless of scenario config. |
+| `--ci-common-values` | `false` | Layer the CI-only values from `scenarios/common` (and `common/<platform>/`) under each entry's scenario values. |
 | `--force-image-overrides` | `false` | Bypass OCI immutability guard to allow chart-root image overlays when `--chart-ref` is set. |
 | `--yes` | `false` | Skip confirmation prompts (e.g. e2e threshold warning). |
 | `--log-dir` | `""` | Write logs to directory and display live status table. |
