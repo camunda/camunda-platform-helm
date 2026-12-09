@@ -642,9 +642,12 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 	if effectiveScenarioDir == "" {
 		effectiveScenarioDir = filepath.Join(flags.Chart.ChartPath, "test/integration/scenarios/chart-full-setup")
 	}
-	processedCommonFiles, err := processCommonValues(ctx, effectiveScenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
-	if err != nil {
-		return nil, fmt.Errorf("failed to process common values: %w", err)
+	processedCommonFiles := []string{}
+	if flags.Deployment.CICommonValues {
+		processedCommonFiles, err = processCommonValues(ctx, effectiveScenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
+		if err != nil {
+			return nil, fmt.Errorf("failed to process common values: %w", err)
+		}
 	}
 	isLayered := scenarios.HasLayeredValues(effectiveScenarioDir)
 
