@@ -75,6 +75,10 @@ resolve_minor_version_from_identity() {
   if [[ -z "$version_label" ]]; then
     version_label="$($kubectl_cmd -n "$namespace" get sts -l app.kubernetes.io/component=orchestration -o jsonpath='{.items[0].metadata.labels.app\.kubernetes\.io/version}' 2> /dev/null || true)"
   fi
+  # A topology hub namespace runs neither workload; its Identity deployment carries the same label.
+  if [[ -z "$version_label" ]]; then
+    version_label="$($kubectl_cmd -n "$namespace" get deploy -l app.kubernetes.io/component=identity -o jsonpath='{.items[0].metadata.labels.app\.kubernetes\.io/version}' 2> /dev/null || true)"
+  fi
 
   if [[ -n "$version_label" ]]; then
     # Handle SNAPSHOT version format
@@ -417,6 +421,8 @@ Usage:
 Options:
   --absolute-chart-path ABSOLUTE_CHART_PATH   The absolute path to the chart directory.
   --namespace NAMESPACE                       The namespace c8 is deployed into
+  --hub-namespace HUB_NAMESPACE               Multi-namespace topology: the namespace running the shared
+                                              Camunda Hub. Adds HUB_MINOR_VERSION to the rendered .env.
   --output OUTPUT_PATH                        The path where to write the .env file
   --kube-context KUBE_CONTEXT                 The Kubernetes context to use (optional).
   --not-ci                                    Don't set the CI env var to true
@@ -476,6 +482,7 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   # Default values
   ABSOLUTE_CHART_PATH=""
   NAMESPACE=""
+  HUB_NAMESPACE=""
   OUTPUT_PATH=""
   KUBE_CONTEXT=""
   VERBOSE=false
@@ -497,6 +504,10 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
         ;;
       --namespace)
         NAMESPACE="$2"
+        shift 2
+        ;;
+      --hub-namespace)
+        HUB_NAMESPACE="$2"
         shift 2
         ;;
       --output)
@@ -563,6 +574,16 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
   [[ "$IS_AUTH0" == "true" ]] && log "IS_AUTH0 is set to true (Auth0 OIDC scenario)"
 
   render_env_file "$OUTPUT_PATH" "$TEST_SUITE_PATH" "$hostname" "$NAMESPACE" "$IS_CI" "$IS_OPENSEARCH" "$IS_RBA" "$IS_MT" "$RUN_SMOKE_TESTS" "$KUBE_CONTEXT" "$IS_AUTH0"
+
+  if [[ -n "$HUB_NAMESPACE" ]]; then
+    if hub_minor_version="$(resolve_minor_version_from_identity "$HUB_NAMESPACE" "$KUBE_CONTEXT")"; then
+      echo "HUB_MINOR_VERSION=$hub_minor_version" >> "$OUTPUT_PATH"
+      log "DEBUG: HUB_MINOR_VERSION: $hub_minor_version"
+    else
+      echo "Error: could not determine the minor version of hub namespace '$HUB_NAMESPACE'" >&2
+      exit 12
+    fi
+  fi
 
   log "DEBUG: Env file rendered to $OUTPUT_PATH"
 fi

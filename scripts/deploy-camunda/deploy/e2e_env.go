@@ -46,6 +46,7 @@ func MergeE2EEnv(opts E2EEnvMergeOptions) error {
 		opts.RenderScript,
 		"--absolute-chart-path", opts.ChartPath,
 		"--namespace", opts.OrchestrationNamespace,
+		"--hub-namespace", opts.HubNamespace,
 		"--output", opts.Output,
 	}
 	if opts.RunSmokeTests {
