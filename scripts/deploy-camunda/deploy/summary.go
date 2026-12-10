@@ -124,6 +124,7 @@ func printDeploymentSummary(result *ScenarioResult, flags *config.RuntimeFlags) 
 				}
 			}
 		}
+		writePlainAccessInstructions(&out, flags.Test.KubeContext, namespace, release)
 		logging.Logger.Info().Msg(out.String())
 		return
 	}
@@ -178,7 +179,54 @@ func printDeploymentSummary(result *ScenarioResult, flags *config.RuntimeFlags) 
 		}
 	}
 
+	writePrettyAccessInstructions(&out, flags.Test.KubeContext, namespace, release, maxKey)
+
 	logging.Logger.Info().Msg(out.String())
+}
+
+const (
+	orchestrationHTTPPort    = 8080
+	orchestrationGRPCPort    = 26500
+	orchestrationContextPath = "/orchestration"
+	credentialsDefaultUser   = "demo"
+	credentialsPasswordHint  = "demo (chart default; scenario values may override)"
+)
+
+func accessPortForwardCommand(kubeContext, namespace, release string) string {
+	contextArg := ""
+	if kubeContext != "" {
+		contextArg = "--context " + kubeContext + " "
+	}
+	return fmt.Sprintf("kubectl %sport-forward -n %s svc/%s-zeebe-gateway %d:%d %d:%d",
+		contextArg, namespace, release, orchestrationHTTPPort, orchestrationHTTPPort, orchestrationGRPCPort, orchestrationGRPCPort)
+}
+
+func accessURL(path string) string {
+	return fmt.Sprintf("http://localhost:%d%s%s", orchestrationHTTPPort, orchestrationContextPath, path)
+}
+
+func writePlainAccessInstructions(out *strings.Builder, kubeContext, namespace, release string) {
+	fmt.Fprintf(out, "access:\n")
+	fmt.Fprintf(out, "  portForwardCommand: %s\n", accessPortForwardCommand(kubeContext, namespace, release))
+	fmt.Fprintf(out, "  operateURL: %s\n", accessURL("/operate"))
+	fmt.Fprintf(out, "  tasklistURL: %s\n", accessURL("/tasklist"))
+	fmt.Fprintf(out, "  restAPIURL: %s\n", accessURL("/v2"))
+	fmt.Fprintf(out, "  grpcAddress: localhost:%d\n", orchestrationGRPCPort)
+	fmt.Fprintf(out, "  user: %s\n", credentialsDefaultUser)
+	fmt.Fprintf(out, "  password: %s\n", credentialsPasswordHint)
+}
+
+func writePrettyAccessInstructions(out *strings.Builder, kubeContext, namespace, release string, maxKey int) {
+	out.WriteString("\n")
+	out.WriteString(styleHead("Access (no ingress needed)"))
+	out.WriteString("\n")
+	fmt.Fprintf(out, "  %s\n", styleVal(accessPortForwardCommand(kubeContext, namespace, release)))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Operate")), styleVal(accessURL("/operate")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Tasklist")), styleVal(accessURL("/tasklist")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "REST API")), styleVal(accessURL("/v2")))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "gRPC API")), styleVal(fmt.Sprintf("localhost:%d", orchestrationGRPCPort)))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "User")), styleVal(credentialsDefaultUser))
+	fmt.Fprintf(out, "  - %s: %s\n", styleKey(fmt.Sprintf("%-*s", maxKey, "Password")), styleVal(credentialsPasswordHint))
 }
 
 // printMultiScenarioSummary outputs the deployment results for multiple scenarios.
