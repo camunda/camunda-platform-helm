@@ -167,8 +167,11 @@ func upgradeInstall(ctx context.Context, o types.Options) error {
 
 	runCtx, guard := guardedContext(ctx, o, o.ReleaseName, o.Wait)
 	defer func() { _ = guard.Stop() }()
+	stopProgress := startWaitProgress(runCtx, o, o.ReleaseName, o.Wait)
+	defer stopProgress()
 
 	stderr, runErr := helmRunWithRetry(runCtx, args)
+	stopProgress()
 	if runErr != nil {
 		return &HelmError{
 			Reason:  guardedReason("helm upgrade --install failed", guard),
@@ -527,8 +530,11 @@ func deployCompanionChart(ctx context.Context, cc types.CompanionChart, o types.
 	// Companion charts always pass --wait (see the args above), independently of o.Wait.
 	runCtx, guard := guardedContext(ctx, o, cc.ReleaseName, true)
 	defer func() { _ = guard.Stop() }()
+	stopProgress := startWaitProgress(runCtx, o, cc.ReleaseName, true)
+	defer stopProgress()
 
 	stderr, runErr := helmRunWithRetry(runCtx, args)
+	stopProgress()
 	if runErr == nil {
 		return nil
 	}
