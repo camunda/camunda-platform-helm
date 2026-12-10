@@ -155,13 +155,19 @@ file that turns off the Prometheus ServiceMonitor, the ingresses and Optimize,
 and sets a default hostname (see below). It is opt-in: without it the values
 chain and the environment are unchanged.
 
-> **Not deployed on kind yet.** Everything below about kind is inferred from
-> the code and from rendered values. Nobody has run this command on a kind
-> cluster. The context name `kind-kind` is kind's usual default for a cluster
-> named `kind`; it has not been checked here. Use `kubectl config get-contexts`
-> to find yours.
+> **Unproven on kind.** "Works on kind" is not established. It stays
+> unproven until a rehearsal re-runs the command below on a fresh kind
+> cluster. Each point below is marked **observed** (ran, or read in the code)
+> or **inferred** (not run). The context name `kind-kind` is kind's default for
+> a cluster named `kind`; nothing in deploy-camunda sets or checks it
+> (`--kube-context` is passed through, `cmd/root.go:140`). Use
+> `kubectl config get-contexts` to find yours.
+
+At this branch head, a direct `--scenario` deploy still gets the distroci
+infra layer (see "Node label" below), so label a node first:
 
 ```bash
+kubectl --context kind-kind label node kind-control-plane workload=distroci
 deploy-camunda config init
 deploy-camunda --chart-path charts/camunda-platform-8.10 \
   --scenario elasticsearch-basic \
@@ -169,7 +175,13 @@ deploy-camunda --chart-path charts/camunda-platform-8.10 \
   --local-preset kind
 ```
 
-How the pieces fit, checked against the code:
+Flags used here, all defined in `cmd/root.go`: `--chart-path` (88),
+`-n/--namespace` (91), `-r/--release` (93), `-s/--scenario` (94),
+`--platform` (97, default `gke`), `--local-preset` (125), `--kube-context`
+(140). There is no `--infra-type` flag on the deploy command; it exists only
+on `prepare-values` (`cmd/prepare_values.go:108`).
+
+How the pieces fit (observed in the code):
 
 - The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
   `--extra-values` (`deploy/local_preset.go:58`, `deploy/values.go:722`), and
@@ -183,35 +195,48 @@ How the pieces fit, checked against the code:
   (`deploy/local_preset.go:36`, `deploy/values.go:422`). It is the lowest
   source: `CAMUNDA_HOSTNAME` from your shell or `.env` (`deploy/values.go:427`,
   `deploy/values.go:440`) and a resolved ingress hostname
-  (`deploy/values.go:457`) still win. With the ingresses off, the name only
-  ends up in values such as Console's URL list; nothing has to resolve it.
-  You do not need `--ingress-hostname`. If your profile has an
-  `ingressBaseDomain` (`config init` asks for one), `--ingress-hostname` is
-  refused (`config/merge.go:493`).
+  (`deploy/values.go:457`) still win. You do not need `--ingress-hostname`.
+  If your profile has an `ingressBaseDomain` (`config init` asks for one),
+  `--ingress-hostname` is refused (`config/merge.go:493`).
 - Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
-  platform: platforms come from `values/platform/*.yaml` in the chart
-  (`camunda-core/pkg/scenarios/scenarios.go:102`), and the 8.10 `gke.yaml` is `{}`.
-- No node label is needed while `--infra-type` is unset: the infra layer that
-  sets `nodeSelector` is added only when an infra type is given
-  (`camunda-core/pkg/scenarios/scenarios.go:192`).
+  platform: platforms come from `values/platform/*.yaml` in the chart, and the
+  8.10 `gke.yaml` is `{}`.
+- Node label: a single `--scenario` deploy resolves the scenario from the
+  registry (`cmd/root.go:221`), which sets the infra type from the scenario's
+  `infra-type` map for the platform (`matrix/registry.go:382`). For 8.10
+  `elasticsearch-basic` that is `gke: distroci`
+  (`charts/camunda-platform-8.10/test/ci/registry/scenarios/elasticsearch-basic.yaml:13`).
+  The infra type adds `values-infra-distroci.yaml`, which sets
+  `nodeSelector: {workload: distroci}` and matching tolerations
+  (`camunda-core/pkg/scenarios/scenarios.go:192`), and the same selector is
+  passed to the Elasticsearch companion chart (`deploy/deploy.go:425`,
+  `pkg/deployer/helm.go:501`). `--local-preset` does not change this at this
+  head. Without a node labelled `workload=distroci`, the preflight warns
+  (`deploy/preflight.go:780`) and those pods stay Pending (inferred for kind).
+  Draft PR #8111 (not merged, not in this branch) makes `--local-preset` drop
+  the infra type; once it is merged the label step should no longer be needed.
 - Without the ExternalSecret CRD, the deploy logs a warning and skips
   ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
 - The preflight reads the preset too, so it does not ask for the ServiceMonitor
   CRD (`deploy/preflight.go:150`).
-- `-r/--release` is required (`config/merge.go:468`), but a single-scenario
-  deploy always uses the release name `integration` (`deploy/scenario.go:153`).
+- `-r/--release` is optional: without it the deploy warns and names the
+  release `integration`. A single-scenario deploy always uses the release name
+  `integration` (`deploy/scenario.go:153`).
 
-What has been seen and what is only inferred:
+Observed and inferred:
 
-- Seen: an earlier kind run of 8.10 `elasticsearch-basic` needed the three
-  overrides in the preset. Unit tests (`deploy/local_preset_test.go`) show the
-  values files in order for that scenario with and without the preset, and the
-  hostname order. The command above with `--render-templates` (no cluster)
-  renders 8.10 with no Ingress, no ServiceMonitor and no Optimize, and needs
-  no `--ingress-hostname`.
-- Inferred, not deployed: that the deploy succeeds and the pods become ready
-  on kind, and that other chart versions or scenarios work. Scenarios with
-  Keycloak, OIDC, TLS or companion charts may need more than this preset.
+- Observed: unit tests (`deploy/local_preset_test.go`) show the values files
+  in order for 8.10 `elasticsearch-basic` with and without the preset, and the
+  hostname order.
+- Reported, not re-checked here: an earlier kind run of 8.10
+  `elasticsearch-basic` needed the three overrides in the preset, and an
+  offline `--render-templates` run rendered no Ingress, no ServiceMonitor and
+  no Optimize.
+- Inferred, not run: that the deploy succeeds and the pods become ready on
+  kind (with or without the node label), that `kind-kind` and
+  `kind-control-plane` are your context and node names, and that other chart
+  versions or scenarios work. Scenarios with Keycloak, OIDC, TLS or companion
+  charts may need more than this preset.
 
 ## Scenario catalog
 
