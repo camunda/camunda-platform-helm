@@ -401,10 +401,8 @@ func ResolveScenario(flags *config.RuntimeFlags, root *config.RootConfig) error 
 	return nil
 }
 
-// RejectDirectQAEntra refuses a direct deploy on the oidc-qa identity layer,
-// whether it came from --identity or a registry scenario: only matrix run
-// provisions the deployment's own Entra login app and ENTRA_PARENT_CLIENT_ID.
-// directInfraType returns no infra type under --local-preset.
+// directInfraType returns the scenario's infra type for the platform, or no
+// infra type when any --local-preset is set.
 func directInfraType(flags *config.RuntimeFlags, infraTypeMap map[string]string, platform string) string {
 	if flags.Deployment.LocalPreset != "" {
 		return ""
@@ -412,6 +410,9 @@ func directInfraType(flags *config.RuntimeFlags, infraTypeMap map[string]string,
 	return resolveInfraType(infraTypeMap, platform)
 }
 
+// RejectDirectQAEntra refuses a direct deploy on the oidc-qa identity layer,
+// whether it came from --identity or a registry scenario: only matrix run
+// provisions the deployment's own Entra login app and ENTRA_PARENT_CLIENT_ID.
 func RejectDirectQAEntra(flags *config.RuntimeFlags) error {
 	if flags.Selection.Identity != qaEntraIdentity {
 		return nil
