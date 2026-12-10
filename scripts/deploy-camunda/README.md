@@ -198,8 +198,9 @@ How the pieces fit, checked against the code:
   ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
 - The preflight reads the preset too, so it does not ask for the ServiceMonitor
   CRD (`deploy/preflight.go:150`).
-- `-r/--release` is required (`config/merge.go:468`), but a single-scenario
-  deploy always uses the release name `integration` (`deploy/scenario.go:153`).
+- `-r/--release` is optional: without it the deploy warns and names the
+  release `integration`. A single-scenario deploy always uses the release name
+  `integration` (`deploy/scenario.go:153`).
 
 What has been seen and what is only inferred:
 
