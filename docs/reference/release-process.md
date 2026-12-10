@@ -322,7 +322,7 @@ Before promoting to RC, verify component image versions match the release train:
 | [`chart-build-dev.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-build-dev.yaml) | Stage 1: Build dev packages |
 | [`chart-promote-rc.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-promote-rc.yaml) | Stage 2: Promote dev → RC |
 | [`chart-release-public.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-public.yaml) | Stage 3: Publish to GitHub Releases |
-| [`chart-release-pr-merge.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-pr-merge.yaml) | Stage 4: Shepherd the `release-please` PR through the merge queue |
+| [`chart-release-pr-merge.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-pr-merge.yaml) | After public release: Shepherd the `release-please` PR through the merge queue |
 | [`chart-release-artifact-verify.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-release-artifact-verify.yaml) | Daily Cosign verification |
 | [`chart-public-files.yaml`](https://github.com/camunda/camunda-platform-helm/blob/main/.github/workflows/chart-public-files.yaml) | Update public docs after PR merge |
 
