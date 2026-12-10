@@ -1,0 +1,23 @@
+[
+  {
+    "name": "elasticsearch",
+    "chartVersion": "8.9",
+    "identity": "keycloak",
+    "auth": "keycloak",
+    "dependencies": [
+      "elasticsearch",
+      "multitenancy"
+    ],
+    "description": "registry scenario elasticsearch (shortname es, tier 1, enabled true)"
+  },
+  {
+    "name": "opensearch",
+    "chartVersion": "8.10",
+    "identity": "",
+    "auth": "",
+    "dependencies": [
+      "opensearch"
+    ],
+    "description": "first line"
+  }
+]
