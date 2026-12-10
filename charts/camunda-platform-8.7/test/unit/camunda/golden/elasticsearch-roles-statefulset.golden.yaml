@@ -68,6 +68,15 @@ spec:
             seLinuxOptions: {}
             seccompProfile:
               type: RuntimeDefault
+          resources:
+            limits:
+              cpu: 750m
+              ephemeral-storage: 2Gi
+              memory: 1536Mi
+            requests:
+              cpu: 500m
+              ephemeral-storage: 50Mi
+              memory: 1024Mi
           command:
             - /bin/bash
           args:
@@ -350,6 +359,15 @@ spec:
             seLinuxOptions: {}
             seccompProfile:
               type: RuntimeDefault
+          resources:
+            limits:
+              cpu: 750m
+              ephemeral-storage: 2Gi
+              memory: 768Mi
+            requests:
+              cpu: 500m
+              ephemeral-storage: 50Mi
+              memory: 512Mi
           command:
             - /bin/bash
           args:
@@ -622,6 +640,15 @@ spec:
             seLinuxOptions: {}
             seccompProfile:
               type: RuntimeDefault
+          resources:
+            limits:
+              cpu: 750m
+              ephemeral-storage: 2Gi
+              memory: 768Mi
+            requests:
+              cpu: 500m
+              ephemeral-storage: 50Mi
+              memory: 512Mi
           command:
             - /bin/bash
           args:
