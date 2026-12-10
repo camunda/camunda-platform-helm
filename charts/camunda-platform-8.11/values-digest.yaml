@@ -21,19 +21,20 @@ optimize:
 #
 
 webModeler:
+  # shortcut: pinned to the pre-#7830 digest to test #8155, Renovate will bump it again, drop this pin once bisected.
   # https://hub.docker.com/r/camunda/hub/tags
   restapi:
     image:
       repository: camunda/hub
       tag: SNAPSHOT
-      digest: "sha256:a8d056cb6c71c879728ffae55b259b780b35e2619c3e56eaf1a3bb6ba3e4c88f"
+      digest: "sha256:37b6b74539f23670c0a5c180f3f5e2ae0f187acb528b342a86f90604c27952ec"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
     image:
       repository: camunda/hub-websockets
       tag: SNAPSHOT
-      digest: "sha256:bd49617034c55d13297df93c8648df9090704e4be6a28fecd4ca5d395331265a"
+      digest: "sha256:5c4c0d0687d6cd0e19bde18c60a9091148051d04b0ea01a504d166092e1f070c"
 
 #
 # Orchestration Cluster
