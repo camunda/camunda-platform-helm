@@ -88,6 +88,14 @@ jobs:
         run: |
           pip install "yamale==${YAMALE_VERSION}"
           asdf reshim python
+          # ct reads its default schema and lint config from ~/.ct; the asdf install ships only the binary.
+          ct_version="$(awk '$1 == "helm-ct" {print $2}' .tool-versions)"
+          base="https://github.com/helm/chart-testing/releases/download/v${ct_version}"
+          asset="chart-testing_${ct_version}_linux_amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$asset" "${base}/${asset}"
+          (cd "$RUNNER_TEMP" && curl -fsSL "${base}/checksums.txt" | grep " ${asset}\$" | sha256sum -c -)
+          mkdir -p "$HOME/.ct"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$HOME/.ct" --strip-components=1 etc/chart_schema.yaml etc/lintconf.yaml
       - name: Get Helm dependency
         run: |
           export chartPath="charts/${INPUTS_CAMUNDA_HELM_DIR}"
