@@ -306,24 +306,25 @@ func (s *ConfigmapLegacyTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
-			// Regression: the RDBMS guard dropped in helm#7044. An explicit
-			// secondaryStorage.type alongside the RDBMS exporter must not register
-			// CamundaExporter as well.
-			Name: "TestCamundaExporterIsNotRegisteredWhenRDBMSExporterEnabled",
+			Name: "TestCamundaExporterIsConfiguredForElasticsearchWithRDBMSExporterEnabled",
 			Values: map[string]string{
 				"orchestration.exporters.rdbms.enabled":    "true",
 				"orchestration.data.secondaryStorage.type": "elasticsearch",
 			},
 			Verifier: func(t *testing.T, output string, err error) {
 				require.NoError(t, err)
-
-				var configmap corev1.ConfigMap
-				helm.UnmarshalK8SYaml(t, output, &configmap)
-
-				applicationYaml := configmap.Data["application.yaml"]
-				require.NotContains(t, applicationYaml, "camundaexporter:")
-				require.Contains(t, applicationYaml, "autoconfigure-camunda-exporter: false")
-				require.NotContains(t, applicationYaml, "autoconfigure-camunda-exporter: true")
+				assertCamundaExporterConfigured(t, output)
+			},
+		},
+		{
+			Name: "TestCamundaExporterIsConfiguredForOpenSearchWithRDBMSExporterEnabled",
+			Values: map[string]string{
+				"orchestration.exporters.rdbms.enabled":    "true",
+				"orchestration.data.secondaryStorage.type": "opensearch",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				assertCamundaExporterConfigured(t, output)
 			},
 		},
 		{
@@ -366,6 +367,17 @@ func assertCamundaExporterAutoconfiguration(t *testing.T, output string, expecte
 
 	require.Contains(t, applicationYaml, fmt.Sprintf("autoconfigure-camunda-exporter: %t", expected))
 	require.Equal(t, expected, application.Camunda.Data.SecondaryStorage.AutoconfigureCamundaExporter)
+}
+
+func assertCamundaExporterConfigured(t *testing.T, output string) {
+	assertCamundaExporterAutoconfiguration(t, output, true)
+
+	var configmap corev1.ConfigMap
+	var application camunda.OrchestrationApplicationYAML
+	helm.UnmarshalK8SYaml(t, output, &configmap)
+	require.NoError(t, yaml.Unmarshal([]byte(configmap.Data["application.yaml"]), &application))
+
+	require.Equal(t, "io.camunda.exporter.CamundaExporter", application.Zeebe.Broker.Exporters.CamundaExporter.ClassName)
 }
 
 func assertCamundaExporterConnect(t *testing.T, output string, expectedAwsEnabled bool) {

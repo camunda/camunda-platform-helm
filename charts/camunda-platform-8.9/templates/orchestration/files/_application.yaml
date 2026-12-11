@@ -94,7 +94,7 @@ camunda:
           processing: {{ .Values.orchestration.data.disk.freeSpace.processing | quote }}
           replication: {{ .Values.orchestration.data.disk.freeSpace.replication | quote }}
     secondary-storage:
-      autoconfigure-camunda-exporter: {{ and .Values.orchestration.exporters.camunda.enabled (not .Values.orchestration.exporters.rdbms.enabled) }}
+      autoconfigure-camunda-exporter: {{ .Values.orchestration.exporters.camunda.enabled }}
       type: {{ include "orchestration.secondaryStorage" . | quote -}}
       {{- if .Values.orchestration.history.retention.enabled }}
       retention:
