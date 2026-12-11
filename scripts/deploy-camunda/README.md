@@ -201,6 +201,22 @@ on `deploy scenario` only (`cmd/deploy_scenario.go:59`). There is no
 `--infra-type` flag on the deploy command; it exists only on
 `prepare-values` (`cmd/prepare_values.go:108`).
 
+`--compact-output` (`cmd/root.go:151`, default `false`, also accepted by
+`deploy scenario`) shortens the deploy output (`cmd/root.go:249-253`):
+
+- Instead of the full flag dump, it prints a `Deploy plan:` with the
+  scenario, chart, namespace, context and values files
+  (`cmd/compact_output.go:82`).
+- Helm and other command output is hidden. It prints
+  `Deploying <release> to <namespace> ...`, then either
+  `Deploy succeeded in <time> (<n> lines of command output hidden)` or
+  `Deploy failed after <time>: <error>` followed by the last lines of command
+  output (`cmd/compact_helm.go:47-63`).
+- A flag mistake prints a one-line `Error:` plus
+  `Run 'deploy-camunda --help' for usage.` instead of the full usage
+  (`cmd/root.go:465-466`). `--compact-output` and `--compact-output=true`
+  enable this; anything after `--` is ignored (`cmd/compact_output.go:35`).
+
 How the pieces fit (observed in the code):
 
 - The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
@@ -231,7 +247,7 @@ How the pieces fit (observed in the code):
   which adds `values-infra-distroci.yaml` with
   `nodeSelector: {workload: distroci}` (`camunda-core/pkg/scenarios/scenarios.go:192`).
   With `--local-preset` the infra type is empty
-  (`matrix/registry.go:408-413`), so no node label is needed: the resolved
+  (`matrix/registry.go:406-411`), so no node label is needed: the resolved
   layers end at `values/platform/gke.yaml` and the log shows `infraType=`
   (observed in a `--render-templates` run).
 - Without the ExternalSecret CRD, the deploy logs a warning and skips
