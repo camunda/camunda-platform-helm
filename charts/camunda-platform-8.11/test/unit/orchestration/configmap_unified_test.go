@@ -722,7 +722,6 @@ func (s *ConfigmapTemplateTest) TestOIDCEndSessionEndpointUriRendering() {
 			Name: "TestEndSessionEndpointUriDerivedFromKeycloakIssuer",
 			Values: map[string]string{
 				"identity.enabled":                             "true",
-				"identityKeycloak.enabled":                     "true",
 				"global.identity.auth.enabled":                 "true",
 				"global.identity.auth.publicIssuerUrl":         "https://public-issuer-url.com/realms/camunda",
 				"orchestration.security.authentication.method": "oidc",
@@ -738,7 +737,6 @@ func (s *ConfigmapTemplateTest) TestOIDCEndSessionEndpointUriRendering() {
 			Name: "TestEndSessionEndpointUriOmittedWithIssuerDiscovery",
 			Values: map[string]string{
 				"identity.enabled":                             "true",
-				"identityKeycloak.enabled":                     "true",
 				"global.identity.auth.enabled":                 "true",
 				"global.identity.auth.issuer":                  "https://public-issuer-url.com/realms/camunda",
 				"orchestration.security.authentication.method": "oidc",
@@ -754,7 +752,6 @@ func (s *ConfigmapTemplateTest) TestOIDCEndSessionEndpointUriRendering() {
 			Name: "TestEndSessionEndpointUriOmittedWhenAuthUrlIsOverridden",
 			Values: map[string]string{
 				"identity.enabled":                                   "true",
-				"identityKeycloak.enabled":                           "true",
 				"global.identity.auth.enabled":                       "true",
 				"global.identity.auth.publicIssuerUrl":               "https://public-issuer-url.com/realms/camunda",
 				"orchestration.security.authentication.method":       "oidc",
