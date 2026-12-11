@@ -802,15 +802,22 @@ jobs:
           GH_TOKEN: ${{ steps.setup.outputs.cluster-auth-token }}
           JOB_STATUS: ${{ job.status }}
           DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
+          DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
           ENV_URL: https://${{ steps.setup.outputs.ingress-host }}
         run: |
           set -euo pipefail
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=${DEPLOYMENT_ENV}&per_page=100" --jq '.[].id'); do
+            latest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')"
+            if [ "$latest" != "inactive" ]; then
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=inactive
+            fi
+          done
           state="$JOB_STATUS"
           [ "$state" = "cancelled" ] && state=inactive
           env_url=""
           [ "$state" = "success" ] && env_url="$ENV_URL"
           gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${DEPLOYMENT_ID}/statuses" \
-            -f state="$state" -f environment_url="$env_url" -F auto_inactive=false \
+            -f state="$state" -f environment_url="$env_url" -F auto_inactive=true \
             -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks"
 
       - name: Calculate Playwright sharding matrix

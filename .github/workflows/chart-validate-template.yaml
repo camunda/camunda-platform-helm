@@ -105,9 +105,8 @@ jobs:
       - name: Install Chart Verifier
         if: ${{ contains(github.event.*.labels.*.name, 'release') }}
         env:
-          # renovate: datasource=github-releases depName=redhat-certification/chart-verifier
+          # No checksum file is published and Renovate cannot update the hash: bump both values by hand.
           CHART_VERIFIER_VERSION: 1.16.2
-          # The release publishes no checksum file: update this together with the version.
           CHART_VERIFIER_SHA256: 011c1f520216717a201ebac16bc4ea289baea4567833dfd3faa3246764c33515
         run: |
           set -euo pipefail
