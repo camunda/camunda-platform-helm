@@ -6858,7 +6858,7 @@
                             "properties": {
                                 "enabled": {
                                     "type": "boolean",
-                                    "description": "if true and orchestration.data.secondaryStorage.type is empty, sets the secondary storage type to rdbms. The RDBMS exporter runs only when the type is rdbms, which does not need this flag.",
+                                    "description": "if true, sets the secondary storage type to rdbms when orchestration.data.secondaryStorage.type is empty and global.noSecondaryStorage is false. The RDBMS exporter runs only when the type is rdbms, which does not need this flag.",
                                     "default": false
                                 }
                             }
