@@ -118,9 +118,10 @@ The following constraints are normative:
 7. **OIDC topology.** Hub topology connections represented in Camunda Hub MUST use OIDC bearer
    tokens. Client IDs, audiences, role names, and generated Hub cluster IDs MUST be unique across
    built-in, legacy, custom, and topology-managed resources. When the identity provider is not
-   Keycloak, a component MAY use its own client ID as its audience; Microsoft Entra ID issues the
-   client ID as the audience. With Keycloak, Management Identity creates the client and the audience
-   as separate Keycloak clients, so they MUST differ.
+   Keycloak, a component MAY use its own client ID as its audience; Microsoft Entra ID v2.0 access
+   tokens always carry the client ID of the API's app registration as the audience. With Keycloak,
+   Management Identity creates the client and the audience as separate Keycloak clients, so they
+   MUST differ.
 8. **Namespace independence.** Generated service endpoints MAY use same-Kubernetes-cluster DNS
    defaults. Operators MUST be able to override every endpoint needed when those defaults are not
    routable. The topology contract describes release relationships, not a requirement to use specific
