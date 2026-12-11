@@ -205,6 +205,22 @@ flag mistakes. `--chart-version` is defined on `deploy scenario` only
 (`cmd/deploy_scenario.go:59`). There is no `--infra-type` flag on the deploy
 command; it exists only on `prepare-values` (`cmd/prepare_values.go:108`).
 
+`--compact-output` (`cmd/root.go:151`, default `false`, also accepted by
+`deploy scenario`) shortens the deploy output (`cmd/root.go:249-253`):
+
+- Instead of the full flag dump, it prints a `Deploy plan:` with the
+  scenario, chart, namespace, context and values files
+  (`cmd/compact_output.go:82`).
+- Helm and other command output is hidden. It prints
+  `Deploying <release> to <namespace> ...`, then either
+  `Deploy succeeded in <time> (<n> lines of command output hidden)` or
+  `Deploy failed after <time>: <error>` followed by the last lines of command
+  output (`cmd/compact_helm.go:47-63`).
+- A flag mistake prints a one-line `Error:` plus
+  `Run 'deploy-camunda --help' for usage.` instead of the full usage
+  (`cmd/root.go:465-466`). `--compact-output` and `--compact-output=true`
+  enable this; anything after `--` is ignored (`cmd/compact_output.go:35`).
+
 How the pieces fit (observed in the code):
 
 - The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
@@ -229,7 +245,7 @@ How the pieces fit (observed in the code):
 - Node label: a single `--scenario` deploy resolves the scenario from the
   registry (`cmd/root.go:222`), which sets the infra type from the scenario's
   `infra-type` map for the platform, except under any `--local-preset`, where
-  it sets none (`matrix/registry.go:382`, `matrix/registry.go:406`). For 8.10
+  it sets none (`matrix/registry.go:382`, `matrix/registry.go:406-411`). For 8.10
   `elasticsearch-basic` that is `gke: distroci`
   (`charts/camunda-platform-8.10/test/ci/registry/scenarios/elasticsearch-basic.yaml:13`).
   The infra type adds `values-infra-distroci.yaml`, which sets
