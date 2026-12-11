@@ -220,17 +220,18 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
   {{- end }}
   {{- $seenRoles := dict "ManagementIdentity" true "Orchestration" true "Optimize" true "Web Modeler" true "Web Modeler Admin" true "Hub" true "Hub Admin" true "Analyst" true "Console" true "DevOps" true }}
   {{- $seenTopologySecretEnvNames := dict }}
+  {{- $isKeycloak := eq (include "camundaPlatform.authIssuerType" .) "KEYCLOAK" }}
   {{- $legacyIds := list }}
   {{- if .Values.global.identity.auth.connectors.alwaysRegister }}
     {{- $legacyIds = append $legacyIds (include "connectors.authClientId" .) }}
   {{- end }}
   {{- if .Values.global.identity.auth.optimize.alwaysRegister }}
-    {{- $legacyIds = append $legacyIds (include "optimize.authClientId" .) }}
-    {{- $legacyIds = append $legacyIds (include "camundaPlatform.authAudienceOptimize" .) }}
+    {{- $pair := list (include "optimize.authClientId" .) (include "camundaPlatform.authAudienceOptimize" .) }}
+    {{- $legacyIds = concat $legacyIds (ternary $pair (uniq $pair) $isKeycloak) }}
   {{- end }}
   {{- if .Values.global.identity.auth.orchestration.alwaysRegister }}
-    {{- $legacyIds = append $legacyIds (include "orchestration.authClientId" .) }}
-    {{- $legacyIds = append $legacyIds (include "orchestration.authAudience" .) }}
+    {{- $pair := list (include "orchestration.authClientId" .) (include "orchestration.authAudience" .) }}
+    {{- $legacyIds = concat $legacyIds (ternary $pair (uniq $pair) $isKeycloak) }}
   {{- end }}
   {{- range $legacyId := $legacyIds }}
     {{- if hasKey $seenIds $legacyId }}
@@ -262,15 +263,12 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if and (ne $componentName "connectors") (or (empty $component.audience) (empty $component.redirectUrl)) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s requires audience and redirectUrl when enabled." $cluster.id $componentName) }}
         {{- end }}
-        {{- if hasKey $seenIds $component.clientId }}
-          {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $component.clientId) }}
-        {{- end }}
-        {{- $_ := set $seenIds $component.clientId true }}
-        {{- if $component.audience }}
-          {{- if hasKey $seenIds $component.audience }}
-            {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $component.audience) }}
+        {{- $ids := compact (list $component.clientId $component.audience) }}
+        {{- range $id := ternary $ids (uniq $ids) $isKeycloak }}
+          {{- if hasKey $seenIds $id }}
+            {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
-          {{- $_ := set $seenIds $component.audience true }}
+          {{- $_ := set $seenIds $id true }}
         {{- end }}
         {{- if and (eq (include "camundaPlatform.authIssuerType" $) "KEYCLOAK") (ne (include "camundaPlatform.hasSecretConfig" (dict "config" $component)) "true") }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s requires a complete secret configuration when Management Identity administers Keycloak." $cluster.id $componentName) }}
@@ -306,7 +304,8 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if or (empty $tenantOptimize.clientId) (empty $tenantOptimize.audience) (empty $tenantOptimize.redirectUrl) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].physicalTenants[%s].components.optimize requires clientId, audience, and redirectUrl when enabled." $cluster.id $tenant.id) }}
         {{- end }}
-        {{- range $id := list $tenantOptimize.clientId $tenantOptimize.audience }}
+        {{- $ids := list $tenantOptimize.clientId $tenantOptimize.audience }}
+        {{- range $id := ternary $ids (uniq $ids) $isKeycloak }}
           {{- if hasKey $seenIds $id }}
             {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
