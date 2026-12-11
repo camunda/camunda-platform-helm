@@ -818,6 +818,70 @@ func (s *ConfigmapTemplateTest) TestOIDCAudiencesIncludeConsoleOnlyWhenEffective
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
 
+func renderedOIDCSettings(t *testing.T, output string) map[string]any {
+	t.Helper()
+	var configMap corev1.ConfigMap
+	helm.UnmarshalK8SYaml(t, output, &configMap)
+	var application struct {
+		Camunda struct {
+			Security struct {
+				Authentication struct {
+					OIDC map[string]any `yaml:"oidc"`
+				} `yaml:"authentication"`
+			} `yaml:"security"`
+		} `yaml:"camunda"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(configMap.Data["application.yaml"]), &application))
+	return application.Camunda.Security.Authentication.OIDC
+}
+
+func (s *ConfigmapTemplateTest) TestOIDCEndSessionEndpointUriRendering() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name: "TestEndSessionEndpointUriDerivedFromKeycloakIssuer",
+			Values: map[string]string{
+				"global.identity.auth.publicIssuerUrl":         "https://public-issuer-url.com/realms/camunda",
+				"orchestration.security.authentication.method": "oidc",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				oidc := renderedOIDCSettings(t, output)
+				require.Equal(t, "https://public-issuer-url.com/realms/camunda/protocol/openid-connect/auth", oidc["authorization-uri"])
+				require.Equal(t, "https://public-issuer-url.com/realms/camunda/protocol/openid-connect/logout", oidc["end-session-endpoint-uri"])
+			},
+		},
+		{
+			Name: "TestEndSessionEndpointUriOmittedWithIssuerDiscovery",
+			Values: map[string]string{
+				"global.identity.auth.issuer":                  "https://public-issuer-url.com/realms/camunda",
+				"orchestration.security.authentication.method": "oidc",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				oidc := renderedOIDCSettings(t, output)
+				require.Equal(t, "https://public-issuer-url.com/realms/camunda", oidc["issuer-uri"])
+				require.NotContains(t, oidc, "end-session-endpoint-uri")
+			},
+		},
+		{
+			Name: "TestEndSessionEndpointUriOmittedWhenAuthUrlIsOverridden",
+			Values: map[string]string{
+				"global.identity.auth.publicIssuerUrl":               "https://public-issuer-url.com/realms/camunda",
+				"orchestration.security.authentication.method":       "oidc",
+				"orchestration.security.authentication.oidc.authUrl": "https://other-idp.example.com/authorize",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				oidc := renderedOIDCSettings(t, output)
+				require.Equal(t, "https://other-idp.example.com/authorize", oidc["authorization-uri"])
+				require.NotContains(t, oidc, "end-session-endpoint-uri")
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
+
 func (s *ConfigmapTemplateTest) TestGroupsClaimConditionalRendering() {
 	testCases := []testhelpers.TestCase{
 		{
