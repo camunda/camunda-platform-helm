@@ -34,9 +34,11 @@ jobs:
       uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
 
     - name: Validate renovate config syntax
-      run: |
+      env:
         # renovate: datasource=npm depName=renovate
-        npm install -g renovate@45.28.5
+        RENOVATE_VERSION: 45.28.5
+      run: |
+        npm install -g "renovate@${RENOVATE_VERSION}"
         renovate-config-validator
 
     - name: Observe build status

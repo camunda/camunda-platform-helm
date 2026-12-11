@@ -82,9 +82,11 @@ jobs:
         run: |
           make helm.repos-add
       - name: Install yamale for chart-testing
-        run: |
+        env:
           # renovate: datasource=pypi depName=yamale
-          pip install yamale==6.0.0
+          YAMALE_VERSION: 6.0.0
+        run: |
+          pip install "yamale==${YAMALE_VERSION}"
           asdf reshim python
       - name: Get Helm dependency
         run: |
