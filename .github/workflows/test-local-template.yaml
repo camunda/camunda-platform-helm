@@ -45,8 +45,8 @@ jobs:
           role: ${{ secrets.VAULT_JWT_ROLE }}
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME | TEST_DOCKER_USERNAME | TEST_DOCKER_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD | TEST_DOCKER_PASSWORD;
+            secret/data/products/distribution/ci DOCKERHUB_USERNAME | TEST_DOCKER_USERNAME;
+            secret/data/products/distribution/ci DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD;
           export_env: false
       - name: Install common software tooling
         uses: camunda/infra-global-github-actions/common-tooling@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
