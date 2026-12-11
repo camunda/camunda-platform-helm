@@ -145,3 +145,5 @@ identity:
       value: "Web Modeler Admin"
     - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_3
       value: "Optimize"
+    - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_4
+      value: "Console"
