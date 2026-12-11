@@ -85,25 +85,24 @@ jobs:
       - name: Import distro-ci App creds from Vault
         if: steps.diff.outputs.changed == 'true'
         id: vault
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          exportEnv: false
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          export_env: false
           secrets: |
-            ${{ env.VAULT_DISTRO_CI_PATH }} GH_APP_ID_DISTRO_CI;
-            ${{ env.VAULT_DISTRO_CI_PATH }} GH_APP_PRIVATE_KEY_DISTRO_CI;
+            ${{ env.VAULT_DISTRO_CI_PATH }} GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            ${{ env.VAULT_DISTRO_CI_PATH }} GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
 
       - name: Generate cross-repo token
         if: steps.diff.outputs.changed == 'true'
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           repositories: helm-values-migrator
           permission-contents: write
 

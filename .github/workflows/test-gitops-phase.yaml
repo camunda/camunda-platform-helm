@@ -50,23 +50,22 @@ jobs:
       - name: Import Docker Hub credentials
         id: secrets
         if: matrix.controller == 'argocd'
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          exportEnv: false
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          export_env: false
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD;
+            secret/data/products/distribution/ci DOCKERHUB_USERNAME | DOCKERHUB_USERNAME;
+            secret/data/products/distribution/ci DOCKERHUB_PASSWORD | DOCKERHUB_PASSWORD;
 
       - name: Install Argo CD
         if: matrix.controller == 'argocd'
         env:
-          DOCKERHUB_USERNAME: ${{ steps.secrets.outputs.DOCKERHUB_USERNAME }}
-          DOCKERHUB_PASSWORD: ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').DOCKERHUB_PASSWORD }}
         run: |
           kubectl create namespace argocd
           kubectl -n argocd create secret docker-registry dockerhub \

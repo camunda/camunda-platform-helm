@@ -33,18 +33,17 @@ jobs:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Import Vault secrets
         id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
 
       - name: Shepherd release-please PR through merge queue
         id: merge-queue
@@ -52,8 +51,8 @@ jobs:
         uses: camunda/infra-global-github-actions/ensure-pr-passes-merge-queue@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
         with:
           pr-number: ${{ inputs.pr-number }}
-          app-id: ${{ steps.secrets.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.secrets.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           repository-owner: ${{ github.repository_owner }}
           repository-name: ${{ github.event.repository.name }}
           merge-method: squash
@@ -67,7 +66,7 @@ jobs:
               steps.merge-queue.outputs.queue-state != 'UNKNOWN' }}
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: section
@@ -86,7 +85,7 @@ jobs:
                steps.merge-queue.outputs.queue-state == 'UNKNOWN') }}
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: section
@@ -103,20 +102,19 @@ jobs:
         id: build-status-secrets
         if: always()
         continue-on-error: true
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          exportEnv: false
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          export_env: false
           secrets: |
-            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key;
+            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key | gcloud_sa_key;
 
       - uses: camunda/infra-global-github-actions/submit-build-status@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # submit-build-status-1.3.3
-        if: ${{ always() && steps.build-status-secrets.outputs.gcloud_sa_key != '' }}
+        if: ${{ always() && fromJSON(steps.build-status-secrets.outputs.secrets || '{}').gcloud_sa_key != '' }}
         continue-on-error: true
         with:
           build_status: "${{ job.status }}"
-          gcp_credentials_json: "${{ steps.build-status-secrets.outputs.gcloud_sa_key }}"
+          gcp_credentials_json: "${{ fromJSON(steps.build-status-secrets.outputs.secrets || '{}').gcloud_sa_key }}"

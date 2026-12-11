@@ -55,27 +55,26 @@ jobs:
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Import Vault secrets for Harbor
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         id: vault-harbor
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci HARBOR_REGISTRY_USER;
-            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD;
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci HARBOR_REGISTRY_USER | HARBOR_REGISTRY_USER;
+            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD | HARBOR_REGISTRY_PASSWORD;
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
 
       - name: Generate GitHub token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: generate-github-token
         with:
-          app-id: ${{ steps.vault-harbor.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault-harbor.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
       - name: Checkout
@@ -109,8 +108,8 @@ jobs:
 
       - name: Login to Harbor
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           # Retrying registry login; harbor_helm_pull below also re-auths on 401.
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
@@ -119,8 +118,8 @@ jobs:
       - name: Resolve RC source
         id: parse
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
           RC_TAG: ${{ inputs.rc-tag }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: |
@@ -135,8 +134,8 @@ jobs:
 
       - name: Pull immutable RC package
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.vault-harbor.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
           ARTIFACT_DIGEST: ${{ steps.parse.outputs.artifact_digest }}
         run: |
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
@@ -446,25 +445,24 @@ jobs:
       pull-requests: write
     steps:
       - name: Import Vault secrets for Harbor
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         id: vault-harbor
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
 
       - name: Generate GitHub token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: generate-github-token
         with:
-          app-id: ${{ steps.vault-harbor.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault-harbor.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault-harbor.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
@@ -681,22 +679,21 @@ jobs:
         id: vault-notification
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
 
       - name: Notify Slack of release completion
         if: steps.auto-merge.outputs.enabled == 'true'
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.vault-notification.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: section
@@ -718,7 +715,7 @@ jobs:
               (steps.release-pr.outcome != 'success' || steps.release-pr.outputs.pr_number != '') }}
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.vault-notification.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: section
@@ -734,7 +731,7 @@ jobs:
         if: ${{ !cancelled() && steps.start-shepherd.outcome == 'failure' }}
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.vault-notification.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: section
@@ -756,20 +753,19 @@ jobs:
     steps:
       - name: Import Vault secrets
         id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
       - name: Send Slack notification
         continue-on-error: true
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: header

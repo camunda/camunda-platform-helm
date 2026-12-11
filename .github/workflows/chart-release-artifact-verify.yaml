@@ -33,16 +33,15 @@ jobs:
           fetch-depth: 0
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
       - name: Get chart versions
         id: get-chart-versions
         uses: ./.github/actions/get-chart-versions
@@ -151,7 +150,7 @@ jobs:
       - name: 🚨 Notify the team via Slack 🚨
         if: failure()
         env:
-          SLACK_WEBHOOK_URL: ${{ steps.test-credentials-secret.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
           SLACK_PAYLOAD: |
             blocks:
               - type: header

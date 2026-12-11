@@ -151,7 +151,7 @@ func TestDeploymentTemplate(t *testing.T) {
 ### Security Review
 
 - [ ] Are any secrets or credentials hardcoded in `values.yaml` defaults?
-- [ ] Does a new workflow step use Vault (`hashicorp/vault-action`) rather than plain `secrets:`
+- [ ] Does a new workflow step use Vault (the `vault-secrets` composite) rather than plain `secrets:`
   references for sensitive values?
 - [ ] Are all GitHub Actions `uses:` references pinned to full commit SHAs?
 - [ ] Does every `uses:` reference stay within `actions/*`, `github/*`, `camunda/*` or a local `./` path?

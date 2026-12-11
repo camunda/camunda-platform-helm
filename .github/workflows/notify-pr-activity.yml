@@ -139,22 +139,21 @@ jobs:
           go-version-file: scripts/notify-pr-activity/go.mod
 
       - name: Import Vault secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         id: vault-secrets
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH | SLACK_DISTRO_BOT_WEBHOOK_GH;
+          export_env: false
 
       - name: Send Slack notification
         continue-on-error: true
         env:
-          SLACK_WEBHOOK: ${{ steps.vault-secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK_GH }}
+          SLACK_WEBHOOK: ${{ fromJSON(steps.vault-secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK_GH }}
           # Resolve from workflow_call inputs first, fall back to pull_request_target event
           GH_ACTION:        ${{ inputs.action        || github.event.action }}
           PR_REPO:          ${{ inputs.pr_repo        || github.event.repository.name }}

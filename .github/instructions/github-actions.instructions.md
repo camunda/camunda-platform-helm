@@ -10,7 +10,7 @@ Workflows live in `.github/workflows/`. They follow a template + runner pattern:
 template workflows (named `*-template.yaml`) are called by trigger workflows (named
 `*-runner.yaml` or per-event files). All workflows use pinned action SHAs (not mutable tags)
 for security. Vault is the source of truth for secrets — never hard-code credentials. The
-`hashicorp/vault-action` step imports secrets as environment variables before any step that
+`vault-secrets` composite (`camunda/infraex-common-config`) step imports secrets as environment variables before any step that
 needs them. `run:` blocks have a complexity limit (see Critical Rules). Commit messages from
 automated workflow steps follow Conventional Commits with the `chore(ci):` type. Always set `permissions:` explicitly to the minimum required.
 
@@ -24,12 +24,12 @@ automated workflow steps follow Conventional Commits with the `chore(ci):` type.
   official `actions/*` equivalent, then a plain `run:` step that uses `gh`, `git` or the tool CLI.
   Pin the tool version, verify its checksum, and let Renovate track it with a
   `# renovate: datasource=... depName=...` comment above a `*_VERSION` env var. Current exceptions
-  (no safe replacement yet): `hashicorp/vault-action`, `google-github-actions/*`,
+  (no safe replacement yet): `google-github-actions/*`,
   `ossf/scorecard-action`.
 - **NEVER** use a mutable action tag (e.g., `actions/checkout@v4`) — always pin to a full commit
   SHA with a `# vX.Y.Z` comment.
 - **NEVER** store secrets in workflow files, environment variables in plain text, or repository
-  variables. All secrets come from Vault via `hashicorp/vault-action`.
+  variables. All secrets come from Vault via the `camunda/infraex-common-config/.github/actions/vault-secrets` composite.
 - **NEVER** add a `run:` block above bash cyclomatic complexity 10 (1, plus 1 for each `if`/`elif`,
   `case` item, loop, `&&` and `||`) or 100 lines of code (blank and comment-only lines do not
   count), in `.github/workflows/` or `.github/actions/`. **NEVER** make a block that is already
@@ -178,50 +178,49 @@ permissions:
 
 ### 2. Vault Secrets Import
 
-All secrets come from Vault. Use `hashicorp/vault-action` **before** any step that needs them.
-Always set `exportEnv: false` so the values are **not** written to the job-wide `$GITHUB_ENV`.
+All secrets come from Vault. Use the `camunda/infraex-common-config/.github/actions/vault-secrets` composite **before** any step that needs them.
+Always set `export_env: false` so the values are **not** written to the job-wide `$GITHUB_ENV`.
 Give the step an `id:` and pass each secret only into the specific step that consumes it, via
-`${{ steps.<id>.outputs.<NAME> }}`. Log in with GitHub OIDC (`method: jwt`) and grant the job
+`${{ fromJSON(steps.<id>.outputs.secrets || '{}').<NAME> }}`. Log in with GitHub OIDC (the composite only supports it) and grant the job
 `id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). A
 reusable workflow receives `VAULT_JWT_PATH`, `VAULT_JWT_ROLE` and `VAULT_JWT_AUDIENCE` as
 secrets, and its caller job must grant `id-token: write` as well:
 
 ```yaml
 - name: Import Vault secrets
-  uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+  uses: camunda/infraex-common-config/.github/actions/vault-secrets@<full commit sha> # <tag>
   id: vault
   with:
     url: ${{ secrets.VAULT_ADDR }}
-    method: jwt
     path: ${{ secrets.VAULT_JWT_PATH }}
     role: ${{ secrets.VAULT_JWT_ROLE }}
-    jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+    jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
     secrets: |
-      secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-      secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-    exportEnv: false
+      secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+      secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+    export_env: false
 
 # Consume in a GitHub Action via its `with:` inputs — no env var needed:
 - name: Generate GitHub token
   uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
   with:
-    app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-    private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+    app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+    private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
 
 # Consume in a shell `run:` step via a step-scoped `env:` block:
 - name: Use a secret in a script
   env:
-    GH_APP_ID_DISTRO_CI: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
+    GH_APP_ID_DISTRO_CI: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
   run: |
     echo "app id is ${GH_APP_ID_DISTRO_CI}"
 ```
 
-Why `exportEnv: false`: the action default (`true`) injects every imported secret into
+Why `export_env: false`: the default (`true`) injects every imported secret into
 `$GITHUB_ENV`, making it readable by **all** subsequent steps in the job — including
 third-party actions that have no need for it. Scoping each secret to its consumer keeps the
 blast radius minimal. **Exception:** the per-scenario mapping step in `integration-test-setup`
-keeps `exportEnv: true` because the following `vault-secret-mapper` `go run` resolves the
-mapped secrets through `os.Getenv`; `exportEnv: false` there would yield an empty Secret manifest.
+keeps `export_env: true` because the following `vault-secret-mapper` `go run` resolves the
+mapped secrets through `os.Getenv`; `export_env: false` there would yield an empty Secret manifest.
 
 For composite actions: secrets cannot be handed to the calling job via `$GITHUB_ENV` without
 leaking them job-wide. Expose them as the composite's `outputs:` and let the caller wire each
@@ -361,7 +360,7 @@ jobs:
 
 ## Common Mistakes
 
-For SHA pinning, Vault-only secrets, `exportEnv: false` (and its one exception), over-limit
+For SHA pinning, Vault-only secrets, `export_env: false` (and its one exception), over-limit
 `run:` blocks, `fail-fast: false`, and `concurrency:`, see Critical Rules and Pattern 2 above. Additional pitfalls:
 
 1. **Not using `make` targets** — running `go test ./...` directly instead of `make go.test`
@@ -379,7 +378,7 @@ For SHA pinning, Vault-only secrets, `exportEnv: false` (and its one exception),
 
 - GitHub Actions security hardening: <https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions>
 - Conventional Commits: <https://www.conventionalcommits.org/>
-- Vault action: <https://github.com/hashicorp/vault-action>
+- Vault composite: <https://github.com/camunda/infraex-common-config/tree/main/.github/actions/vault-secrets>
 - Reusable workflows: <https://docs.github.com/en/actions/using-workflows/reusing-workflows>
 - `.github/AGENTS.md` — CI architecture and integration test patterns
 - `.tool-versions` — pinned tool versions for `asdf`
