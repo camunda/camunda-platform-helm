@@ -109,10 +109,6 @@ install.dx-tooling:
 	make install.deploy-camunda
 	make install.vault-secret-mapper
 	make install.release-tools
-	@if command -v asdf >/dev/null 2>&1; then \
-		echo "asdf detected, reshimming..."; \
-		asdf reshim golang; \
-	fi
 
 define go_test_run
 	find $(chartPath) -name "go.mod" -exec dirname {} \; |\
@@ -130,7 +126,7 @@ endef
 	actual=$$(helm version --template '{{.Version}}' 2>/dev/null); \
 	if [ "$${actual#v}" != "$${pinned}" ]; then \
 		echo "ERROR: helm on PATH ($$(command -v helm)) is '$${actual}', .tool-versions pins '$${pinned}'." >&2; \
-		echo "       Run 'make tools.asdf-install' and put the asdf shims before any other helm on PATH." >&2; \
+		echo "       Run 'make tools.install' and put ~/.camunda-tools/bin before any other helm on PATH." >&2; \
 		exit 1; \
 	fi
 
@@ -251,18 +247,20 @@ go.license-verify:
 ######### Tools
 #########################################################
 
-# Add asdf plugins.
-.tools.asdf-plugins-add:
-	@# Add plugins from .tool-versions file within the repo.
-	@# If the plugin is already installed asdf exits with 2, so grep is used to handle that.
-	@for plugin in $$(awk '!/^[[:space:]]*#/ && NF {print $$1}' .tool-versions); do \
-		echo "$${plugin}"; \
-		asdf plugin add $${plugin} 2>&1 | (grep "already added" && exit 0); \
-	done
+# Pinned commit of camunda/infraex-common-config, which holds the tool installer.
+# renovate: datasource=github-tags depName=camunda/infraex-common-config
+TOOLS_INSTALLER_REF ?= 097b4173c8a76441f2b443eb183d8422e32e2cf1
 
-# Install tools via asdf.
-tools.asdf-install: .tools.asdf-plugins-add
-	asdf install
+# Install the tools of .tool-versions from their vendors' release pages, without asdf.
+# The tools go to ~/.camunda-tools/bin: add that folder to PATH.
+.PHONY: tools.install
+tools.install:
+	@dir="$${CAMUNDA_TOOLS_DIR:-$$HOME/.camunda-tools}/installer-$(TOOLS_INSTALLER_REF)"; \
+	if [ ! -d "$$dir" ]; then \
+		mkdir -p "$$dir"; \
+		curl -fsSL "https://github.com/camunda/infraex-common-config/archive/$(TOOLS_INSTALLER_REF).tar.gz" | tar -xz --strip-components=1 -C "$$dir"; \
+	fi; \
+	"$$dir/tooling/install-tools.sh" -f .tool-versions
 
 # This target will be mainly used in the CI to update the images tag from camunda-platform repo
 .PHONY: tools.update-values-file-image-tag

@@ -1,20 +1,11 @@
 ---
 repos:
   - repo: https://github.com/camunda/infraex-common-config
-    rev: 3.0.18 # use tags until renovate supports sha: https://github.com/renovatebot/renovate/issues/22567
+    rev: 097b4173c8a76441f2b443eb183d8422e32e2cf1 # infraex-common-config#692
     hooks:
       - id: action-pin-spacing
-  - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
-    hooks:
       - id: zizmor
         args: [--no-progress, --min-severity=high, --config=.github/zizmor.yml]
-  - repo: https://github.com/rhysd/actionlint
-    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
-    hooks:
       - id: actionlint
-  - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: 745eface02aef23e168a8afb6b5737818efbea95  # frozen: v0.11.0.1
-    hooks:
       - id: shellcheck
         exclude: \.bats$
