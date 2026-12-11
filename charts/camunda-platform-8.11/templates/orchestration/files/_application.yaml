@@ -283,6 +283,9 @@ camunda:
         authorization-uri: {{ include "orchestration.authIssuerUrlEndpointAuth" . | quote }}
         jwk-set-uri: {{ include "orchestration.authIssuerBackendUrlEndpointCerts" . | quote }}
         token-uri: {{ include "orchestration.authIssuerBackendUrlEndpointToken" . | quote }}
+        {{- with include "orchestration.authIssuerUrlEndpointEndSession" . }}
+        end-session-endpoint-uri: {{ . | quote }}
+        {{- end }}
         {{- end }}
         redirect-uri: {{ printf "%s/sso-callback" (include "orchestration.RedirectURI" .) | quote }}
         authenticationRefreshInterval: {{ .Values.orchestration.security.authentication.authenticationRefreshInterval | quote }}

@@ -438,6 +438,32 @@ func (s *configMapSpringTemplateTest) TestDifferentValuesInputs() {
 					"Orchestration OIDC secret should be present when orchestration uses OIDC auth")
 			},
 		}, {
+			Name:                 "TestOrchestrationClientRedirectUrisIncludePostLogout",
+			HelmOptionsExtraArgs: map[string][]string{"install": {"--debug"}},
+			Values: map[string]string{
+				"identity.enabled":                      "true",
+				"global.identity.auth.enabled":          "true",
+				"global.security.authentication.method": "oidc",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				var configmap corev1.ConfigMap
+				helm.UnmarshalK8SYaml(t, output, &configmap)
+
+				var application struct {
+					Identity struct {
+						ComponentPresets map[string]struct {
+							Applications []struct {
+								RedirectURIs []string `yaml:"redirect-uris"`
+							} `yaml:"applications"`
+						} `yaml:"component-presets"`
+					} `yaml:"identity"`
+				}
+				s.Require().NoError(yaml.Unmarshal([]byte(configmap.Data["application.yaml"]), &application))
+				applications := application.Identity.ComponentPresets["orchestration"].Applications
+				s.Require().Len(applications, 1)
+				s.Require().Equal([]string{"/login/oauth2/code/orchestration", "/sso-callback", "/post-logout"}, applications[0].RedirectURIs)
+			},
+		}, {
 			// Test that firstUser gets Orchestration role only when orchestration uses OIDC
 			Name:                 "TestFirstUserRolesExcludeOrchestrationWhenBasicAuth",
 			HelmOptionsExtraArgs: map[string][]string{"install": {"--debug"}},
