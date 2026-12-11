@@ -184,7 +184,7 @@ runs:
         path: ${{ env.VAULT_JWT_PATH }}
         role: ${{ env.VAULT_JWT_ROLE }}
         jwt_audience: ${{ env.VAULT_JWT_AUDIENCE }}
-        secrets: |
+        secrets: ${{ inputs.vault-secret-mapping }}
         export_env: true
 
     - name: CI Setup - Generate Secret manifest from Vault mapping
