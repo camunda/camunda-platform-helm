@@ -89,13 +89,47 @@ func (s *TopologyAudienceTest) TestAudienceEqualToOwnClientId() {
 			},
 		},
 		{
-			Name:        "KeycloakRejectsAudienceEqualToOwnClientId",
+			Name:        "KeycloakRejectsClusterComponentAudienceEqualToOwnClientId",
 			ValuesFiles: []string{filepath.Join("testdata", "hub-keycloak.yaml")},
 			Values: map[string]string{
 				"global.topology.clusters[0].components.orchestration.audience": "orchestration-east",
 			},
 			Expected: map[string]string{
-				"ERROR": `duplicate topology client or audience id "orchestration-east"`,
+				"ERROR": `global.topology.clusters[east].components.orchestration uses "orchestration-east" as both clientId and audience`,
+			},
+		},
+		{
+			Name:        "KeycloakRejectsPhysicalTenantOptimizeAudienceEqualToOwnClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-physical-tenants.yaml")},
+			Values: map[string]string{
+				"global.topology.clusters[0].physicalTenants[0].components.optimize.audience": "optimize-east-ta",
+			},
+			Expected: map[string]string{
+				"ERROR": `global.topology.clusters[east].physicalTenants[tenanta].components.optimize uses "optimize-east-ta" as both clientId and audience`,
+			},
+		},
+		{
+			Name:        "KeycloakRejectsLegacyOrchestrationAudienceEqualToOwnClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-keycloak.yaml")},
+			Values: map[string]string{
+				"global.identity.auth.orchestration.alwaysRegister":   "true",
+				"orchestration.security.authentication.oidc.clientId": "legacy-orchestration",
+				"orchestration.security.authentication.oidc.audience": "legacy-orchestration",
+			},
+			Expected: map[string]string{
+				"ERROR": `global.identity.auth.orchestration.alwaysRegister registers "legacy-orchestration" as both the Orchestration clientId and audience`,
+			},
+		},
+		{
+			Name:        "KeycloakRejectsLegacyOptimizeAudienceEqualToOwnClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-keycloak.yaml")},
+			Values: map[string]string{
+				"global.identity.auth.optimize.alwaysRegister":   "true",
+				"optimize.security.authentication.oidc.clientId": "legacy-optimize",
+				"optimize.security.authentication.oidc.audience": "legacy-optimize",
+			},
+			Expected: map[string]string{
+				"ERROR": `global.identity.auth.optimize.alwaysRegister registers "legacy-optimize" as both the Optimize clientId and audience`,
 			},
 		},
 	}

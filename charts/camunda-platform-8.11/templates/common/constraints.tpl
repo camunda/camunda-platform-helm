@@ -231,11 +231,17 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
   {{- end }}
   {{- if .Values.global.identity.auth.optimize.alwaysRegister }}
     {{- $pair := list (include "optimize.authClientId" .) (include "camundaPlatform.authAudienceOptimize" .) }}
-    {{- $legacyIds = concat $legacyIds (ternary $pair (uniq $pair) $isKeycloak) }}
+    {{- if and $isKeycloak (eq (first $pair) (last $pair)) }}
+      {{- fail (printf "[camunda][error] global.identity.auth.optimize.alwaysRegister registers %q as both the Optimize clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." (first $pair)) }}
+    {{- end }}
+    {{- $legacyIds = concat $legacyIds (uniq $pair) }}
   {{- end }}
   {{- if .Values.global.identity.auth.orchestration.alwaysRegister }}
     {{- $pair := list (include "orchestration.authClientId" .) (include "orchestration.authAudience" .) }}
-    {{- $legacyIds = concat $legacyIds (ternary $pair (uniq $pair) $isKeycloak) }}
+    {{- if and $isKeycloak (eq (first $pair) (last $pair)) }}
+      {{- fail (printf "[camunda][error] global.identity.auth.orchestration.alwaysRegister registers %q as both the Orchestration clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." (first $pair)) }}
+    {{- end }}
+    {{- $legacyIds = concat $legacyIds (uniq $pair) }}
   {{- end }}
   {{- range $legacyId := $legacyIds }}
     {{- if hasKey $seenIds $legacyId }}
@@ -267,8 +273,10 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if and (ne $componentName "connectors") (or (empty $component.audience) (empty $component.redirectUrl)) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s requires audience and redirectUrl when enabled." $cluster.id $componentName) }}
         {{- end }}
-        {{- $ids := compact (list $component.clientId $component.audience) }}
-        {{- range $id := ternary $ids (uniq $ids) $isKeycloak }}
+        {{- if and $isKeycloak (eq $component.clientId ($component.audience | default "")) }}
+          {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s uses %q as both clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." $cluster.id $componentName $component.clientId) }}
+        {{- end }}
+        {{- range $id := uniq (compact (list $component.clientId $component.audience)) }}
           {{- if hasKey $seenIds $id }}
             {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
@@ -308,8 +316,10 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if or (empty $tenantOptimize.clientId) (empty $tenantOptimize.audience) (empty $tenantOptimize.redirectUrl) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].physicalTenants[%s].components.optimize requires clientId, audience, and redirectUrl when enabled." $cluster.id $tenant.id) }}
         {{- end }}
-        {{- $ids := list $tenantOptimize.clientId $tenantOptimize.audience }}
-        {{- range $id := ternary $ids (uniq $ids) $isKeycloak }}
+        {{- if and $isKeycloak (eq $tenantOptimize.clientId $tenantOptimize.audience) }}
+          {{- fail (printf "[camunda][error] global.topology.clusters[%s].physicalTenants[%s].components.optimize uses %q as both clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." $cluster.id $tenant.id $tenantOptimize.clientId) }}
+        {{- end }}
+        {{- range $id := uniq (list $tenantOptimize.clientId $tenantOptimize.audience) }}
           {{- if hasKey $seenIds $id }}
             {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
