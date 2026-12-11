@@ -1,0 +1,147 @@
+# QA OIDC auth configuration for 8.8 (Entra ID)
+# Layer 2: Auth method - External OIDC provider (Microsoft Entra) for QA
+# Expects: base.yaml + base-qa.yaml to be applied alongside this file
+
+global:
+  annotations:
+    keycloak-token-url: "https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/oauth2/v2.0/token"
+  security:
+    authentication:
+      method: oidc
+  identity:
+    auth:
+      enabled: true
+      issuer: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/v2.0
+      issuerBackendUrl: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/v2.0
+      tokenUrl: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/oauth2/v2.0/token
+      authUrl: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/oauth2/v2.0/authorize
+      jwksUrl: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/discovery/v2.0/keys
+      publicIssuerUrl: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/v2.0
+      type: "MICROSOFT"
+      identity:
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        # this existingSecret must be a string literal
+        secret:
+          existingSecret: entra-login-app-credentials
+          existingSecretKey: client-secret
+        initialClaimValue: ""
+        redirectUrl: "https://{{ .Values.global.ingress.host }}{{ .Values.identity.contextPath }}"
+      optimize:
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        secret:
+          existingSecret: entra-login-app-credentials
+          existingSecretKey: client-secret
+        redirectUrl: "https://{{ .Values.global.ingress.host }}{{ .Values.optimize.contextPath }}"
+      webModeler:
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        clientApiAudience: $ENTRA_APP_CLIENT_ID
+        publicApiAudience: $ENTRA_APP_CLIENT_ID
+        redirectUrl: "https://{{ .Values.global.ingress.host }}{{ .Values.webModeler.contextPath }}"
+      console:
+        wellKnown: https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        secret:
+          existingSecret: entra-login-app-credentials
+          existingSecretKey: client-secret
+        tokenScope: $ENTRA_APP_CLIENT_ID/.default
+        redirectUrl: "https://{{ .Values.global.ingress.host }}{{ .Values.console.contextPath }}"
+
+identityPostgresql:
+  enabled: true
+  auth:
+    existingSecret: "integration-test-credentials"
+    secretKeys:
+      adminPasswordKey: identity-keycloak-postgresql-admin-password
+      userPasswordKey: identity-keycloak-postgresql-user-password
+
+identityKeycloak:
+  enabled: false
+
+orchestration:
+  security:
+    authentication:
+      unprotectedApi: false
+      oidc:
+        redirectUrl: "https://{{ .Values.global.ingress.host }}{{ .Values.orchestration.contextPath }}"
+        usernameClaim: oid
+        clientIdClaim: azp
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        backwardsCompatibleAudiences:
+          - operate-api
+          - tasklist-api
+          - zeebe-api
+        groupsClaim: ""
+        secret:
+          existingSecret: entra-login-app-credentials
+          existingSecretKey: client-secret
+    authorizations:
+      enabled: true
+    initialization:
+      defaultRoles:
+        admin:
+          users:
+            - $ENTRA_USER_OBJECT_ID
+          clients:
+            - $ENTRA_PARENT_CLIENT_ID
+  env:
+    - name: CAMUNDA_DATABASE_SCHEMAMANAGER_VERSIONCHECKRESTRICTIONENABLED
+      value: "false"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_0_MAPPINGRULEID
+      value: "venom-client-mapping-rule"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_0_CLAIMNAME
+      value: "azp"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_0_CLAIMVALUE
+      value: "$VENOM_CLIENT_ID"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_1_MAPPINGRULEID
+      value: "connectors-client-mapping-rule"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_1_CLAIMNAME
+      value: "azp"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_MAPPINGRULES_1_CLAIMVALUE
+      value: "$ENTRA_APP_CLIENT_ID"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_ADMIN_MAPPINGRULES_0
+      value: "venom-client-mapping-rule"
+    - name: CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_ADMIN_MAPPINGRULES_1
+      value: "connectors-client-mapping-rule"
+
+connectors:
+  security:
+    authentication:
+      oidc:
+        clientId: $ENTRA_APP_CLIENT_ID
+        audience: $ENTRA_APP_CLIENT_ID
+        clientApiAudience: $ENTRA_APP_CLIENT_ID
+        secret:
+          existingSecret: entra-login-app-credentials
+          existingSecretKey: client-secret
+        tokenScope: $ENTRA_APP_CLIENT_ID/.default
+
+console:
+  env:
+    - name: CAMUNDA_IDENTITY_JWKS_URL
+      value: https://login.microsoftonline.com/$ENTRA_APP_DIRECTORY_ID/discovery/v2.0/keys
+
+identity:
+  env:
+    - name: IDENTITY_MAPPINGRULES_0_NAME
+      value: "QA E2E component access"
+    - name: IDENTITY_MAPPINGRULES_0_CLAIMNAME
+      value: "tid"
+    - name: IDENTITY_MAPPINGRULES_0_CLAIMVALUE
+      value: "$ENTRA_APP_DIRECTORY_ID"
+    - name: IDENTITY_MAPPINGRULES_0_OPERATOR
+      value: "EQUALS"
+    - name: IDENTITY_MAPPINGRULES_0_RULETYPE
+      value: "ROLE"
+    - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_0
+      value: "ManagementIdentity"
+    - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_1
+      value: "Web Modeler"
+    - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_2
+      value: "Web Modeler Admin"
+    - name: IDENTITY_MAPPINGRULES_0_APPLIEDROLENAMES_3
+      value: "Optimize"
