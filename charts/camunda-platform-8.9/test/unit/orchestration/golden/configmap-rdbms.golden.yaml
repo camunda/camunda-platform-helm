@@ -96,7 +96,7 @@ data:
               processing: "2GB"
               replication: "1GB"
         secondary-storage:
-          autoconfigure-camunda-exporter: false
+          autoconfigure-camunda-exporter: true
           type: "rdbms"
           rdbms:
             aws-enabled: true
