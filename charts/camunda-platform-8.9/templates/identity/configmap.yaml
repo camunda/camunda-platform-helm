@@ -142,6 +142,7 @@ data:
               redirect-uris:
                 - "/login/oauth2/code/orchestration"
                 - "/sso-callback"
+                - "/post-logout"
           apis:
             - name: "Orchestration API"
               audience: {{ include "orchestration.authAudience" . | quote }}
