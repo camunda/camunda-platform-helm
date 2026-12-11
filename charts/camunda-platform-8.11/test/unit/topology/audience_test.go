@@ -137,6 +137,48 @@ func (s *TopologyAudienceTest) TestAudienceEqualToOwnClientId() {
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
 
+func (s *TopologyAudienceTest) TestMicrosoftRejectsCrossEntityCollisions() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name:        "ClusterAudienceEqualToOtherClusterClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-generic.yaml")},
+			Values: map[string]string{
+				"global.identity.auth.type":                                     "MICROSOFT",
+				"global.topology.clusters[1].components.orchestration.audience": "orchestration-east",
+			},
+			Expected: map[string]string{
+				"ERROR": `duplicate topology client or audience id "orchestration-east"`,
+			},
+		},
+		{
+			Name:        "PhysicalTenantOptimizeAudienceEqualToClusterClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-physical-tenants.yaml")},
+			Values: map[string]string{
+				"global.identity.auth.type": "MICROSOFT",
+				"global.topology.clusters[0].physicalTenants[0].components.optimize.audience": "optimize-east",
+			},
+			Expected: map[string]string{
+				"ERROR": `duplicate topology client or audience id "optimize-east"`,
+			},
+		},
+		{
+			Name:        "LegacyRegistrationEqualToTopologyClientId",
+			ValuesFiles: []string{filepath.Join("testdata", "hub-generic.yaml")},
+			Values: map[string]string{
+				"global.identity.auth.type":                           "MICROSOFT",
+				"global.identity.auth.orchestration.alwaysRegister":   "true",
+				"orchestration.security.authentication.oidc.clientId": "orchestration-east",
+				"orchestration.security.authentication.oidc.audience": "orchestration-east",
+			},
+			Expected: map[string]string{
+				"ERROR": `duplicate topology client or audience id "orchestration-east"`,
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
+
 func (s *TopologyAudienceTest) requirePresetAudiences(preset string, audiences ...string) func(*testing.T, string, error) {
 	return func(t *testing.T, output string, err error) {
 		s.Require().NoError(err)
