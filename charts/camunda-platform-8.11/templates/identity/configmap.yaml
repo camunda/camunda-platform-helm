@@ -86,6 +86,7 @@ data:
                 {{- else }}
                 - "/login/oauth2/code/orchestration"
                 - "/sso-callback"
+                - "/post-logout"
                 {{- $physicalTenants := dig "physicalTenants" list $cluster }}
                 {{- if $physicalTenants }}
                 {{- $tenantIds := list "default" }}
@@ -94,6 +95,7 @@ data:
                 {{- end }}
                 {{- range $tenantId := $tenantIds | uniq }}
                 - {{ printf "/physical-tenants/%s/sso-callback" $tenantId | quote }}
+                - {{ printf "/physical-tenants/%s/post-logout" $tenantId | quote }}
                 {{- end }}
                 {{- end }}
                 {{- end }}
@@ -328,6 +330,7 @@ data:
               redirect-uris:
                 - "/login/oauth2/code/orchestration"
                 - "/sso-callback"
+                - "/post-logout"
           apis:
             - name: "Orchestration API"
               audience: {{ include "orchestration.authAudience" . | quote }}
