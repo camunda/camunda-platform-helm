@@ -74,6 +74,13 @@ spec:
             seLinuxOptions: {}
             seccompProfile:
               type: RuntimeDefault
+          resources:
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+            requests:
+              cpu: 1000m
+              memory: 2Gi
           command:
             - /bin/bash
           args:
