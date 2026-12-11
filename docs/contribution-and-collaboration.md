@@ -158,10 +158,10 @@ To have a smooth contribution experience, before working on a new PR make sure t
 
 The Helm version is set in the [`.tool-versions`](https://github.com/camunda/camunda-platform-helm/blob/main/.tool-versions) file, so you can use the [asdf version manager](https://github.com/asdf-vm/asdf) to install Helm locally or just install the same version manually.
 
-To install the Helm version that's used in this repo using asdf, in the repo root, run:
+To install the Helm version that's used in this repo, in the repo root, run the following. It installs the tools of `.tool-versions` without asdf into `~/.camunda-tools/bin`, which must come first on your `PATH`:
 
 ```bash
-make tools.asdf-install
+make tools.install
 ```
 
 ---

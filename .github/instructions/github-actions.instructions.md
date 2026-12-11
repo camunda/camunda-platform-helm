@@ -330,7 +330,6 @@ After installing Go tools, reshim asdf if using custom Go binaries:
 - name: Install license tool
   run: |
     make go.addlicense-install
-    asdf reshim golang
 ```
 
 ### 7. Concurrency for PR Workflows
