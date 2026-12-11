@@ -229,9 +229,13 @@ func TestHubTopologyOrchestrationClientAllowsEveryPhysicalTenantCallback(t *test
 	require.Regexp(t, `id: "orchestration-east"(?s).*?root-url: "https://east.example.com/orchestration"\s*\n\s*redirect-uris:\s*\n`+
 		`\s*- "/login/oauth2/code/orchestration"\s*\n`+
 		`\s*- "/sso-callback"\s*\n`+
+		`\s*- "/post-logout"\s*\n`+
 		`\s*- "/physical-tenants/default/sso-callback"\s*\n`+
+		`\s*- "/physical-tenants/default/post-logout"\s*\n`+
 		`\s*- "/physical-tenants/tenanta/sso-callback"\s*\n`+
-		`\s*- "/physical-tenants/tenantb/sso-callback"\s*\n`, output)
+		`\s*- "/physical-tenants/tenanta/post-logout"\s*\n`+
+		`\s*- "/physical-tenants/tenantb/sso-callback"\s*\n`+
+		`\s*- "/physical-tenants/tenantb/post-logout"\s*\n`, output)
 }
 
 func TestHubTopologyOrchestrationClientListsAnExplicitDefaultTenantOnce(t *testing.T) {
@@ -242,6 +246,7 @@ func TestHubTopologyOrchestrationClientListsAnExplicitDefaultTenantOnce(t *testi
 	output := helm.RenderTemplate(t, options, chartPath(t), "camunda", []string{"templates/identity/configmap.yaml"})
 
 	require.Equal(t, 1, strings.Count(output, `"/physical-tenants/default/sso-callback"`))
+	require.Equal(t, 1, strings.Count(output, `"/physical-tenants/default/post-logout"`))
 }
 
 func TestHubTopologyPerTenantOptimizeRoleFallsBackToSharedRole(t *testing.T) {
