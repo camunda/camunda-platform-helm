@@ -248,7 +248,7 @@ go.license-verify:
 #########################################################
 
 # Pinned commit of camunda/infraex-common-config, which holds the tool installer.
-TOOLS_INSTALLER_REF ?= f85bd911ad21e1b699f1ab2ecae1a6b9b466d400
+TOOLS_INSTALLER_REF ?= f1d3157ec07445a380eb6894f055c7f57df87580
 
 # Install the tools of .tool-versions from their vendors' release pages, without asdf.
 # The tools go to ~/.camunda-tools/bin: add that folder to PATH.
