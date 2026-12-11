@@ -117,7 +117,10 @@ The following constraints are normative:
    Authentication values in the workload release MUST match the corresponding Hub cluster record.
 7. **OIDC topology.** Hub topology connections represented in Camunda Hub MUST use OIDC bearer
    tokens. Client IDs, audiences, role names, and generated Hub cluster IDs MUST be unique across
-   built-in, legacy, custom, and topology-managed resources.
+   built-in, legacy, custom, and topology-managed resources. When the identity provider is not
+   Keycloak, a component MAY use its own client ID as its audience; Microsoft Entra ID issues the
+   client ID as the audience. With Keycloak, Management Identity creates the client and the audience
+   as separate Keycloak clients, so they MUST differ.
 8. **Namespace independence.** Generated service endpoints MAY use same-Kubernetes-cluster DNS
    defaults. Operators MUST be able to override every endpoint needed when those defaults are not
    routable. The topology contract describes release relationships, not a requirement to use specific
@@ -227,3 +230,4 @@ and is not defined by this ADR.
 - 2026-09-22 — [#7012](https://github.com/camunda/camunda-platform-helm/pull/7012) — Backport the `orchestration` role to charts 8.7, 8.8, and 8.9 (was ADR 0098).
 - 2026-10-06 — [#7476](https://github.com/camunda/camunda-platform-helm/pull/7476) — Rename "Hub plane" to "management plane" to match the docs glossary.
 - 2026-10-13 — [#7545](https://github.com/camunda/camunda-platform-helm/pull/7545) — Point the removal timing of existing values to the deprecation policy.
+- 2026-12-11 — [#8158](https://github.com/camunda/camunda-platform-helm/pull/8158) — Allow a component's own client ID as its audience when the identity provider is not Keycloak.
