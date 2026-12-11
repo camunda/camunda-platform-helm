@@ -192,7 +192,7 @@ jobs:
       # merge_group), so push/schedule/dispatch runs still execute the full matrix.
       - name: Install ORAS for runner image resolution
         if: steps.resolve-pr-sha.outputs.pr-head-sha != '' && steps.resolve-e2e-suite.outputs.version != ''
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
 
       - name: Setup Go for cache annotation
         if: steps.resolve-pr-sha.outputs.pr-head-sha != '' && steps.resolve-e2e-suite.outputs.version != ''
@@ -264,7 +264,7 @@ jobs:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
       - name: Run bats
         run: bats test/scripts/*.bats
       - name: Observe build status

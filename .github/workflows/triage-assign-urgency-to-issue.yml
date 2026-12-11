@@ -110,7 +110,7 @@ jobs:
           repository: camunda/camunda-platform-helm
           ref: ${{ github.repository == 'camunda/camunda-platform-helm' && github.sha || 'main' }}
           persist-credentials: false
-      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
       - name: Import Vault secrets
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         id: vault-secrets
@@ -690,7 +690,7 @@ jobs:
           repository: camunda/camunda-platform-helm
           ref: ${{ github.repository == 'camunda/camunda-platform-helm' && github.sha || 'main' }}
           persist-credentials: false
-      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
       - name: Import Vault secrets
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         id: vault-secrets

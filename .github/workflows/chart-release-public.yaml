@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
 
       - name: Install tools for tooling
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
 
       - name: Build release-tools
         run: cd scripts/release-tools && go build -o /tmp/release-tools .
@@ -467,7 +467,7 @@ jobs:
           token: ${{ steps.generate-github-token.outputs.token }}
 
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
 
       - name: Build release-tools
         run: cd scripts/release-tools && go build -o /tmp/release-tools .
