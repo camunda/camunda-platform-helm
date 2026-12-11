@@ -255,7 +255,8 @@ TOOLS_INSTALLER_REF ?= a1c9e88bc41e16781455ed24f4f5f25b81f21306
 .PHONY: tools.install
 tools.install:
 	@dir="$${CAMUNDA_TOOLS_DIR:-$$HOME/.camunda-tools}/installer-$(TOOLS_INSTALLER_REF)"; \
-	if [ ! -d "$$dir" ]; then \
+	if [ ! -x "$$dir/tooling/install-tools.sh" ]; then \
+		rm -rf "$$dir"; \
 		mkdir -p "$$dir"; \
 		curl -fsSL "https://github.com/camunda/infraex-common-config/archive/$(TOOLS_INSTALLER_REF).tar.gz" | tar -xz --strip-components=1 -C "$$dir"; \
 	fi; \
