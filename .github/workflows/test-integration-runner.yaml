@@ -498,14 +498,20 @@ jobs:
           DISTRO_CI_DOCKER_PASSWORD_DOCKERHUB: ${{ secrets.DISTRO_CI_DOCKER_PASSWORD_DOCKERHUB }}
 
       - name: CI Setup - Start GitHub deployment
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
         id: deployment
         continue-on-error: true # Deployment status is cosmetic; don't fail the job if the API 404s (e.g. merge queue refs).
-        with:
-          step: start
-          token: ${{ steps.setup.outputs.cluster-auth-token }}
-          env: ${{ steps.setup.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.setup.outputs.cluster-auth-token }}
+          DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
+          DEPLOYMENT_REF: ${{ inputs.caller-git-ref }}
+        run: |
+          set -euo pipefail
+          deployment_id="$(jq -n --arg ref "$DEPLOYMENT_REF" --arg env "$DEPLOYMENT_ENV" \
+            '{ref: $ref, environment: $env, auto_merge: false, transient_environment: true, required_contexts: []}' \
+            | gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq .id)"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${deployment_id}/statuses" \
+            -f state=in_progress -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks"
+          echo "deployment_id=${deployment_id}" >> "$GITHUB_OUTPUT"
 
       - name: Cluster Setup - Configure the namespace
         run: |
@@ -792,15 +798,20 @@ jobs:
       - name: CI Setup - Update GitHub deployment status
         if: inputs.flow == 'install'
         continue-on-error: true # Deployment status is cosmetic; don't fail the job if the API 404s (e.g. merge queue refs).
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
-        with:
-          step: finish
-          token: ${{ steps.setup.outputs.cluster-auth-token }}
-          status: ${{ job.status }}
-          deployment_id: ${{ steps.deployment.outputs.deployment_id }}
-          env_url: https://${{ steps.setup.outputs.ingress-host }}
-          env: ${{ steps.setup.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.setup.outputs.cluster-auth-token }}
+          JOB_STATUS: ${{ job.status }}
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
+          ENV_URL: https://${{ steps.setup.outputs.ingress-host }}
+        run: |
+          set -euo pipefail
+          state="$JOB_STATUS"
+          [ "$state" = "cancelled" ] && state=inactive
+          env_url=""
+          [ "$state" = "success" ] && env_url="$ENV_URL"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${DEPLOYMENT_ID}/statuses" \
+            -f state="$state" -f environment_url="$env_url" -F auto_inactive=false \
+            -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks"
 
       - name: Calculate Playwright sharding matrix
         id: calc-playwright-matrix
@@ -2082,12 +2093,19 @@ jobs:
       - name: CI Cleanup - Cleanup GitHub deployment
         if: always() && (env.CI_DEPLOYMENT_TTL == '' || inputs.distro-type != 'kubernetes')
         continue-on-error: true # We don't want to fail if the deployment is not found.
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
-        with:
-          step: delete-env
-          token: ${{ steps.cluster-auth.outputs.token }}
-          env: ${{ steps.vars.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.cluster-auth.outputs.token }}
+          DEPLOYMENT_ENV: ${{ steps.vars.outputs.identifier }}
+        run: |
+          set -euo pipefail
+          for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=${DEPLOYMENT_ENV}&per_page=100" --jq '.[].id'); do
+            latest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')"
+            if [ "$latest" != "inactive" ]; then
+              gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=inactive
+            fi
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/deployments/${id}"
+          done
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/environments/${DEPLOYMENT_ENV}"
 
       - name: CI Cleanup - Delete venom Entra app registration
         if: always() && (inputs.auth == 'oidc' || inputs.scenario == 'oidc' || inputs.test-identity == 'oidc')

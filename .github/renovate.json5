@@ -450,6 +450,17 @@
       ],
       versioningTemplate: 'semver',
     },
+    {
+      // Binaries installed by plain `run:` steps instead of third-party actions.
+      customType: 'regex',
+      fileMatch: [
+        '^\\.github/(workflows|actions/[^/]+)/.*\\.ya?ml$',
+      ],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)(?: extractVersion=(?<extractVersion>[^\\s]+))?\\s*\\n\\s*[A-Z_]+_VERSION: (?<currentValue>[^\\s]+)',
+        '# renovate: datasource=(?<datasource>[^\\s]+) depName=(?<depName>[^\\s]+)\\s*\\n\\s*pip install [^=\\s]+==(?<currentValue>\\S+)',
+      ],
+    },
     // Keep repository, tag, and digest adjacent so a digest-less image block
     // cannot consume the digest from the next component.
     {

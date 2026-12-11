@@ -66,11 +66,9 @@ jobs:
               steps.merge-queue.outputs.queue-state != 'NOT_IN_QUEUE' &&
               steps.merge-queue.outputs.queue-state != 'UNKNOWN' }}
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: section
                 text:
@@ -78,7 +76,8 @@ jobs:
                   text: |
                     :hourglass_flowing_sand: *Helm Chart ${{ inputs.chart-version }}* was published; its release-please PR was still in the merge queue (state: `${{ steps.merge-queue.outputs.queue-state }}`, position: `${{ steps.merge-queue.outputs.queue-position }}`) when the 120-minute monitor window ended. It should merge on its own — verify it landed so `main` syncs with the released artifact.
                     <${{ github.server_url }}/${{ github.repository }}/pull/${{ inputs.pr-number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
       - name: Alert if release-please PR did not merge
         if: >-
           ${{ steps.merge-queue.outputs.result != 'merged' &&
@@ -86,11 +85,9 @@ jobs:
                steps.merge-queue.outputs.queue-state == 'NOT_IN_QUEUE' ||
                steps.merge-queue.outputs.queue-state == 'UNKNOWN') }}
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: section
                 text:
@@ -100,7 +97,8 @@ jobs:
                     *Helm Chart ${{ inputs.chart-version }}* was published, but its release-please PR did *not* merge (result: `${{ steps.merge-queue.outputs.result || 'unknown' }}`, last queue state: `${{ steps.merge-queue.outputs.queue-state || 'unknown' }}`).
                     Please merge it so `main` syncs with the released artifact.
                     <${{ github.server_url }}/${{ github.repository }}/pull/${{ inputs.pr-number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
       - name: Import build status secrets
         id: build-status-secrets
         if: always()

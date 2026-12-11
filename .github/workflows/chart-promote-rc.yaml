@@ -497,11 +497,9 @@ jobs:
           exportEnv: false
       - name: Send Slack notification
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: header
                 text:
@@ -518,3 +516,5 @@ jobs:
                     *Dev tag:* ${{ inputs.dev-tag }}
 
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View failed workflow>
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"

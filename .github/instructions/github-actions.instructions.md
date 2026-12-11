@@ -19,6 +19,13 @@ automated workflow steps follow Conventional Commits with the `chore(ci):` type.
 ## Critical Rules
 
 ### NEVER
+- **NEVER** use a third-party action. `uses:` accepts only `actions/*`, `github/*`, `camunda/*` and
+  local `./` paths. Replace any other action, in this order: an existing `camunda/*` composite, an
+  official `actions/*` equivalent, then a plain `run:` step that uses `gh`, `git` or the tool CLI.
+  Pin the tool version, verify its checksum, and let Renovate track it with a
+  `# renovate: datasource=... depName=...` comment above a `*_VERSION` env var. Current exceptions
+  (no safe replacement yet): `hashicorp/vault-action`, `google-github-actions/*`,
+  `ossf/scorecard-action`.
 - **NEVER** use a mutable action tag (e.g., `actions/checkout@v4`) — always pin to a full commit
   SHA with a `# vX.Y.Z` comment.
 - **NEVER** store secrets in workflow files, environment variables in plain text, or repository

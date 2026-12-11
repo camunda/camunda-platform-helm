@@ -105,9 +105,16 @@ jobs:
         run: |
           rm -rf main
           find .
-      - uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
-        with:
-          message: "chore: update camunda-platform public files"
+      - name: Commit and push public files
+        run: |
+          git add .
+          if git diff --cached --quiet; then
+            echo "No public file changes."
+          else
+            git -c user.name="$GITHUB_ACTOR" -c user.email="$GITHUB_ACTOR@users.noreply.github.com" \
+              commit -m "chore: update camunda-platform public files"
+            git push origin HEAD
+          fi
 
       - name: Import build status secrets
         id: build-status-secrets

@@ -91,7 +91,16 @@ jobs:
         run: cd scripts/release-tools && go build -o /tmp/release-tools .
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        env:
+          # renovate: datasource=github-releases depName=sigstore/cosign extractVersion=^v(?<version>.+)$
+          COSIGN_VERSION: 3.1.6
+        run: |
+          set -euo pipefail
+          base="https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}"
+          curl -fsSLo "$RUNNER_TEMP/cosign-linux-amd64" "${base}/cosign-linux-amd64"
+          (cd "$RUNNER_TEMP" && curl -fsSL "${base}/cosign_checksums.txt" | grep ' cosign-linux-amd64$' | sha256sum -c -)
+          install -D "$RUNNER_TEMP/cosign-linux-amd64" "$HOME/.local/bin/cosign"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Configure Git
         run: |
@@ -686,11 +695,9 @@ jobs:
       - name: Notify Slack of release completion
         if: steps.auto-merge.outputs.enabled == 'true'
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: section
                 text:
@@ -698,7 +705,8 @@ jobs:
                   text: |
                     :white_check_mark: *Helm Chart ${{ needs.release.outputs.version }}* released and auto-merge enabled for the release-please PR.
                     <${{ github.server_url }}/${{ github.repository }}/pull/${{ steps.mark-published.outputs.pr_number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
       # Every skip path above (PR changed, rebase targets another version, stamp failed)
       # exits 0. Without this alert the published release's PR stays open silently and
       # the next dev build fails on "chart version ... is already released".
@@ -709,11 +717,9 @@ jobs:
           ${{ !cancelled() && steps.auto-merge.outputs.enabled != 'true' &&
               (steps.release-pr.outcome != 'success' || steps.release-pr.outputs.pr_number != '') }}
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: section
                 text:
@@ -722,15 +728,14 @@ jobs:
                     <!subteam^S0CEY294VGC> :rotating_light:
                     *Helm Chart ${{ needs.release.outputs.version }}* was published, but auto-merge was *not* enabled for its release-please PR. Check the workflow log first: confirm the PR targets this version and that the release date stamp succeeded (re-run the job if not). Then label the PR `autorelease: published`, approve and merge it. Until it merges, the next dev build of this chart fails.
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
       - name: Alert if the merge-queue shepherd did not start
         if: ${{ !cancelled() && steps.start-shepherd.outcome == 'failure' }}
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: section
                 text:
@@ -739,7 +744,8 @@ jobs:
                     <!subteam^S0CEY294VGC> :rotating_light:
                     *Helm Chart ${{ needs.release.outputs.version }}* was published and auto-merge is enabled for its release-please PR, but `chart-release-pr-merge.yaml` did not start. Nothing re-queues the PR after a merge-queue eviction. Run that workflow with `pr-number: ${{ steps.mark-published.outputs.pr_number }}` and `chart-version: ${{ needs.release.outputs.version }}`.
                     <${{ github.server_url }}/${{ github.repository }}/pull/${{ steps.mark-published.outputs.pr_number }}|View PR> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
   notify-on-failure:
     name: Notify on Failure
     needs: [release, post-release]
@@ -762,11 +768,9 @@ jobs:
           exportEnv: false
       - name: Send Slack notification
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: header
                 text:
@@ -783,3 +787,5 @@ jobs:
                     *RC tag:* ${{ inputs.rc-tag }}
 
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View failed workflow>
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"

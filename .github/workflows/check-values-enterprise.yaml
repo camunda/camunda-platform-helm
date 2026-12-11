@@ -57,11 +57,11 @@ jobs:
             secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD;
 
       - name: Login to Camunda registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: registry.camunda.cloud
-          username: ${{ steps.secrets.outputs.HARBOR_REGISTRY_USER }}
-          password: ${{ steps.secrets.outputs.HARBOR_REGISTRY_PASSWORD }}
+        env:
+          REGISTRY_HOST: registry.camunda.cloud
+          REGISTRY_USER: ${{ steps.secrets.outputs.HARBOR_REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_REGISTRY_PASSWORD }}
+        run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USER" --password-stdin
 
       - name: Run validation
         run: |

@@ -30,10 +30,14 @@ jobs:
     - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+    - name: Install tools
+      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+
     - name: Validate renovate config syntax
-      uses: docker://renovate/renovate:latest@sha256:fee4fdbe137e25cfaa5f4a53f6be4869afae9fd6e32dc94c8855554d8f020f89
-      with:
-        args: renovate-config-validator
+      run: |
+        # renovate: datasource=npm depName=renovate
+        npm install -g renovate@45.28.5
+        renovate-config-validator
 
     - name: Observe build status
       if: always()

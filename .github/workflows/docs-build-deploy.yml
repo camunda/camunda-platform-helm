@@ -75,17 +75,27 @@ jobs:
           permission-contents: write
 
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
-        with:
-          github_token: ${{ steps.generate-github-token.outputs.token }}
-          publish_dir: ./helm-docs-site/build
-          # Place Docusaurus output under camunda-platform-helm/ on gh-pages,
-          # keeping the Helm chart index at the root untouched.
-          destination_dir: camunda-platform-helm
-          # Preserve existing files (index.yaml, values/, version-matrix/, etc.)
-          keep_files: true
-          # Allow Jekyll to run so README.md at the gh-pages root is rendered as HTML.
-          enable_jekyll: true
+        env:
+          GH_PAGES_TOKEN: ${{ steps.generate-github-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
+          cd "$RUNNER_TEMP/gh-pages"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p camunda-platform-helm
+          rsync -a "$GITHUB_WORKSPACE/helm-docs-site/build/" camunda-platform-helm/
+          git add .
+          if git diff --cached --quiet; then
+            echo "Nothing to deploy."
+            exit 0
+          fi
+          git commit -m "deploy: ${GITHUB_SHA}"
+          for _ in 1 2 3; do
+            git push origin HEAD:gh-pages && exit 0
+            git pull --rebase origin gh-pages
+          done
+          exit 1
 
       - name: Observe build status
         if: always()

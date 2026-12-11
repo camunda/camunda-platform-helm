@@ -86,11 +86,11 @@ jobs:
         service-account: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
     - name: Authenticate to OpenShift
       if: matrix.distro.platform == 'rosa'
-      uses: redhat-actions/oc-login@2a1614bc977c054c8786c8e35fc9534bd0ddc156 # v2
-      with:
-        openshift_server_url: ${{ secrets[matrix.distro.secret.server-url] }}
-        openshift_username: ${{ secrets[matrix.distro.secret.username] }}
-        openshift_password: ${{ secrets[matrix.distro.secret.password] }}
+      env:
+        OPENSHIFT_SERVER_URL: ${{ secrets[matrix.distro.secret.server-url] }}
+        OPENSHIFT_USERNAME: ${{ secrets[matrix.distro.secret.username] }}
+        OPENSHIFT_PASSWORD: ${{ secrets[matrix.distro.secret.password] }}
+      run: oc login "$OPENSHIFT_SERVER_URL" --username "$OPENSHIFT_USERNAME" --password "$OPENSHIFT_PASSWORD"
     - name: Delete Namespace on ${{ matrix.distro.name }}
       run: |
         kubectl delete ns --ignore-not-found=true \

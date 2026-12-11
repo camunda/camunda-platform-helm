@@ -81,8 +81,11 @@ jobs:
       - name: Add helm repos
         run: |
           make helm.repos-add
-      - name: Set up chart-testing
-        uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+      - name: Install yamale for chart-testing
+        run: |
+          # renovate: datasource=pypi depName=yamale
+          pip install yamale==6.0.0
+          asdf reshim python
       - name: Get Helm dependency
         run: |
           export chartPath="charts/${INPUTS_CAMUNDA_HELM_DIR}"
@@ -91,10 +94,18 @@ jobs:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       - name: Install Chart Verifier
         if: ${{ contains(github.event.*.labels.*.name, 'release') }}
-        uses: redhat-actions/openshift-tools-installer@bf1d8fd8fa963cff1d33688473e51f948748991e # v3
-        with:
-          source: "github"
-          chart-verifier: "latest"
+        env:
+          # renovate: datasource=github-releases depName=redhat-certification/chart-verifier
+          CHART_VERIFIER_VERSION: 1.16.2
+          # The release publishes no checksum file: update this together with the version.
+          CHART_VERIFIER_SHA256: 011c1f520216717a201ebac16bc4ea289baea4567833dfd3faa3246764c33515
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/chart-verifier.tgz" "https://github.com/redhat-certification/chart-verifier/releases/download/${CHART_VERIFIER_VERSION}/chart-verifier-${CHART_VERIFIER_VERSION}.tgz"
+          echo "${CHART_VERIFIER_SHA256}  $RUNNER_TEMP/chart-verifier.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/chart-verifier.tgz" -C "$RUNNER_TEMP" chart-verifier
+          install -D "$RUNNER_TEMP/chart-verifier" "$HOME/.local/bin/chart-verifier"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # Lint.
       - name: Run CT lint
         run: |

@@ -18,7 +18,16 @@ jobs:
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        env:
+          # renovate: datasource=github-releases depName=sigstore/cosign extractVersion=^v(?<version>.+)$
+          COSIGN_VERSION: 3.1.6
+        run: |
+          set -euo pipefail
+          base="https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}"
+          curl -fsSLo "$RUNNER_TEMP/cosign-linux-amd64" "${base}/cosign-linux-amd64"
+          (cd "$RUNNER_TEMP" && curl -fsSL "${base}/cosign_checksums.txt" | grep ' cosign-linux-amd64$' | sha256sum -c -)
+          install -D "$RUNNER_TEMP/cosign-linux-amd64" "$HOME/.local/bin/cosign"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
@@ -141,11 +150,9 @@ jobs:
       # NOTE: If needed, we can limit the scope of the Slack notification to failed verifications only.
       - name: 🚨 Notify the team via Slack 🚨
         if: failure()
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.test-credentials-secret.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ steps.test-credentials-secret.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: header
                 text:
@@ -166,7 +173,8 @@ jobs:
                       • Skipped tags: ${{ steps.verify-artifacts.outputs.skipped-tags-count }}
 
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Check failed workflow>
-
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"
       - name: Observe build status
         if: always()
         continue-on-error: true

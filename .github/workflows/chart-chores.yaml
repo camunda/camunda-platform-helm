@@ -88,14 +88,20 @@ jobs:
           else
             echo "No chart changes, skipping schema update."
           fi
-      - uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
+      - name: Commit generated changes
         id: commit
-        with:
-          author_name: "distro-ci[bot]"
-          author_email: "122795778+distro-ci[bot]@users.noreply.github.com"
-          message: "chore: chart chores"
-          fetch: false
-          push: false
+        env:
+          GIT_AUTHOR_NAME: "distro-ci[bot]"
+          GIT_AUTHOR_EMAIL: "122795778+distro-ci[bot]@users.noreply.github.com"
+          COMMIT_MESSAGE: "chore: chart chores"
+        run: |
+          git add .
+          if git diff --cached --quiet; then
+            echo "committed=false" >> "$GITHUB_OUTPUT"
+          else
+            GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL" git commit -m "$COMMIT_MESSAGE"
+            echo "committed=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Export generated commit
         if: steps.commit.outputs.committed == 'true'
         env:

@@ -45,17 +45,28 @@ runs:
 
     - name: Authenticate to OpenShift
       if: inputs.platform == 'rosa' && inputs.auth-data == ''
-      uses: redhat-actions/oc-login@2a1614bc977c054c8786c8e35fc9534bd0ddc156 # v2
-      with:
-        openshift_server_url: ${{ env.ROSA_URL }}
-        openshift_username:   ${{ env.ROSA_USER }}
-        openshift_password:   ${{ env.ROSA_PASS }}
+      shell: bash
+      env:
+        OPENSHIFT_SERVER_URL: ${{ env.ROSA_URL }}
+        OPENSHIFT_USERNAME: ${{ env.ROSA_USER }}
+        OPENSHIFT_PASSWORD: ${{ env.ROSA_PASS }}
+      run: oc login "$OPENSHIFT_SERVER_URL" --username "$OPENSHIFT_USERNAME" --password "$OPENSHIFT_PASSWORD"
 
     - name: Set up Teleport
       if: inputs.platform == 'eks'
-      uses: teleport-actions/setup@10b5e9f760190f027a1e04e342178d8d6e7eae30 # v2
-      with:
-        version: 17.2.2
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=gravitational/teleport extractVersion=^v(?<version>.+)$
+        TELEPORT_VERSION: 17.2.2
+      run: | # zizmor: ignore[github-env]
+        set -euo pipefail
+        asset="teleport-v${TELEPORT_VERSION}-linux-amd64-bin.tar.gz"
+        base="https://cdn.teleport.dev"
+        curl -fsSLo "$RUNNER_TEMP/$asset" "${base}/${asset}"
+        (cd "$RUNNER_TEMP" && curl -fsSL "${base}/${asset}.sha256" | sha256sum -c -)
+        tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP"
+        install -D -t "$HOME/.local/bin" "$RUNNER_TEMP"/teleport/{teleport,tctl,tsh,tbot}
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
     # Authenticate with Teleport for EKS clusters using tbot with retry logic.
     # 

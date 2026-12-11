@@ -75,14 +75,28 @@ jobs:
           fi
 
       - name: Deploy PR preview
-        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
-        with:
-          token: ${{ steps.generate-github-token.outputs.token }}
-          branch: gh-pages
-          folder: preview
-          target-folder: camunda-platform-helm/pr-preview/pr-${{ env.PR_NUMBER }}
-          commit-message: "chore(ci): deploy the docs preview of PR ${{ env.PR_NUMBER }}"
-          force: false
+        env:
+          GH_PAGES_TOKEN: ${{ steps.generate-github-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
+          cd "$RUNNER_TEMP/gh-pages"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}"
+          mkdir -p "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}"
+          rsync -a "$GITHUB_WORKSPACE/preview/" "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}/"
+          git add .
+          if git diff --cached --quiet; then
+            echo "Nothing to deploy."
+            exit 0
+          fi
+          git commit -m "chore(ci): deploy the docs preview of PR ${PR_NUMBER}"
+          for _ in 1 2 3; do
+            git push origin HEAD:gh-pages && exit 0
+            git pull --rebase origin gh-pages
+          done
+          exit 1
 
       - name: Comment preview URL
         env:
