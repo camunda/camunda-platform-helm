@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Adopt release roles for multi-cluster deployment topology | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/adr/adopt-release-roles-for-multi-cluster-deployment-topology"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Adopt release roles for multi-cluster deployment topology | Camunda Helm Charts"><meta data-rh="true" name="description" content="- Status: accepted"><meta data-rh="true" property="og:description" content="- Status: accepted"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-8158/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/adr/adopt-release-roles-for-multi-cluster-deployment-topology"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/adr/adopt-release-roles-for-multi-cluster-deployment-topology" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8158/adr/adopt-release-roles-for-multi-cluster-deployment-topology" hreflang="x-default"><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-8158/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-8158/assets/js/runtime~main.0e3172af.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-8158/assets/js/main.98b70146.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8158/assets/js/runtime~main.414d4c5c.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8158/assets/js/main.2d979e6f.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -132,9 +132,10 @@ Authentication values in the workload release MUST match the corresponding Hub c
 <p><strong>OIDC topology.</strong> Hub topology connections represented in Camunda Hub MUST use OIDC bearer
 tokens. Client IDs, audiences, role names, and generated Hub cluster IDs MUST be unique across
 built-in, legacy, custom, and topology-managed resources. When the identity provider is not
-Keycloak, a component MAY use its own client ID as its audience; Microsoft Entra ID issues the
-client ID as the audience. With Keycloak, Management Identity creates the client and the audience
-as separate Keycloak clients, so they MUST differ.</p>
+Keycloak, a component MAY use its own client ID as its audience; Microsoft Entra ID v2.0 access
+tokens always carry the client ID of the API&#x27;s app registration as the audience. With Keycloak,
+Management Identity creates the client and the audience as separate Keycloak clients, so they
+MUST differ.</p>
 </li>
 <li class="">
 <p><strong>Namespace independence.</strong> Generated service endpoints MAY use same-Kubernetes-cluster DNS
