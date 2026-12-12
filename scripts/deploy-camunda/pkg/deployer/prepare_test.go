@@ -441,3 +441,25 @@ func TestOverlayIfExists(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveCommonValuesSkipsAlpha7(t *testing.T) {
+	scenariosDir := t.TempDir()
+	scenarioDir := filepath.Join(scenariosDir, "chart-full-setup")
+	commonDir := filepath.Join(scenariosDir, "common")
+	for _, dir := range []string{scenarioDir, commonDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"values-integration-test.yaml", "values-integration-test-alpha7.yaml", "values-tls.yaml"} {
+		if err := os.WriteFile(filepath.Join(commonDir, name), []byte("{}\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := resolveCommonValues(scenarioDir)
+	want := []string{filepath.Join(commonDir, "values-integration-test.yaml"), filepath.Join(commonDir, "values-tls.yaml")}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("resolveCommonValues() = %v, want %v", got, want)
+	}
+}

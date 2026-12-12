@@ -41,7 +41,7 @@ import (
 // Returns the list of processed file paths in the output directory.
 func processCommonValues(ctx context.Context, scenarioPath, outputDir, envFile, platform string, envOverrides map[string]string) ([]string, error) {
 	// Common directory is a sibling to the scenario directory
-	commonDir := filepath.Join(filepath.Dir(scenarioPath), "..", "common")
+	commonDir := filepath.Join(filepath.Dir(filepath.Clean(scenarioPath)), "common")
 
 	logging.Logger.Debug().
 		Str("scenarioPath", scenarioPath).
@@ -146,7 +146,7 @@ func commonValuesSourceFiles(commonDir string) ([]string, error) {
 			continue
 		}
 		name := entry.Name()
-		if predefinedSet[name] {
+		if predefinedSet[name] || deployer.IsExcludedCommonValuesFile(name) {
 			continue
 		}
 		if strings.HasPrefix(name, "values-") && strings.HasSuffix(name, ".yaml") {
@@ -576,6 +576,17 @@ func writeLegacyScenarioHelp(helpMsg *strings.Builder, scenario, scenarioDir str
 // Each invocation builds an isolated env map via buildScenarioEnv so that parallel
 // calls never race on the process environment. The resulting map is passed to
 // values.Process via EnvOverrides.
+func ciCommonValues(ctx context.Context, flags *config.RuntimeFlags, scenarioDir, tempDir string, envMap map[string]string) ([]string, error) {
+	if !flags.Deployment.CICommonValues {
+		return []string{}, nil
+	}
+	files, err := processCommonValues(ctx, scenarioDir, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process common values: %w", err)
+	}
+	return files, nil
+}
+
 func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, flags *config.RuntimeFlags) (_ *PreparedScenario, err error) {
 	logging.Logger.Debug().
 		Str("scenario", scenarioCtx.ScenarioName).
@@ -638,15 +649,13 @@ func prepareScenarioValues(ctx context.Context, scenarioCtx *ScenarioContext, fl
 		Str("tempDir", tempDir).
 		Str("platform", flags.Deployment.Platform).
 		Msg("📋 [prepareScenarioValues] processing common values files")
-	processedCommonFiles, err := processCommonValues(ctx, flags.Deployment.ScenarioPath, tempDir, flags.EnvFile, flags.Deployment.Platform, envMap)
-	if err != nil {
-		return nil, fmt.Errorf("failed to process common values: %w", err)
-	}
-
-	// Determine the effective scenario directory for resolution.
 	effectiveScenarioDir := flags.Deployment.ScenarioPath
 	if effectiveScenarioDir == "" {
 		effectiveScenarioDir = filepath.Join(flags.Chart.ChartPath, "test/integration/scenarios/chart-full-setup")
+	}
+	processedCommonFiles, err := ciCommonValues(ctx, flags, effectiveScenarioDir, tempDir, envMap)
+	if err != nil {
+		return nil, err
 	}
 	isLayered := scenarios.HasLayeredValues(effectiveScenarioDir)
 
