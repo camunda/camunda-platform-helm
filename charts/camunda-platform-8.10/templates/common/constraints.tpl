@@ -220,17 +220,24 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
   {{- end }}
   {{- $seenRoles := dict "ManagementIdentity" true "Orchestration" true "Optimize" true "Web Modeler" true "Web Modeler Admin" true "Hub" true "Hub Admin" true "Analyst" true "Console" true "DevOps" true }}
   {{- $seenTopologySecretEnvNames := dict }}
+  {{- $isKeycloak := eq (include "camundaPlatform.authIssuerType" .) "KEYCLOAK" }}
   {{- $legacyIds := list }}
   {{- if .Values.global.identity.auth.connectors.alwaysRegister }}
     {{- $legacyIds = append $legacyIds (include "connectors.authClientId" .) }}
   {{- end }}
   {{- if .Values.global.identity.auth.optimize.alwaysRegister }}
-    {{- $legacyIds = append $legacyIds (include "optimize.authClientId" .) }}
-    {{- $legacyIds = append $legacyIds (include "camundaPlatform.authAudienceOptimize" .) }}
+    {{- $pair := list (include "optimize.authClientId" .) (include "camundaPlatform.authAudienceOptimize" .) }}
+    {{- if and $isKeycloak (eq (first $pair) (last $pair)) }}
+      {{- fail (printf "[camunda][error] global.identity.auth.optimize.alwaysRegister registers %q as both the Optimize clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." (first $pair)) }}
+    {{- end }}
+    {{- $legacyIds = concat $legacyIds (uniq $pair) }}
   {{- end }}
   {{- if .Values.global.identity.auth.orchestration.alwaysRegister }}
-    {{- $legacyIds = append $legacyIds (include "orchestration.authClientId" .) }}
-    {{- $legacyIds = append $legacyIds (include "orchestration.authAudience" .) }}
+    {{- $pair := list (include "orchestration.authClientId" .) (include "orchestration.authAudience" .) }}
+    {{- if and $isKeycloak (eq (first $pair) (last $pair)) }}
+      {{- fail (printf "[camunda][error] global.identity.auth.orchestration.alwaysRegister registers %q as both the Orchestration clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." (first $pair)) }}
+    {{- end }}
+    {{- $legacyIds = concat $legacyIds (uniq $pair) }}
   {{- end }}
   {{- range $legacyId := $legacyIds }}
     {{- if hasKey $seenIds $legacyId }}
@@ -262,15 +269,14 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if and (ne $componentName "connectors") (or (empty $component.audience) (empty $component.redirectUrl)) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s requires audience and redirectUrl when enabled." $cluster.id $componentName) }}
         {{- end }}
-        {{- if hasKey $seenIds $component.clientId }}
-          {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $component.clientId) }}
+        {{- if and $isKeycloak (eq $component.clientId ($component.audience | default "")) }}
+          {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s uses %q as both clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." $cluster.id $componentName $component.clientId) }}
         {{- end }}
-        {{- $_ := set $seenIds $component.clientId true }}
-        {{- if $component.audience }}
-          {{- if hasKey $seenIds $component.audience }}
-            {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $component.audience) }}
+        {{- range $id := uniq (compact (list $component.clientId $component.audience)) }}
+          {{- if hasKey $seenIds $id }}
+            {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
-          {{- $_ := set $seenIds $component.audience true }}
+          {{- $_ := set $seenIds $id true }}
         {{- end }}
         {{- if and (eq (include "camundaPlatform.authIssuerType" $) "KEYCLOAK") (ne (include "camundaPlatform.hasSecretConfig" (dict "config" $component)) "true") }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].components.%s requires a complete secret configuration when Management Identity administers Keycloak." $cluster.id $componentName) }}
@@ -306,7 +312,10 @@ Either must bind the key to a non-empty value - the key alone leaves the same mi
         {{- if or (empty $tenantOptimize.clientId) (empty $tenantOptimize.audience) (empty $tenantOptimize.redirectUrl) }}
           {{- fail (printf "[camunda][error] global.topology.clusters[%s].physicalTenants[%s].components.optimize requires clientId, audience, and redirectUrl when enabled." $cluster.id $tenant.id) }}
         {{- end }}
-        {{- range $id := list $tenantOptimize.clientId $tenantOptimize.audience }}
+        {{- if and $isKeycloak (eq $tenantOptimize.clientId $tenantOptimize.audience) }}
+          {{- fail (printf "[camunda][error] global.topology.clusters[%s].physicalTenants[%s].components.optimize uses %q as both clientId and audience. With Keycloak, Management Identity registers the audience as a separate Keycloak client, so clientId and audience must differ." $cluster.id $tenant.id $tenantOptimize.clientId) }}
+        {{- end }}
+        {{- range $id := uniq (list $tenantOptimize.clientId $tenantOptimize.audience) }}
           {{- if hasKey $seenIds $id }}
             {{- fail (printf "[camunda][error] duplicate topology client or audience id %q." $id) }}
           {{- end }}
