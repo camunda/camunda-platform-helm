@@ -74,6 +74,11 @@ spec:
             - name: config
               mountPath: /usr/local/camunda/config/application.yaml
               subPath: application.yaml
+            {{- range $key, $val := .Values.orchestration.extraConfiguration }}
+            - name: config
+              mountPath: /usr/local/camunda/config/{{ $key }}
+              subPath: {{ $key }}
+            {{- end }}
             - mountPath: /tmp
               name: tmp
             - mountPath: /usr/local/camunda/logs
