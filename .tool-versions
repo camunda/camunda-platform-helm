@@ -22,6 +22,6 @@ jq 1.8.2
 # renovate: datasource=github-releases depName=bats-core/bats-core extractVersion=^v(?<version>.+)$
 bats 1.14.0
 pre-commit 4.7.0
-python 3.15.2
+python 3.15.3
 # renovate: datasource=github-releases depName=BurntSushi/ripgrep
 ripgrep 15.2.0
