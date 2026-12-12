@@ -395,16 +395,13 @@ func TestCredentialIsolationContract(test *testing.T) {
 				if err != nil {
 					test.Fatal(err)
 				}
-				for _, forbidden := range []string{"secrets.", "vault-action", "github-app-token", "GH_APP_TOKEN"} {
+				for _, forbidden := range []string{"secrets.", "vault-secrets", "github-app-token", "GH_APP_TOKEN", "git push"} {
 					if strings.Contains(string(content), forbidden) {
 						test.Fatalf("producer references %s", forbidden)
 					}
 				}
 				if strings.HasPrefix(current.Uses, "actions/checkout@") && current.With["persist-credentials"] != "false" {
 					test.Fatal("checkout persists credentials")
-				}
-				if strings.HasPrefix(current.Uses, "EndBug/add-and-commit@") && (current.With["fetch"] != "false" || current.With["push"] != "false") {
-					test.Fatal("commit action has network writes enabled")
 				}
 			}
 			publisher := workflow.Jobs["push"]
@@ -450,7 +447,7 @@ func TestCredentialIsolationContract(test *testing.T) {
 		test.Fatal("publisher must pass update-modules into validation")
 	}
 	vault := namedStep(test, provider, "Import GitHub App credentials")
-	if vault.With["exportEnv"] != "false" {
+	if vault.With["export_env"] != "false" {
 		test.Fatal("Vault secrets must not be exported to the job environment")
 	}
 	token := namedStep(test, provider, "Generate repository-scoped token")
@@ -462,10 +459,10 @@ func TestCredentialIsolationContract(test *testing.T) {
 		if current.Name == "Validate generated commit" {
 			validated = true
 		}
-		if strings.Contains(current.Uses, "vault-action") && !validated {
+		if strings.Contains(current.Uses, "vault-secrets") && !validated {
 			test.Fatal("credentials acquired before validation")
 		}
-		if current.Uses != "" && !strings.HasPrefix(current.Uses, "actions/download-artifact@") && !strings.HasPrefix(current.Uses, "hashicorp/vault-action@") && !strings.HasPrefix(current.Uses, "actions/create-github-app-token@") {
+		if current.Uses != "" && !strings.HasPrefix(current.Uses, "actions/download-artifact@") && !strings.HasPrefix(current.Uses, "camunda/infraex-common-config/.github/actions/vault-secrets@") && !strings.HasPrefix(current.Uses, "actions/create-github-app-token@") {
 			test.Fatalf("unapproved publisher action %s", current.Uses)
 		}
 		for _, forbidden := range []string{"GITHUB_ENV", "GITHUB_PATH", "go run", "make ", "npm ", "git checkout", "git switch"} {

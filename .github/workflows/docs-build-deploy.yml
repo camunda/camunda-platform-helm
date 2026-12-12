@@ -54,38 +54,47 @@ jobs:
 
       - name: Import Vault secrets
         id: vault
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
 
       - name: Generate GitHub token
         id: generate-github-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
-        with:
-          github_token: ${{ steps.generate-github-token.outputs.token }}
-          publish_dir: ./helm-docs-site/build
-          # Place Docusaurus output under camunda-platform-helm/ on gh-pages,
-          # keeping the Helm chart index at the root untouched.
-          destination_dir: camunda-platform-helm
-          # Preserve existing files (index.yaml, values/, version-matrix/, etc.)
-          keep_files: true
-          # Allow Jekyll to run so README.md at the gh-pages root is rendered as HTML.
-          enable_jekyll: true
+        env:
+          GH_PAGES_TOKEN: ${{ steps.generate-github-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
+          cd "$RUNNER_TEMP/gh-pages"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p camunda-platform-helm
+          rsync -a "$GITHUB_WORKSPACE/helm-docs-site/build/" camunda-platform-helm/
+          git add .
+          if git diff --cached --quiet; then
+            echo "Nothing to deploy."
+            exit 0
+          fi
+          git commit -m "deploy: ${GITHUB_SHA}"
+          for _ in 1 2 3; do
+            git push origin HEAD:gh-pages && exit 0
+            git pull --rebase origin gh-pages
+          done
+          exit 1
 
       - name: Observe build status
         if: always()

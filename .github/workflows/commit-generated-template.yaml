@@ -70,24 +70,23 @@ jobs:
           if grep -vE '^:[0-7]{6} (100644|000000) ' "$RUNNER_TEMP/modes" > /dev/null; then echo 'Generated commit contains forbidden file modes'; exit 1; fi
           test "$(git ls-remote "$TARGET_URL" "refs/heads/${TARGET_REF}" | cut -f1)" = "$BASE_SHA"
       - name: Import GitHub App credentials
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         id: vault
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
       - name: Generate repository-scoped token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: token
         with:
-          app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
       - name: Push generated commit

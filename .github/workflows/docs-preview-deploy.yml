@@ -44,24 +44,23 @@ jobs:
 
       - name: Import Vault secrets
         id: vault
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
 
       - name: Generate GitHub token
         id: generate-github-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
 
       - name: Reject hidden files and files that Jekyll would process
@@ -75,14 +74,28 @@ jobs:
           fi
 
       - name: Deploy PR preview
-        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
-        with:
-          token: ${{ steps.generate-github-token.outputs.token }}
-          branch: gh-pages
-          folder: preview
-          target-folder: camunda-platform-helm/pr-preview/pr-${{ env.PR_NUMBER }}
-          commit-message: "chore(ci): deploy the docs preview of PR ${{ env.PR_NUMBER }}"
-          force: false
+        env:
+          GH_PAGES_TOKEN: ${{ steps.generate-github-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
+          cd "$RUNNER_TEMP/gh-pages"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}"
+          mkdir -p "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}"
+          rsync -a "$GITHUB_WORKSPACE/preview/" "camunda-platform-helm/pr-preview/pr-${PR_NUMBER}/"
+          git add .
+          if git diff --cached --quiet; then
+            echo "Nothing to deploy."
+            exit 0
+          fi
+          git commit -m "chore(ci): deploy the docs preview of PR ${PR_NUMBER}"
+          for _ in 1 2 3; do
+            git push origin HEAD:gh-pages && exit 0
+            git pull --rebase origin gh-pages
+          done
+          exit 1
 
       - name: Comment preview URL
         env:

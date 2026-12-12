@@ -36,7 +36,7 @@ runs:
     # Composite actions cannot access the secrets context directly; callers must
     # pass vault config as inputs so they resolve correctly here via inputs.*.
     continue-on-error: true
-    uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+    uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
     if: |
       always()
       && inputs.secret_vault_address != ''
@@ -44,23 +44,22 @@ runs:
       && inputs.secret_vault_jwt_role != ''
     with:
       url: ${{ inputs.secret_vault_address }}
-      method: jwt
       path: ${{ inputs.secret_vault_jwt_path }}
       role: ${{ inputs.secret_vault_jwt_role }}
-      jwtGithubAudience: ${{ inputs.secret_vault_jwt_audience }}
-      exportEnv: false  # we rely on step outputs, no need for environment variables
+      jwt_audience: ${{ inputs.secret_vault_jwt_audience }}
+      export_env: false  # we rely on step outputs, no need for environment variables
       secrets: |
-        secret/data/products/distribution/ci/ci-analytics gcloud_sa_key;
+        secret/data/products/distribution/ci/ci-analytics gcloud_sa_key | gcloud_sa_key;
 
   - name: Check secrets availability
-    if: ${{ always() && steps.secrets.outputs.gcloud_sa_key == '' }}
+    if: ${{ always() && fromJSON(steps.secrets.outputs.secrets || '{}').gcloud_sa_key == '' }}
     shell: bash
     run: echo "::warning::Not sending any CI health metrics since no access to GHA secrets!"
 
   ######################## Calculate build duration #########################
   - name: Get build duration in milliseconds
     id: get-build-duration-millis
-    if: ${{ always() && steps.secrets.outputs.gcloud_sa_key != '' }}
+    if: ${{ always() && fromJSON(steps.secrets.outputs.secrets || '{}').gcloud_sa_key != '' }}
     shell: bash
     run: |
       # Prefer the start-build-monitor PID file mtime as the job-start anchor;
@@ -82,11 +81,11 @@ runs:
 
   ######################## Report build result #############################
   - uses: camunda/infra-global-github-actions/submit-build-status@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # submit-build-status-1.3.3
-    if: ${{ always() && steps.secrets.outputs.gcloud_sa_key != '' }}
+    if: ${{ always() && fromJSON(steps.secrets.outputs.secrets || '{}').gcloud_sa_key != '' }}
     with:
       job_name_override: "${{ inputs.job_name || github.job }}"
       build_status: "${{ inputs.build_status }}"
       build_duration_millis: "${{ steps.get-build-duration-millis.outputs.result }}"
       user_reason: "${{ inputs.user_reason }}"
       user_description: "${{ inputs.user_description }}"
-      gcp_credentials_json: "${{ steps.secrets.outputs.gcloud_sa_key }}"
+      gcp_credentials_json: "${{ fromJSON(steps.secrets.outputs.secrets || '{}').gcloud_sa_key }}"

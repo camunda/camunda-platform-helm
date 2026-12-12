@@ -62,35 +62,34 @@ jobs:
     - name: Import Vault secrets
       if: matrix.distro.platform == 'gke'
       id: test-credentials-secret
-      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+      uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
       with:
         url: ${{ secrets.VAULT_ADDR }}
-        method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
         role: ${{ secrets.VAULT_JWT_ROLE }}
-        jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT;
-        exportEnv: false
+          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+        export_env: false
     # TODO: Later, find a way to abstract the auth for different platforms.
     - name: Authenticate to GKE
       if: matrix.distro.platform == 'gke'
       uses: ./.github/actions/gke-login
       with:
-        cluster-name: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-        cluster-location: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-        workload-identity-provider: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-        service-account: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+        cluster-name: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+        cluster-location: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+        workload-identity-provider: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        service-account: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
     - name: Authenticate to OpenShift
       if: matrix.distro.platform == 'rosa'
-      uses: redhat-actions/oc-login@2a1614bc977c054c8786c8e35fc9534bd0ddc156 # v2
-      with:
-        openshift_server_url: ${{ secrets[matrix.distro.secret.server-url] }}
-        openshift_username: ${{ secrets[matrix.distro.secret.username] }}
-        openshift_password: ${{ secrets[matrix.distro.secret.password] }}
+      env:
+        OPENSHIFT_SERVER_URL: ${{ secrets[matrix.distro.secret.server-url] }}
+        OPENSHIFT_USERNAME: ${{ secrets[matrix.distro.secret.username] }}
+        OPENSHIFT_PASSWORD: ${{ secrets[matrix.distro.secret.password] }}
+      run: oc login "$OPENSHIFT_SERVER_URL" --username "$OPENSHIFT_USERNAME" --password "$OPENSHIFT_PASSWORD"
     - name: Delete Namespace on ${{ matrix.distro.name }}
       run: |
         kubectl delete ns --ignore-not-found=true \

@@ -166,23 +166,31 @@ jobs:
 
       - name: Import Vault secrets
         id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci HARBOR_REGISTRY_USER;
-            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD;
-          exportEnv: false
+            secret/data/products/distribution/ci HARBOR_REGISTRY_USER | HARBOR_REGISTRY_USER;
+            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD | HARBOR_REGISTRY_PASSWORD;
+          export_env: false
 
       - name: Install tools
         uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
 
       - name: Install Cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        env:
+          # renovate: datasource=github-releases depName=sigstore/cosign extractVersion=^v(?<version>.+)$
+          COSIGN_VERSION: 3.1.6
+        run: |
+          set -euo pipefail
+          base="https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}"
+          curl -fsSLo "$RUNNER_TEMP/cosign-linux-amd64" "${base}/cosign-linux-amd64"
+          (cd "$RUNNER_TEMP" && curl -fsSL "${base}/cosign_checksums.txt" | grep ' cosign-linux-amd64$' | sha256sum -c -)
+          install -D "$RUNNER_TEMP/cosign-linux-amd64" "$HOME/.local/bin/cosign"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build release-tools
         run: |
@@ -208,8 +216,8 @@ jobs:
 
       - name: Login to Harbor registry
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.secrets.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
           harbor_login
@@ -312,8 +320,8 @@ jobs:
         # release-version may already have set SKIP_BUILD=true (released fallback version).
         if: env.SKIP_BUILD != 'true'
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.secrets.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
 
@@ -542,8 +550,8 @@ jobs:
         if: env.SKIP_BUILD == 'false'
         env:
           CR_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-          HARBOR_REGISTRY_USER: ${{ steps.secrets.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
           OCI_REGISTRY="${HARBOR_REGISTRY_HOST}/${HARBOR_REGISTRY_PROJECT}"
@@ -722,23 +730,20 @@ jobs:
     steps:
       - name: Import Vault secrets
         id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
       - name: Send Slack notification
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: header
                 text:
@@ -756,3 +761,5 @@ jobs:
                     *Trigger:* ${{ github.event_name }}
 
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View failed workflow>
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"

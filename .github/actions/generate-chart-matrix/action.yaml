@@ -73,9 +73,20 @@ runs:
         echo "::endgroup::"
     - name: Get changed files
       id: changed-files
-      uses: tj-actions/changed-files@24d32ffd492484c1d75e0c0b894501ddb9d30d62 # v47
-      with:
-        output_renamed_files_as_deleted_and_added: "true"
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+      run: |
+        case "$EVENT_NAME" in
+          pull_request*) range="${PR_BASE_SHA}...${PR_HEAD_SHA}" ;;
+          merge_group) range="${MG_BASE_SHA}..${MG_HEAD_SHA}" ;;
+          *) range="HEAD^..HEAD" ;;
+        esac
+        echo "all_modified_files=$(git diff --no-renames --name-only "$range" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
     - name: Get chart versions
       id: get-chart-versions
       uses: ./.github/actions/get-chart-versions

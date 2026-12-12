@@ -66,26 +66,25 @@ jobs:
 
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci HARBOR_REGISTRY_USER;
-            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/distribution/ci HARBOR_REGISTRY_USER | HARBOR_REGISTRY_USER;
+            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD | HARBOR_REGISTRY_PASSWORD;
+          export_env: false
 
       - name: Generate GitHub token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: generate-github-token
         with:
-          app-id: ${{ steps.test-credentials-secret.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.test-credentials-secret.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
           permission-pull-requests: write
           permission-issues: write
@@ -107,8 +106,8 @@ jobs:
         env:
           HARBOR_API: "https://${{ env.HARBOR_REGISTRY }}/api/v2.0"
           HARBOR_REPO: "projects/${{ env.HARBOR_PROJECT }}/repositories/camunda-platform"
-          HARBOR_REGISTRY_USER: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
           DRY_RUN: ${{ inputs.dry-run }}
           INPUTS_DEV_TAG: ${{ inputs.dev-tag }}
         run: |
@@ -171,8 +170,8 @@ jobs:
 
       - name: Login to Harbor
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           # Retrying registry login; harbor_helm_pull below also re-auths on 401.
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
@@ -184,8 +183,8 @@ jobs:
       - name: Pull and validate dev package
         id: package
         env:
-          HARBOR_REGISTRY_USER: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           source "${GITHUB_WORKSPACE}/scripts/harbor-retry.sh"
           echo "Checking for package: ${{ steps.parse.outputs.resolved_tag }}"
@@ -361,8 +360,8 @@ jobs:
         env:
           HARBOR_API: "https://${{ env.HARBOR_REGISTRY }}/api/v2.0"
           HARBOR_REPO: "projects/${{ env.HARBOR_PROJECT }}/repositories/camunda-platform"
-          HARBOR_REGISTRY_USER: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_USER }}
-          HARBOR_REGISTRY_PASSWORD: ${{ steps.test-credentials-secret.outputs.HARBOR_REGISTRY_PASSWORD }}
+          HARBOR_REGISTRY_USER: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_USER }}
+          HARBOR_REGISTRY_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').HARBOR_REGISTRY_PASSWORD }}
         run: |
           set -euo pipefail
           # Point {version}-rc and {major}-rc-latest at the dev artifact's digest,
@@ -485,23 +484,20 @@ jobs:
     steps:
       - name: Import Vault secrets
         id: secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
-          exportEnv: false
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+          export_env: false
       - name: Send Slack notification
         continue-on-error: true
-        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-        with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
-          payload: |
+        env:
+          SLACK_WEBHOOK_URL: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK }}
+          SLACK_PAYLOAD: |
             blocks:
               - type: header
                 text:
@@ -518,3 +514,5 @@ jobs:
                     *Dev tag:* ${{ inputs.dev-tag }}
 
                     <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View failed workflow>
+        run: |
+          yq -o=json '.' <<<"$SLACK_PAYLOAD" | curl -fsS -X POST -H 'Content-type: application/json' --data @- "$SLACK_WEBHOOK_URL"

@@ -30,23 +30,22 @@ jobs:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Import Vault secrets
         id: vault
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+          export_env: false
       - name: Generate GitHub token
         id: generate-github-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ steps.vault.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -105,28 +104,34 @@ jobs:
         run: |
           rm -rf main
           find .
-      - uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
-        with:
-          message: "chore: update camunda-platform public files"
+      - name: Commit and push public files
+        run: |
+          git add .
+          if git diff --cached --quiet; then
+            echo "No public file changes."
+          else
+            git -c user.name="$GITHUB_ACTOR" -c user.email="$GITHUB_ACTOR@users.noreply.github.com" \
+              commit -m "chore: update camunda-platform public files"
+            git push origin HEAD
+          fi
 
       - name: Import build status secrets
         id: build-status-secrets
         if: always()
         continue-on-error: true
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          exportEnv: false
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          export_env: false
           secrets: |
-            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key;
+            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key | gcloud_sa_key;
 
       - uses: camunda/infra-global-github-actions/submit-build-status@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # submit-build-status-1.3.3
-        if: ${{ always() && steps.build-status-secrets.outputs.gcloud_sa_key != '' }}
+        if: ${{ always() && fromJSON(steps.build-status-secrets.outputs.secrets || '{}').gcloud_sa_key != '' }}
         continue-on-error: true
         with:
           build_status: "${{ job.status }}"
-          gcp_credentials_json: "${{ steps.build-status-secrets.outputs.gcloud_sa_key }}"
+          gcp_credentials_json: "${{ fromJSON(steps.build-status-secrets.outputs.secrets || '{}').gcloud_sa_key }}"

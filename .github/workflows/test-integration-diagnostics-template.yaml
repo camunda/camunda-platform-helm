@@ -73,46 +73,44 @@ jobs:
     - name: Import Vault secrets
       if: env.PLATFORM == 'gke'
       id: test-credentials-secret
-      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+      uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
       with:
         url: ${{ secrets.VAULT_ADDR }}
-        method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
         role: ${{ secrets.VAULT_JWT_ROLE }}
-        jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT;
-        exportEnv: false
+          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+        export_env: false
     - name: Resolve EKS cluster name
       if: env.PLATFORM == 'eks'
       shell: bash
       run: echo "INFRA_CLUSTER_NAME=$(yq '.eks.cluster-name' .github/config/infra.yaml)" >> "$GITHUB_ENV"
     - name: Import GitHub App credentials from Vault
       id: distro-ci-app
-      uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+      uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
       with:
         url: ${{ secrets.VAULT_ADDR }}
-        method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
         role: ${{ secrets.VAULT_JWT_ROLE }}
-        jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+        jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID;
-          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY;
-        exportEnv: false
+          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
+          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+        export_env: false
 
     - name: Authenticate to cluster
       uses: ./.github/actions/cluster-auth
       env:
-        GH_APP_ID: ${{ steps.distro-ci-app.outputs.APP_ID }}
-        GH_APP_KEY: ${{ steps.distro-ci-app.outputs.APP_KEY }}
-        GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-        GKE_CLUSTER_LOC: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-        GKE_WIP: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-        GKE_SA: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+        GH_APP_ID: ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+        GH_APP_KEY: ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+        GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+        GKE_CLUSTER_LOC: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+        GKE_WIP: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+        GKE_SA: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
         ROSA_URL: ${{ secrets.DISTRO_CI_OPENSHIFT_CLUSTER_URL }}
         ROSA_USER: ${{ secrets.DISTRO_CI_OPENSHIFT_CLUSTER_USERNAME }}
         ROSA_PASS: ${{ secrets.DISTRO_CI_OPENSHIFT_CLUSTER_PASSWORD }}

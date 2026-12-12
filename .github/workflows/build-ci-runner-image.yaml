@@ -71,31 +71,33 @@ jobs:
           echo "Generated tags: ${CI_TAGS}"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        run: docker buildx create --use --driver docker-container
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USER" --password-stdin
 
       - name: Copy .tool-versions for CI Runner build
         run: |
           cp .tool-versions .github/docker/ci-runner/.tool-versions
 
       - name: Build and push CI Runner image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .github/docker/ci-runner
-          file: .github/docker/ci-runner/Dockerfile
-          push: true
-          tags: ${{ steps.tags.outputs.ci-tags }}
-          no-cache: ${{ github.event_name == 'schedule' || inputs.force-rebuild == true }}
-          cache-from: type=gha,scope=ci-runner
-          cache-to: type=gha,mode=max,scope=ci-runner
-          platforms: linux/amd64
-          provenance: false
+        env:
+          IMAGE_TAGS: ${{ steps.tags.outputs.ci-tags }}
+          NO_CACHE: ${{ github.event_name == 'schedule' || inputs.force-rebuild == true }}
+        run: |
+          args=()
+          for tag in ${IMAGE_TAGS//,/ }; do args+=(-t "$tag"); done
+          [ "$NO_CACHE" = "true" ] && args+=(--no-cache)
+          docker buildx build "${args[@]}" \
+            --file .github/docker/ci-runner/Dockerfile \
+            --cache-from "type=registry,ref=${CI_RUNNER_IMAGE}:buildcache" \
+            --cache-to "type=registry,ref=${CI_RUNNER_IMAGE}:buildcache,mode=max" \
+            --platform linux/amd64 --provenance=false --push \
+            .github/docker/ci-runner
 
       - name: Output image digests
         run: |
@@ -145,14 +147,14 @@ jobs:
           echo "Generated tags: ${PW_TAGS}"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        run: docker buildx create --use --driver docker-container
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USER" --password-stdin
 
       - name: Copy .tool-versions for Playwright Runner build
         run: |
@@ -175,19 +177,21 @@ jobs:
             >> "$GITHUB_OUTPUT"
 
       - name: Build and push Playwright Runner image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .github/docker/playwright-runner
-          file: .github/docker/playwright-runner/Dockerfile
-          push: true
-          tags: ${{ steps.tags.outputs.playwright-tags }}
-          build-args: |
-            PLAYWRIGHT_VERSION=${{ steps.e2e-pkg.outputs.playwright-version }}
-          no-cache: ${{ github.event_name == 'schedule' || inputs.force-rebuild == true }}
-          cache-from: type=gha,scope=playwright-runner
-          cache-to: type=gha,mode=max,scope=playwright-runner
-          platforms: linux/amd64
-          provenance: false
+        env:
+          IMAGE_TAGS: ${{ steps.tags.outputs.playwright-tags }}
+          NO_CACHE: ${{ github.event_name == 'schedule' || inputs.force-rebuild == true }}
+          PLAYWRIGHT_VERSION: ${{ steps.e2e-pkg.outputs.playwright-version }}
+        run: |
+          args=()
+          for tag in ${IMAGE_TAGS//,/ }; do args+=(-t "$tag"); done
+          [ "$NO_CACHE" = "true" ] && args+=(--no-cache)
+          args+=(--build-arg "PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION}")
+          docker buildx build "${args[@]}" \
+            --file .github/docker/playwright-runner/Dockerfile \
+            --cache-from "type=registry,ref=${PLAYWRIGHT_RUNNER_IMAGE}:buildcache" \
+            --cache-to "type=registry,ref=${PLAYWRIGHT_RUNNER_IMAGE}:buildcache,mode=max" \
+            --platform linux/amd64 --provenance=false --push \
+            .github/docker/playwright-runner
 
       - name: Output image digests
         run: |
@@ -228,11 +232,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Login to GitHub Container Registry
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          REGISTRY_HOST: ${{ env.REGISTRY }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USER" --password-stdin
 
       - name: Verify CI Runner image
         run: |

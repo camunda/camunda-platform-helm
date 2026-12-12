@@ -83,27 +83,26 @@ jobs:
           persist-credentials: false
       - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
       - name: Import Vault secrets
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
         id: vault-secrets
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: ${{ secrets.VAULT_JWT_ROLE }}
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci GLEAN_API_TOKEN;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH;
-          exportEnv: false
+            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
+            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/distribution/ci GLEAN_API_TOKEN | GLEAN_API_TOKEN;
+            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH | SLACK_DISTRO_BOT_WEBHOOK_GH;
+          export_env: false
 
       - name: Generate GitHub token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: generate-github-token
         with:
-          app-id: ${{ steps.vault-secrets.outputs.GH_APP_ID_DISTRO_CI }}
-          private-key: ${{ steps.vault-secrets.outputs.GH_APP_PRIVATE_KEY_DISTRO_CI }}
+          app-id: ${{ fromJSON(steps.vault-secrets.outputs.secrets || '{}').GH_APP_ID_DISTRO_CI }}
+          private-key: ${{ fromJSON(steps.vault-secrets.outputs.secrets || '{}').GH_APP_PRIVATE_KEY_DISTRO_CI }}
           permission-issues: write
           permission-members: read
           permission-organization-projects: write
@@ -197,7 +196,7 @@ jobs:
         if: steps.fetch_issues.outputs.has_issues == 'true'
         env:
           ISSUE_NUMBERS: ${{ steps.fetch_issues.outputs.issue_numbers }}
-          GLEAN_API_TOKEN: ${{ steps.vault-secrets.outputs.GLEAN_API_TOKEN }}
-          SLACK_DISTRO_BOT_WEBHOOK_GH: ${{ steps.vault-secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK_GH }}
+          GLEAN_API_TOKEN: ${{ fromJSON(steps.vault-secrets.outputs.secrets || '{}').GLEAN_API_TOKEN }}
+          SLACK_DISTRO_BOT_WEBHOOK_GH: ${{ fromJSON(steps.vault-secrets.outputs.secrets || '{}').SLACK_DISTRO_BOT_WEBHOOK_GH }}
           CLASSIFICATION_ONLY: ${{ inputs.classification_only || false }}
         run: make run.issue-triage

@@ -81,8 +81,21 @@ jobs:
       - name: Add helm repos
         run: |
           make helm.repos-add
-      - name: Set up chart-testing
-        uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
+      - name: Install yamale for chart-testing
+        env:
+          # renovate: datasource=pypi depName=yamale
+          YAMALE_VERSION: 6.0.0
+        run: |
+          pip install "yamale==${YAMALE_VERSION}"
+          asdf reshim python
+          # ct reads its default schema and lint config from ~/.ct; the asdf install ships only the binary.
+          ct_version="$(awk '$1 == "helm-ct" {print $2}' .tool-versions)"
+          base="https://github.com/helm/chart-testing/releases/download/v${ct_version}"
+          asset="chart-testing_${ct_version}_linux_amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$asset" "${base}/${asset}"
+          (cd "$RUNNER_TEMP" && curl -fsSL "${base}/checksums.txt" | grep " ${asset}\$" | sha256sum -c -)
+          mkdir -p "$HOME/.ct"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$HOME/.ct" --strip-components=1 etc/chart_schema.yaml etc/lintconf.yaml
       - name: Get Helm dependency
         run: |
           export chartPath="charts/${INPUTS_CAMUNDA_HELM_DIR}"
@@ -91,10 +104,17 @@ jobs:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       - name: Install Chart Verifier
         if: ${{ contains(github.event.*.labels.*.name, 'release') }}
-        uses: redhat-actions/openshift-tools-installer@bf1d8fd8fa963cff1d33688473e51f948748991e # v3
-        with:
-          source: "github"
-          chart-verifier: "latest"
+        env:
+          # No checksum file is published and Renovate cannot update the hash: bump both values by hand.
+          CHART_VERIFIER_VERSION: 1.16.2
+          CHART_VERIFIER_SHA256: 011c1f520216717a201ebac16bc4ea289baea4567833dfd3faa3246764c33515
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/chart-verifier.tgz" "https://github.com/redhat-certification/chart-verifier/releases/download/${CHART_VERIFIER_VERSION}/chart-verifier-${CHART_VERIFIER_VERSION}.tgz"
+          echo "${CHART_VERIFIER_SHA256}  $RUNNER_TEMP/chart-verifier.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/chart-verifier.tgz" -C "$RUNNER_TEMP" chart-verifier
+          install -D "$RUNNER_TEMP/chart-verifier" "$HOME/.local/bin/chart-verifier"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # Lint.
       - name: Run CT lint
         run: |
