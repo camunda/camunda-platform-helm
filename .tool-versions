@@ -1,3 +1,4 @@
+actionlint 1.7.12
 # renovate: datasource=github-releases depName=orhun/git-cliff extractVersion=^v(?<version>.+)$
 git-cliff 2.14.2
 golang 1.27.4
@@ -25,3 +26,5 @@ pre-commit 4.7.0
 python 3.15.2
 # renovate: datasource=github-releases depName=BurntSushi/ripgrep
 ripgrep 15.2.0
+# renovate: datasource=github-releases depName=zizmorcore/zizmor extractVersion=^v(?<version>.+)$
+zizmor 1.33.1

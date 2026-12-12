@@ -79,7 +79,7 @@ jobs:
         echo "${GITHUB_CONTEXT}"
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - name: Install tools
-      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
     - name: Configure curl and wget
       uses: ./.github/actions/setup-curl
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -87,7 +87,6 @@ jobs:
         path: |
           ~/.cache/go-build
           ~/go/pkg/mod
-          ~/.asdf/installs/golang/*/packages/pkg/mod
         key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-
@@ -97,7 +96,6 @@ jobs:
     - name: Install License Tool
       run: |
         make go.addlicense-install
-        asdf reshim golang
     - name: Check License
       run: |
         make go.addlicense-check
@@ -143,7 +141,7 @@ jobs:
       - name: Setup deploy-camunda
         uses: ./.github/actions/setup-deploy-camunda
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
       - name: Configure curl and wget
         uses: ./.github/actions/setup-curl
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -151,7 +149,6 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-            ~/.asdf/installs/golang/*/packages/pkg/mod
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
           restore-keys: |
             ${{ runner.os }}-go-
