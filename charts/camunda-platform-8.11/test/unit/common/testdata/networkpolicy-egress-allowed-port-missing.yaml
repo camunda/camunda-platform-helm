@@ -1,0 +1,9 @@
+global:
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+      allowedNamespaces:
+        - name: monitoring
+          ports:
+            - {}
