@@ -49,7 +49,7 @@ jobs:
       - name: Shepherd release-please PR through merge queue
         id: merge-queue
         continue-on-error: true
-        uses: camunda/infra-global-github-actions/ensure-pr-passes-merge-queue@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/ensure-pr-passes-merge-queue@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
         with:
           pr-number: ${{ inputs.pr-number }}
           app-id: ${{ steps.secrets.outputs.GH_APP_ID_DISTRO_CI }}

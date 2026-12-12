@@ -86,7 +86,7 @@ jobs:
         service-account: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
     - name: Authenticate to OpenShift
       if: matrix.distro.platform == 'rosa'
-      uses: redhat-actions/oc-login@2a1614bc977c054c8786c8e35fc9534bd0ddc156 # v2
+      uses: redhat-actions/oc-login@ad12965c3baefb67c5cbfbba663880e007acd965 # v2
       with:
         openshift_server_url: ${{ secrets[matrix.distro.secret.server-url] }}
         openshift_username: ${{ secrets[matrix.distro.secret.username] }}
