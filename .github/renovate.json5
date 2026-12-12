@@ -117,6 +117,12 @@
       schedule: ['every weekend'],
     },
     {
+      matchDepNames: ['go', 'golang', 'node', 'python'],
+      matchDatasources: ['docker', 'github-tags', 'golang-version', 'node-version'],
+      matchUpdateTypes: ['patch'],
+      schedule: [],
+    },
+    {
       matchManagers: ['custom.regex'],
       matchDepNames: ['helm/helm'],
       allowedVersions: '<4.0.0',
