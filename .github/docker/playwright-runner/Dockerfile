@@ -200,7 +200,7 @@ LABEL org.opencontainers.image.licenses="Apache-2.0"
 # ------------------------------------------------------------------------------
 ARG PLAYWRIGHT_VERSION=1.61.0
 # Keep in sync with .tool-versions (golang).
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 # Environment configuration
 ENV DEBIAN_FRONTEND=noninteractive

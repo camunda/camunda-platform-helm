@@ -1,6 +1,6 @@
 module scripts/camunda-core
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/jwalton/gchalk v1.3.0
