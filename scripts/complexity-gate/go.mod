@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/stretchr/testify v1.12.1
 	go.yaml.in/yaml/v4 v4.0.0
-	mvdan.cc/sh/v3 v3.14.1
+	mvdan.cc/sh/v3 v3.15.0
 )
 
 require go.yaml.in/yaml/v3 v3.0.5 // indirect

@@ -76,7 +76,7 @@ jobs:
           # commit_parsers). Reject them when the PR touches no user-facing
           # chart files. Mirrors the git-cliff exclude-paths in the
           # release-tools `release-notes` command so both layers stay in sync.
-          if printf '%s' "$PR_TITLE" | grep -qE '^(feat|fix|refactor|docs|revert)(\(.+\))?(!)?:'; then
+          if grep -qE '^(feat|fix|refactor|docs|revert)(\(.+\))?(!)?:' <<<"$PR_TITLE"; then
             user_facing=$(git diff --name-only "origin/${BASE_REF}...HEAD" \
               | grep '^charts/' \
               | grep -cvE '^charts/[^/]+/(test/|go\.mod$|go\.sum$)' \

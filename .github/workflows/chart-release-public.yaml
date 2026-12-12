@@ -576,10 +576,10 @@ jobs:
           echo "pr_number=${PR_NUMBER}" >> "$GITHUB_OUTPUT"
 
           current_labels="$(gh pr view "${PR_NUMBER}" --json labels --jq '.labels[].name')"
-          if echo "${current_labels}" | grep -qx "autorelease: pending"; then
+          if grep -qx "autorelease: pending" <<<"${current_labels}"; then
             gh pr edit "${PR_NUMBER}" --remove-label "autorelease: pending"
           fi
-          if ! echo "${current_labels}" | grep -qx "autorelease: published"; then
+          if ! grep -qx "autorelease: published" <<<"${current_labels}"; then
             gh pr edit "${PR_NUMBER}" --add-label "autorelease: published"
           fi
 
