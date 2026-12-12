@@ -606,6 +606,18 @@ jobs:
             echo "::notice::Release-please PR #${PR_NUMBER} changed; skipping approval and auto-merge"
             exit 0
           fi
+
+          # A re-run of the release (for example a train retry) finds the PR already queued
+          # or set to auto-merge; rebasing it now fails the push and raises a false alert.
+          # shellcheck disable=SC2016 # GraphQL variables, not shell expansions
+          queued=$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F number="${PR_NUMBER}" \
+            -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){autoMergeRequest{enabledAt} mergeQueueEntry{state}}}}' \
+            --jq '.data.repository.pullRequest | (.autoMergeRequest != null or .mergeQueueEntry != null)')
+          if [[ "$queued" == "true" ]]; then
+            echo "::notice::Release-please PR #${PR_NUMBER} is already queued or set to auto-merge"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! git merge-base --is-ancestor origin/main "origin/${head_ref}"; then
             git checkout -B "${head_ref}" "origin/${head_ref}"
             git rebase origin/main
