@@ -356,7 +356,6 @@ falls through to the shared global/secondary-storage sources otherwise.
 NOTE: Renders the explicit CamundaExporter registration so legacy
 `ZEEBE_BROKER_EXPORTERS_CAMUNDAEXPORTER_ARGS_*` env overrides merge into a map that has a
 `className`. `args.connect.type` is omitted; `camunda.data.secondary-storage.type` supplies it.
-Skipped when the RDBMS exporter is enabled.
 */ -}}
 {{- define "orchestration.hasCamundaExporter" -}}
 {{- and
@@ -365,7 +364,6 @@ Skipped when the RDBMS exporter is enabled.
         (eq (include "orchestration.secondaryStorage" .) "opensearch")
       )
       .Values.orchestration.exporters.camunda.enabled
-      (not .Values.orchestration.exporters.rdbms.enabled)
 -}}
 {{- end -}}
 
