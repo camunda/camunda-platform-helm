@@ -390,6 +390,13 @@ Authentication.
   {{- end -}}
 {{- end -}}
 
+{{- define "orchestration.authIssuerUrlEndpointEndSession" -}}
+  {{- $issuer := include "camundaPlatform.authIssuerUrlWithFallback" . -}}
+  {{- if and $issuer (eq (include "camundaPlatform.identityEnabled" .) "true") (eq (include "orchestration.authIssuerUrlEndpointAuth" .) (printf "%s/protocol/openid-connect/auth" $issuer)) -}}
+    {{- $issuer -}}/protocol/openid-connect/logout
+  {{- end -}}
+{{- end -}}
+
 {{- define "orchestration.authIssuerBackendUrlEndpointCerts" -}}
   {{- if .Values.orchestration.security.authentication.oidc.jwksUrl -}}
     {{- tpl .Values.orchestration.security.authentication.oidc.jwksUrl . -}}
