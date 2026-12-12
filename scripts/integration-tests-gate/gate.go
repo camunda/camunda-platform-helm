@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -27,11 +28,22 @@ type ghClient interface {
 	RunAttempt(runID string) (int, error)
 	AttemptStatus(runID string, attempt int) (string, error)
 	AttemptConclusion(runID string, attempt int) (string, error)
-	AttemptJobConclusions(runID string, attempt int) ([]string, error)
+	AttemptJobs(runID string, attempt int) ([]Job, error)
 	Rerun(runID string) error
 	Cancel(runID string) error
 	MergeQueueHeads(branch string) ([]string, error)
 	PullRequestHead(number string) (string, error)
+}
+
+type Job struct {
+	Name       string
+	Conclusion string
+	Steps      []Step
+}
+
+type Step struct {
+	Name       string
+	Conclusion string
 }
 
 type Gate struct {
@@ -312,6 +324,11 @@ func (g *Gate) Run(event, prHeadSHA, mgHeadSHA string) error {
 	if final == "success" {
 		return nil
 	}
+	if jobs, err := g.Client.AttemptJobs(runID, next); err != nil {
+		g.Logf("attempt %d: could not list jobs: %v", next, err)
+	} else {
+		g.annotateFailedJobs(next, jobs)
+	}
 	if final == "failure" {
 		g.Cmdf("::warning::attempt %d still failure after retry", next)
 	}
@@ -334,21 +351,74 @@ func (g *Gate) watchAndDecide(runID, runURL string, attempt int) error {
 	case "success":
 		return nil
 	case "failure":
+		if jobs, err := g.Client.AttemptJobs(runID, attempt); err != nil {
+			g.Logf("attempt %d: could not list jobs: %v", attempt, err)
+		} else {
+			g.annotateFailedJobs(attempt, jobs)
+		}
 		return errNeedsRetry
 	}
 	// A job killed by timeout-minutes is recorded as cancelled, and one
 	// cancelled job makes the whole run conclude cancelled, hiding any job
 	// that failed outright. Inspect the jobs before declaring the attempt
 	// unretryable.
-	jobs, err := g.Client.AttemptJobConclusions(runID, attempt)
+	jobs, err := g.Client.AttemptJobs(runID, attempt)
 	if err != nil {
 		return fmt.Errorf("%w: %s (inspecting jobs: %v)", ErrNotRetryable, conclusion, err)
 	}
-	for _, c := range jobs {
-		if c == "failure" || c == "cancelled" {
-			g.Logf("attempt %d concluded %s but job conclusions include %s; retrying", attempt, conclusion, c)
+	g.annotateFailedJobs(attempt, jobs)
+	for _, j := range jobs {
+		if isFailed(j.Conclusion) {
+			g.Logf("attempt %d concluded %s but job conclusions include %s; retrying", attempt, conclusion, j.Conclusion)
 			return errNeedsRetry
 		}
 	}
 	return fmt.Errorf("%w: %s", ErrNotRetryable, conclusion)
+}
+
+const maxAnnotatedJobs = 100
+
+func isFailed(conclusion string) bool {
+	return conclusion == "failure" || conclusion == "cancelled" || conclusion == "timed_out"
+}
+
+// FailedJobLines returns one "<job> | <conclusion> | step: <step>" line per
+// failed job. The first failed step is used; "-" when none is reported.
+func FailedJobLines(jobs []Job) []string {
+	var lines []string
+	for _, j := range jobs {
+		if !isFailed(j.Conclusion) {
+			continue
+		}
+		step := "-"
+		for _, s := range j.Steps {
+			if isFailed(s.Conclusion) {
+				step = s.Name
+				break
+			}
+		}
+		lines = append(lines, fmt.Sprintf("%s | %s | step: %s", j.Name, j.Conclusion, step))
+	}
+	return lines
+}
+
+// escapeCommandData applies the workflow command escaping for the message
+// part of an annotation.
+func escapeCommandData(s string) string {
+	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
+}
+
+// annotateFailedJobs writes a single ::notice:: annotation per attempt,
+// because GitHub keeps at most 10 annotations of each level per step.
+func (g *Gate) annotateFailedJobs(attempt int, jobs []Job) {
+	lines := FailedJobLines(jobs)
+	if len(lines) == 0 {
+		return
+	}
+	total := len(lines)
+	if total > maxAnnotatedJobs {
+		lines = append(lines[:maxAnnotatedJobs], fmt.Sprintf("... and %d more", total-maxAnnotatedJobs))
+	}
+	g.Cmdf("::notice title=failed matrix jobs attempt %d (%d)::%s",
+		attempt, total, escapeCommandData(strings.Join(lines, "\n")))
 }
