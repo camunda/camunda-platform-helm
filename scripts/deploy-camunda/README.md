@@ -323,6 +323,13 @@ To add a scenario for a shape you frequently deploy:
    and orphan resources. Topology releases use the same values-layer checks;
    `TestTopologyValidate*` in `matrix/topology_test.go` covers their local
    requirements and cross-release references.
+4. Re-run
+   `cd scripts/deploy-camunda && go test ./catalogue/ -run TestBuiltinCatalogueGolden -update-golden`
+   to refresh `catalogue/testdata/builtin_catalogue.golden`, the builtin
+   Recipe view of every chart version's registry. Adding, removing or
+   reordering a `manifest.yaml` row changes it. The file has no `.yaml`
+   suffix because `make go.update-golden-only-cleanup` deletes
+   `*golden*.yaml`.
 
 `deploy-camunda matrix run --shortname-filter my-scenario` now picks it
 up. When you're done iterating, if it's useful to more than one person,
@@ -808,8 +815,13 @@ depends on which subcommand you're using:
   either both fields, or `ingressHostname` as a full FQDN override.
 
 Set the base domain to the DNS zone your cluster's ingress controller
-serves — for example `ci.distro.ultrawombat.com` in Camunda CI or
-`apps.mycompany.example` in your own cluster.
+serves. `--ingress-base-domain`, `--ingress-base-domain-gke` and
+`--ingress-base-domain-eks` only accept the entries of
+[`config.ValidIngressBaseDomains`](config/config.go)
+(`ci.distro.ultrawombat.com`, `distribution.aws.camunda.cloud`); any other
+value is rejected by `config.Validate` in [`config/merge.go`](config/merge.go)
+and by the matrix flag check in [`cmd/matrix.go`](cmd/matrix.go). For a
+zone of your own cluster, set `ingressHostname` to the full FQDN instead.
 
 ### Operator CRDs missing
 
@@ -898,6 +910,11 @@ Two commands cover most first-pass debugging:
   kube-context reachability, docker creds, vault-mapping vars,
   scenario `$PLACEHOLDER`s, companion vars. `--fix` prompts for
   missing vars and writes them to `.env`. Exits non-zero on any ✗.
+  `--format json` (default `text`) prints one `deploy-camunda/v1`
+  `Result` envelope instead: every check in `outputs.checks`, unset
+  variable names in `outputs.missingEnv`, each ✗ in `errors`, and
+  `slots: []`. Values of secrets are never included. Not combinable
+  with `--fix`.
 - `deploy-camunda config env --show-origin` — effective env table
   with source per key; secrets masked unless `--unmask`.
 
@@ -915,10 +932,22 @@ For a full command reference and operational patterns, see
 | `deploy-camunda config init --from-example <name>` | Non-interactively drop an embedded starter file into place. |
 | `deploy-camunda config init --non-interactive` | Verify an existing config file + run `doctor` without any prompting. Suitable for CI. |
 | `deploy-camunda config init --list-examples` | List the embedded starter templates. |
-| `deploy-camunda doctor [--fix]` | Preflight checklist. |
+| `deploy-camunda doctor [--fix] [--format text\|json]` | Preflight checklist. |
 | `deploy-camunda config env [--show-origin] [--unmask]` | Show effective env variables with provenance. |
 | `deploy-camunda config set/get/list/use/create/show` | Manage deployment profiles. |
 | `deploy-camunda watch --namespace <ns> --kube-context <ctx>` | Poll a running deploy and diagnose CrashLoopBackOff / ImagePullBackOff live. Use the same explicit context as the deploy. |
+
+### Output format and strict flags
+
+The flags below are not shared across commands: each exists only where
+listed, with its own values and default.
+
+| Flag | Command | Values | Default | Code |
+| --- | --- | --- | --- | --- |
+| `--format` | `matrix list` | `table`, `json` | `table` | `newMatrixListCommand` in [`cmd/matrix.go`](cmd/matrix.go), validated by `matrix.Print` in [`matrix/matrix.go`](matrix/matrix.go) |
+| `--format` | `doctor` | `text`, `json` | `text` | [`cmd/doctor.go`](cmd/doctor.go), validated by `validateDoctorFlags` in [`cmd/doctor_format.go`](cmd/doctor_format.go) via `format.ValidateOutput` in [`format/result.go`](format/result.go); `json` cannot be combined with `--fix` |
+| `--strict-secrets` | root `deploy-camunda` (single deploy) | boolean | `false` | [`cmd/root.go`](cmd/root.go) |
+| `--strict` | `watch replay` | boolean | `true` | [`cmd/watch.go`](cmd/watch.go) |
 
 ### Matrix flags reference
 
