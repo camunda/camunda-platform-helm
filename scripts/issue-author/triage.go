@@ -24,8 +24,11 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -85,17 +88,20 @@ Analyze the following GitHub issue and provide a triage assessment following the
 	moveMutation = `mutation($projectId:ID!,$itemId:ID!,$fieldId:ID!,$optionId:String!){updateProjectV2ItemFieldValue(input:{projectId:$projectId,itemId:$itemId,fieldId:$fieldId,value:{singleSelectOptionId:$optionId}}){projectV2Item{id}}}`
 )
 
-var rule = strings.Repeat("━", 80)
+var (
+	rule     = strings.Repeat("━", 80)
+	issueRef = regexp.MustCompile(`^#?[0-9]+$`)
+)
 
 type triage struct {
-	gh                                      func(args ...string) ([]byte, error)
-	author                                  client
-	http                                    *http.Client
-	gleanURL, gleanToken, slackURL          string
-	owner, repo, serverURL, runURL, summary string
-	project                                 int
-	threshold                               float64
-	classificationOnly, labelEvent          bool
+	gh                              func(args ...string) ([]byte, error)
+	author                          client
+	http                            *http.Client
+	gleanURL, gleanToken, slackURL  string
+	owner, repo, serverURL, summary string
+	project                         int
+	threshold                       float64
+	classificationOnly, unmarked    bool
 }
 
 type issue struct {
@@ -124,19 +130,18 @@ func runTriage() error {
 	tr := triage{
 		gh:                 gh,
 		author:             newClient(owner+"/"+repo, token),
-		http:               &http.Client{CheckRedirect: noRedirect},
+		http:               &http.Client{CheckRedirect: noRedirect, Timeout: 2 * time.Minute},
 		gleanURL:           gleanChatURL,
 		gleanToken:         os.Getenv("GLEAN_API_TOKEN"),
 		slackURL:           os.Getenv("SLACK_DISTRO_BOT_WEBHOOK_GH"),
 		owner:              owner,
 		repo:               repo,
 		serverURL:          os.Getenv("GITHUB_SERVER_URL"),
-		runURL:             os.Getenv("GITHUB_SERVER_URL") + "/" + os.Getenv("GITHUB_REPOSITORY") + "/actions/runs/" + os.Getenv("GITHUB_RUN_ID"),
 		summary:            os.Getenv("GITHUB_STEP_SUMMARY"),
 		project:            project,
 		threshold:          threshold,
 		classificationOnly: os.Getenv("CLASSIFICATION_ONLY") == "true",
-		labelEvent:         os.Getenv("EVENT_ACTION") == "labeled" || os.Getenv("EVENT_ACTION") == "unlabeled",
+		unmarked:           os.Getenv("EVENT_ACTION") == "unlabeled" && os.Getenv("EVENT_LABEL") == "triage:manual",
 	}
 	for number := range strings.FieldsSeq(os.Getenv("ISSUE_NUMBERS")) {
 		if err := tr.process(number); err != nil {
@@ -213,8 +218,8 @@ func (tr *triage) process(number string) error {
 		return err
 	}
 	medic := !internal && data.User.Type != "Bot"
-	if medic && tr.labelEvent {
-		fmt.Println("⏭️  Skipping: label event on an issue from outside SMX")
+	if medic && tr.unmarked {
+		fmt.Println("⏭️  Skipping: triage:manual removed from an issue from outside SMX")
 		return nil
 	}
 	text, err := tr.ask(fmt.Sprintf(promptFormat, tr.slug(), number, data.Title, strings.TrimRight(data.Body, "\n"), cmp.Or(labels, "none")))
@@ -353,13 +358,9 @@ func (tr *triage) invalid(number, text string) error {
 	return tr.summarize("Issue #" + number + ": assessment failed; manual review needed.\n")
 }
 
-func (tr *triage) record(number string, result assessment) error {
-	fmt.Printf("📊 AI Assessment:\n   Work Type: %s\n   Kind: %s\n   Severity: %s\n   Likelihood: %s\n   Confidence: %s\n", result.workType, cmp.Or(result.kind, "none"), result.severity, result.likelihood, result.confidence)
-	return tr.summarize(fmt.Sprintf("\n### Issue #%s — suggested priority\nSeverity: %s; likelihood: %s; confidence: %s\n\n%s\n", number, result.severity, result.likelihood, result.confidence, result.rationale))
-}
-
 func (tr *triage) apply(number string, result assessment) error {
-	if err := tr.record(number, result); err != nil {
+	fmt.Printf("📊 AI Assessment:\n   Work Type: %s\n   Kind: %s\n   Severity: %s\n   Likelihood: %s\n   Confidence: %s\n", result.workType, cmp.Or(result.kind, "none"), result.severity, result.likelihood, result.confidence)
+	if err := tr.summarize(fmt.Sprintf("\n### Issue #%s — suggested priority\nSeverity: %s; likelihood: %s; confidence: %s\n\n%s\n", number, result.severity, result.likelihood, result.confidence, result.rationale)); err != nil {
 		return err
 	}
 	if confidence, err := strconv.ParseFloat(result.confidence, 64); err != nil || confidence < tr.threshold {
@@ -383,22 +384,35 @@ func (tr *triage) manual(number string) error {
 	return tr.edit(number, "--add-label", "triage:manual")
 }
 
+func allowed(value string, values ...string) string {
+	if slices.Contains(values, value) {
+		return value
+	}
+	return "unknown"
+}
+
 func (tr *triage) medic(number string, data issue, text string) error {
 	line := "No usable AI triage result, manual triage needed."
-	result, ok := parseAssessment(text)
-	switch {
-	case !ok && text != "":
-		fmt.Printf("❌ Invalid JSON in AI response\nAI response: %s\n", text)
-	case ok:
-		if err := tr.record(number, result); err != nil {
-			return err
+	if result, ok := parseAssessment(text); ok {
+		confidence := "unknown"
+		if value, err := strconv.ParseFloat(result.confidence, 64); err == nil {
+			confidence = strconv.FormatFloat(value, 'f', -1, 64)
 		}
-		line = fmt.Sprintf("AI suggestion: kind %s, severity %s, likelihood %s, confidence %s.", cmp.Or(result.kind, "unknown"), result.severity, result.likelihood, result.confidence)
-		if result.similar != "" {
-			line += " Similar issues: " + result.similar + "."
+		line = fmt.Sprintf("AI suggestion: kind %s, severity %s, likelihood %s, confidence %s.",
+			allowed(result.kind, "bug", "chore", "docs", "feature-request", "internal", "refactor", "research"),
+			allowed(result.severity, "low", "mid", "high", "critical"),
+			allowed(result.likelihood, "low", "mid", "high"), confidence)
+		var refs []string
+		for ref := range strings.SplitSeq(result.similar, ", ") {
+			if issueRef.MatchString(ref) {
+				refs = append(refs, "#"+strings.TrimPrefix(ref, "#"))
+			}
 		}
-		if result.missingInfo == "true" && result.missingDetails != "" {
-			line += " Missing information: " + result.missingDetails
+		if len(refs) > 0 {
+			line += " Similar issues: " + strings.Join(refs, ", ") + "."
+		}
+		if result.missingInfo == "true" {
+			line += " The AI flags missing information."
 		}
 	}
 	if err := tr.notify(number, data, line); err != nil {
@@ -494,9 +508,9 @@ func (tr *triage) move(number string) (bool, error) {
 
 func (tr *triage) notify(number string, data issue, line string) error {
 	fmt.Println("📣 Sending Slack notification...")
-	escape := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace
-	text := medicGroup + " 🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + escape(data.Title) + "> by " + data.User.Login + "\n" + escape(line) + " <" + tr.runURL + "|Triage run>"
-	payload, err := json.Marshal(map[string]string{"text": text})
+	title := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(data.Title)
+	text := medicGroup + " 🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + title + "> by " + data.User.Login + "\n" + line
+	payload, err := json.Marshal(map[string]any{"text": text, "unfurl_links": false, "unfurl_media": false})
 	if err != nil {
 		return err
 	}

@@ -109,7 +109,6 @@ func (f *fake) triage(t *testing.T) *triage {
 		owner:      "camunda",
 		repo:       "camunda-platform-helm",
 		serverURL:  "https://github.com",
-		runURL:     "https://github.com/camunda/camunda-platform-helm/actions/runs/7",
 		summary:    filepath.Join(t.TempDir(), "summary"),
 		project:    33,
 		threshold:  0.7,
@@ -185,7 +184,7 @@ func TestMedicOutcomes(t *testing.T) {
 	for _, tc := range []struct {
 		name, issue, answer, line, wantCalls string
 		slackStatus                          int
-		gleanDown, labelEvent, wantErr       bool
+		gleanDown, unmarked, wantErr         bool
 	}{
 		{name: "accepted", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore, severity critical, likelihood high, confidence 0.9.", wantCalls: fetch + mark},
 		{name: "feature request", answer: gleanAnswer(`{"kind":"feature-request","severity":"mid","likelihood":"low","confidence":0.8}`), line: "AI suggestion: kind feature-request, severity mid, likelihood low, confidence 0.8.", wantCalls: fetch + mark},
@@ -194,15 +193,15 @@ func TestMedicOutcomes(t *testing.T) {
 		{name: "invalid JSON", answer: gleanAnswer("I cannot assess this issue."), line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark},
 		{name: "empty Glean answer", answer: `{"error":"timeout"}`, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark},
 		{name: "Glean unreachable", gleanDown: true, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark, wantErr: true},
-		{name: "Slack mention in AI text", answer: gleanAnswer(`{"kind":"<!channel>","severity":"mid","confidence":0.8}`), line: "AI suggestion: kind &lt;!channel&gt;, severity mid", wantCalls: fetch + mark},
+		{name: "free text from the AI", answer: gleanAnswer(`{"kind":"<!channel> https://evil.example/k","severity":"high","likelihood":"mid","confidence":0.9,"rationale":"secret","similar_issues":["#12","https://evil.example/s"],"missing_info":true,"missing_info_details":"https://evil.example/m"}`), line: "AI suggestion: kind unknown, severity high, likelihood mid, confidence 0.9. Similar issues: #12. The AI flags missing information.", wantCalls: fetch + mark},
 		{name: "Slack failure", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore", slackStatus: http.StatusInternalServerError, wantCalls: fetch, wantErr: true},
-		{name: "label event", answer: gleanAnswer(accepted), labelEvent: true, wantCalls: fetch},
+		{name: "triage:manual removed", answer: gleanAnswer(accepted), unmarked: true, wantCalls: fetch},
 		{name: "bot author", issue: `{"title":"Report","state":"open","user":{"login":"renovate[bot]","type":"Bot"}}`, answer: gleanAnswer(accepted)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fake{issue: cmp.Or(tc.issue, issueJSON("open")), answer: tc.answer, project: projectData(inbox, true, true), slackStatus: tc.slackStatus}
 			tr := f.triage(t)
-			tr.labelEvent = tc.labelEvent
+			tr.unmarked = tc.unmarked
 			if tc.gleanDown {
 				tr.gleanURL = "http://127.0.0.1:1/glean"
 			}
@@ -213,15 +212,18 @@ func TestMedicOutcomes(t *testing.T) {
 			if bot && (!strings.Contains(text, "query=mutation(") || !strings.Contains(text, "--add-label TRIAGE:COMPLETED") || strings.Contains(text, "triage:manual")) || !bot && text != tc.wantCalls {
 				t.Fatalf("calls:\n%s", text)
 			}
+			if _, err := os.Stat(tr.summary); bot == errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("summary written=%t for bot=%t", err == nil, bot)
+			}
 			body := f.body("/slack")
-			if (body == nil) != (bot || tc.labelEvent) || tc.labelEvent && f.body("/glean") != nil {
+			if (body == nil) != (bot || tc.unmarked) || tc.unmarked && f.body("/glean") != nil {
 				t.Fatalf("Slack payload %s", body)
 			}
 			if body == nil {
 				return
 			}
 			var payload struct{ Text string }
-			if err := json.Unmarshal(body, &payload); err != nil || !strings.HasPrefix(payload.Text, medicGroup+" 🎫 [helm] ") || !strings.Contains(payload.Text, tc.line) {
+			if err := json.Unmarshal(body, &payload); err != nil || !strings.HasPrefix(payload.Text, medicGroup+" 🎫 [helm] ") || !strings.Contains(payload.Text, tc.line) || strings.Contains(payload.Text, "evil.example") {
 				t.Fatalf("Slack payload %s", body)
 			}
 		})
