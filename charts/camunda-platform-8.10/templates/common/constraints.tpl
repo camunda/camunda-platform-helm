@@ -1036,6 +1036,18 @@ Usage:
   {{- include "camunda.constraints.trustStoreWarnings" . }}
   {{- include "camunda.constraints.transportWarnings" . }}
 
+  {{- if and (eq (include "camundaPlatform.topologyMode" .) "hub") (eq (include "camundaHub.webModelerEnabled" .) "true") }}
+    {{- $hub := include "camundaHub.values" . | fromYaml }}
+    {{- if not (or $hub.restapi.configuration $hub.restapi.clusters) }}
+      {{- range $cluster := .Values.global.topology.clusters }}
+        {{- $version := toString $cluster.version }}
+        {{- if not (or (eq $version "latest" "SNAPSHOT") (regexMatch `^[0-9]+\.[0-9]+(-SNAPSHOT|(\.[0-9]+)+([-+].+)?)$` (trim $version))) }}
+          {{- printf "\n[camunda][warning] global.topology.clusters[%s].version has an unrecognized format. Use the deployed Camunda version (for example, 8.10.8), not a wildcard. Hub may reject this cluster at startup." $cluster.id }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
+
   {{/* Warn when webModeler pusher secret is auto-generated */}}
   {{- if eq (include "camundaHub.webModelerEnabled" .) "true" }}
     {{- $pusher := mustMergeOverwrite (deepCopy .Values.webModeler.restapi.pusher) (.Values.camundaHub.restapi.pusher | default dict) }}
