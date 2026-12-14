@@ -5,7 +5,7 @@
 #
 # This workflow automatically triages new/untriaged issues using Glean Chat API (RAG).
 # It analyzes issues against Distro triage documentation and applies severity/likelihood labels,
-# posts a structured triage assessment comment, and moves issues to Backlog.
+# and moves issues to Backlog.
 #
 # How it works:
 # - Triggers on issue events (opened, labeled, unlabeled, reopened, transferred) and manual dispatch
@@ -14,7 +14,6 @@
 # - Calls Glean Chat API with issue content for AI-powered triage assessment
 # - Skips issues with confidence < 0.7 or 'triage:manual' label
 # - Applies severity/* and likelihood/* labels based on AI assessment
-# - Posts a triage assessment comment with rationale and similar issues
 # - Moves issue to 📋 Backlog
 # - The assign-urgency-to-issue.yml workflow then calculates urgency and routes to Ready if immediate
 #
@@ -200,4 +199,5 @@ jobs:
           GLEAN_API_TOKEN: ${{ steps.vault-secrets.outputs.GLEAN_API_TOKEN }}
           SLACK_DISTRO_BOT_WEBHOOK_GH: ${{ steps.vault-secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK_GH }}
           CLASSIFICATION_ONLY: ${{ inputs.classification_only || false }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: make run.issue-triage

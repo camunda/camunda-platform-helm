@@ -15,6 +15,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,6 +35,7 @@ const accepted = `{"work_type":"TASK","kind":"chore","severity":"critical","like
 type fake struct {
 	issue, answer, labels, project string
 	internal, moveFails            bool
+	slackStatus                    int
 	calls                          [][]string
 	mu                             sync.Mutex
 	bodies                         map[string][]byte
@@ -86,9 +88,11 @@ func (f *fake) triage(t *testing.T) *triage {
 				t.Error("missing Glean request headers")
 			}
 			fmt.Fprint(w, f.answer)
+		case r.URL.Path == "/slack" && f.slackStatus != 0:
+			w.WriteHeader(f.slackStatus)
 		case strings.Contains(r.URL.Path, "/issues/"):
 			fmt.Fprint(w, `{"user":{"login":"author","type":"User"}}`)
-		case strings.Contains(r.URL.Path, "/distribution/") && f.internal:
+		case strings.Contains(r.URL.Path, "/teams/smx/") && f.internal:
 			fmt.Fprint(w, `[{"login":"author"}]`)
 		case strings.Contains(r.URL.Path, "/members"):
 			fmt.Fprint(w, `[{"login":"someone"}]`)
@@ -105,6 +109,7 @@ func (f *fake) triage(t *testing.T) *triage {
 		owner:      "camunda",
 		repo:       "camunda-platform-helm",
 		serverURL:  "https://github.com",
+		runURL:     "https://github.com/camunda/camunda-platform-helm/actions/runs/7",
 		summary:    filepath.Join(t.TempDir(), "summary"),
 		project:    33,
 		threshold:  0.7,
@@ -163,31 +168,63 @@ func sameJSON(t *testing.T, got []byte, want string) {
 	}
 }
 
-func TestTriageMatchesBash(t *testing.T) {
-	f := &fake{issue: read(t, "issue.json"), answer: read(t, "glean-response.json"), project: projectData(inbox, true, true)}
+func TestMedicNotification(t *testing.T) {
+	f := &fake{issue: read(t, "issue.json"), answer: read(t, "glean-response.json")}
 	if err := f.triage(t).process("42"); err != nil {
 		t.Fatal(err)
 	}
 	sameJSON(t, f.body("/glean"), read(t, "glean-request.json"))
 	sameJSON(t, f.body("/slack"), read(t, "slack.json"))
-	var posted string
-	for _, args := range f.calls {
-		if args[0] == "issue" && args[1] == "comment" {
-			posted = args[len(args)-1]
-		}
+	if text := f.log(); !strings.HasSuffix(text, "\nissue edit 42 --repo camunda/camunda-platform-helm --add-label triage:manual\n") || strings.Count(text, "\n") != 2 {
+		t.Errorf("calls:\n%s", text)
 	}
-	if want := read(t, "comment.md"); posted != want {
-		t.Errorf("comment\n%s\nwant\n%s", posted, want)
-	}
-	for _, want := range []string{
-		"issue edit 42 --repo camunda/camunda-platform-helm --add-label severity/high --add-label likelihood/mid --add-label TRIAGE:COMPLETED\n",
-		"--add-label kind/bug\n",
-		"--add-label BLOCKER/INFO\n",
-		"-f itemId=item -f fieldId=status -f optionId=backlog\n",
+}
+
+func TestMedicOutcomes(t *testing.T) {
+	const fetch, mark = "api /repos/camunda/camunda-platform-helm/issues/42\n", "issue edit 42 --repo camunda/camunda-platform-helm --add-label triage:manual\n"
+	for _, tc := range []struct {
+		name, issue, answer, line, wantCalls string
+		slackStatus                          int
+		gleanDown, labelEvent, wantErr       bool
+	}{
+		{name: "accepted", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore, severity critical, likelihood high, confidence 0.9.", wantCalls: fetch + mark},
+		{name: "feature request", answer: gleanAnswer(`{"kind":"feature-request","severity":"mid","likelihood":"low","confidence":0.8}`), line: "AI suggestion: kind feature-request, severity mid, likelihood low, confidence 0.8.", wantCalls: fetch + mark},
+		{name: "low confidence", answer: gleanAnswer(`{"severity":"high","confidence":0.4}`), line: "AI suggestion: kind unknown, severity high, likelihood low, confidence 0.4.", wantCalls: fetch + mark},
+		{name: "unknown severity", answer: gleanAnswer(`{"severity":"unknown","confidence":0.9}`), line: "AI suggestion: kind unknown, severity unknown, likelihood low, confidence 0.9.", wantCalls: fetch + mark},
+		{name: "invalid JSON", answer: gleanAnswer("I cannot assess this issue."), line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark},
+		{name: "empty Glean answer", answer: `{"error":"timeout"}`, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark},
+		{name: "Glean unreachable", gleanDown: true, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark, wantErr: true},
+		{name: "Slack mention in AI text", answer: gleanAnswer(`{"kind":"<!channel>","severity":"mid","confidence":0.8}`), line: "AI suggestion: kind &lt;!channel&gt;, severity mid", wantCalls: fetch + mark},
+		{name: "Slack failure", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore", slackStatus: http.StatusInternalServerError, wantCalls: fetch, wantErr: true},
+		{name: "label event", answer: gleanAnswer(accepted), labelEvent: true, wantCalls: fetch},
+		{name: "bot author", issue: `{"title":"Report","state":"open","user":{"login":"renovate[bot]","type":"Bot"}}`, answer: gleanAnswer(accepted)},
 	} {
-		if !strings.Contains(f.log(), want) {
-			t.Errorf("missing %q in\n%s", want, f.log())
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fake{issue: cmp.Or(tc.issue, issueJSON("open")), answer: tc.answer, project: projectData(inbox, true, true), slackStatus: tc.slackStatus}
+			tr := f.triage(t)
+			tr.labelEvent = tc.labelEvent
+			if tc.gleanDown {
+				tr.gleanURL = "http://127.0.0.1:1/glean"
+			}
+			if err := tr.process("42"); (err != nil) != tc.wantErr {
+				t.Fatalf("error=%v calls:\n%s", err, f.log())
+			}
+			text, bot := f.log(), tc.issue != ""
+			if bot && (!strings.Contains(text, "query=mutation(") || !strings.Contains(text, "--add-label TRIAGE:COMPLETED") || strings.Contains(text, "triage:manual")) || !bot && text != tc.wantCalls {
+				t.Fatalf("calls:\n%s", text)
+			}
+			body := f.body("/slack")
+			if (body == nil) != (bot || tc.labelEvent) || tc.labelEvent && f.body("/glean") != nil {
+				t.Fatalf("Slack payload %s", body)
+			}
+			if body == nil {
+				return
+			}
+			var payload struct{ Text string }
+			if err := json.Unmarshal(body, &payload); err != nil || !strings.HasPrefix(payload.Text, medicGroup+" 🎫 [helm] ") || !strings.Contains(payload.Text, tc.line) {
+				t.Fatalf("Slack payload %s", body)
+			}
+		})
 	}
 }
 
@@ -207,7 +244,7 @@ func TestGleanResponses(t *testing.T) {
 		{"not JSON", `<html>bad gateway</html>`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := &fake{issue: issueJSON("open"), answer: tc.response, project: projectData(inbox, true, true)}
+			f := &fake{issue: issueJSON("open"), answer: tc.response, project: projectData(inbox, true, true), internal: true}
 			if err := f.triage(t).process("42"); err != nil {
 				t.Fatal(err)
 			}
@@ -247,25 +284,23 @@ func TestAssessmentParsing(t *testing.T) {
 
 func TestUncertainAssessments(t *testing.T) {
 	for _, tc := range []struct {
-		name, confidence, severity         string
-		internal, wantManual, wantAccepted bool
+		name, confidence, severity string
+		wantManual, wantAccepted   bool
 	}{
-		{"internal low", "0.4", "high", true, true, false},
-		{"internal unknown", "0.9", "unknown", true, true, false},
-		{"internal missing confidence", "null", "high", true, true, false},
-		{"internal accepted", "0.9", "high", true, false, true},
-		{"external low", "0.4", "high", false, false, false},
-		{"external unknown", "0.9", "unknown", false, false, false},
-		{"external at threshold", "0.7", "mid", false, false, true},
+		{"low", "0.4", "high", true, false},
+		{"unknown", "0.9", "unknown", true, false},
+		{"missing confidence", "null", "high", true, false},
+		{"at threshold", "0.7", "mid", false, true},
+		{"accepted", "0.9", "high", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := &fake{issue: issueJSON("open"), answer: gleanAnswer(`{"severity":"` + tc.severity + `","confidence":` + tc.confidence + `}`), project: projectData(inbox, true, true), internal: tc.internal}
+			f := &fake{issue: issueJSON("open"), answer: gleanAnswer(`{"severity":"` + tc.severity + `","confidence":` + tc.confidence + `}`), project: projectData(inbox, true, true), internal: true}
 			tr := f.triage(t)
 			if err := tr.process("42"); err != nil {
 				t.Fatal(err)
 			}
 			text := f.log()
-			if strings.Contains(text, "--add-label triage:manual") != tc.wantManual || strings.Contains(text, "api graphql") != tc.wantAccepted || strings.Contains(text, "issue comment") != (tc.wantAccepted && !tc.internal) {
+			if strings.Contains(text, "--add-label triage:manual") != tc.wantManual || strings.Contains(text, "api graphql") != tc.wantAccepted || f.body("/slack") != nil {
 				t.Fatalf("unexpected handling:\n%s", text)
 			}
 			if summary, err := os.ReadFile(tr.summary); err != nil || !strings.Contains(string(summary), "### Issue #42 — suggested priority\nSeverity: "+tc.severity) {
@@ -276,54 +311,42 @@ func TestUncertainAssessments(t *testing.T) {
 }
 
 func TestInvalidAssessment(t *testing.T) {
-	for name, internal := range map[string]bool{"internal": true, "external": false} {
-		t.Run(name, func(t *testing.T) {
-			f := &fake{issue: issueJSON("open"), answer: gleanAnswer("I cannot assess this issue."), internal: internal}
-			tr := f.triage(t)
-			for _, number := range []string{"42", "43"} {
-				if err := tr.process(number); err != nil {
-					t.Fatal(err)
-				}
-			}
-			text := f.log()
-			summary, _ := os.ReadFile(tr.summary)
-			if strings.Count(text, "--add-label triage:manual") != 2 || strings.Count(text, "manual triage required") != map[bool]int{true: 0, false: 2}[internal] || strings.Contains(string(summary), "Issue #43: assessment failed; manual review needed.\n") != internal {
-				t.Fatalf("invalid failure handling:\n%s\nsummary %q", text, summary)
-			}
-		})
+	f := &fake{issue: issueJSON("open"), answer: gleanAnswer("I cannot assess this issue."), internal: true}
+	tr := f.triage(t)
+	for _, number := range []string{"42", "43"} {
+		if err := tr.process(number); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text := f.log()
+	summary, _ := os.ReadFile(tr.summary)
+	if strings.Count(text, "--add-label triage:manual") != 2 || strings.Contains(text, "issue comment") || !strings.Contains(string(summary), "Issue #43: assessment failed; manual review needed.\n") {
+		t.Fatalf("invalid failure handling:\n%s\nsummary %q", text, summary)
 	}
 }
 
 func TestBacklogRouting(t *testing.T) {
 	for _, tc := range []struct {
-		name, status                                        string
-		internal, missingItem, missingOption, mutationError bool
-		existingKind, slackFails                            bool
-		wantMove, wantComplete, wantSlack                   bool
+		name, status                              string
+		missingItem, missingOption, mutationError bool
+		existingKind, wantMove, wantComplete      bool
 	}{
-		{name: "internal Inbox", status: inbox, internal: true, wantMove: true, wantComplete: true},
-		{name: "internal existing kind", status: inbox, internal: true, existingKind: true, wantMove: true, wantComplete: true},
-		{name: "internal unset", internal: true, wantMove: true, wantComplete: true},
-		{name: "internal Backlog", status: backlog, internal: true, wantComplete: true},
-		{name: "internal in progress", status: "In Progress", internal: true, wantComplete: true},
-		{name: "internal missing item", internal: true, missingItem: true},
-		{name: "internal missing option", internal: true, missingOption: true},
-		{name: "internal mutation failure", internal: true, mutationError: true, wantMove: true},
-		{name: "external Inbox", status: inbox, wantMove: true, wantComplete: true, wantSlack: true},
-		{name: "external missing item", missingItem: true, wantComplete: true, wantSlack: true},
-		{name: "external Slack failure", status: inbox, slackFails: true, wantMove: true, wantComplete: true},
+		{name: "Inbox", status: inbox, wantMove: true, wantComplete: true},
+		{name: "existing kind", status: inbox, existingKind: true, wantMove: true, wantComplete: true},
+		{name: "unset", wantMove: true, wantComplete: true},
+		{name: "Backlog", status: backlog, wantComplete: true},
+		{name: "in progress", status: "In Progress", wantComplete: true},
+		{name: "missing item", missingItem: true},
+		{name: "missing option", missingOption: true},
+		{name: "mutation failure", mutationError: true, wantMove: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			labels := "severity/low\nlikelihood/low\n"
 			if tc.existingKind {
 				labels += "kind/bug\n"
 			}
-			f := &fake{issue: issueJSON("open"), answer: gleanAnswer(accepted), labels: labels, project: projectData(tc.status, !tc.missingItem, !tc.missingOption), internal: tc.internal, moveFails: tc.mutationError}
-			tr := f.triage(t)
-			if tc.slackFails {
-				tr.slackURL = ""
-			}
-			if err := tr.process("42"); (err != nil) != tc.mutationError {
+			f := &fake{issue: issueJSON("open"), answer: gleanAnswer(accepted), labels: labels, project: projectData(tc.status, !tc.missingItem, !tc.missingOption), internal: true, moveFails: tc.mutationError}
+			if err := f.triage(t).process("42"); (err != nil) != tc.mutationError {
 				t.Fatalf("error=%v calls:\n%s", err, f.log())
 			}
 			text := f.log()
@@ -335,37 +358,14 @@ func TestBacklogRouting(t *testing.T) {
 					t.Errorf("marker %q want=%t calls:\n%s", marker, want, text)
 				}
 			}
-			if (f.body("/slack") != nil) != tc.wantSlack {
-				t.Errorf("Slack notification want=%t", tc.wantSlack)
+			if f.body("/slack") != nil {
+				t.Error("unexpected Slack notification")
 			}
-			if tc.internal && strings.Contains(text, "--add-label severity/critical") {
+			if strings.Contains(text, "--add-label severity/critical") {
 				t.Error("existing priority overwritten")
 			}
-			if tc.internal && tc.wantMove && tc.wantComplete && strings.Index(text, "query=mutation(") > strings.Index(text, "--add-label TRIAGE:COMPLETED") {
+			if tc.wantMove && tc.wantComplete && strings.Index(text, "query=mutation(") > strings.Index(text, "--add-label TRIAGE:COMPLETED") {
 				t.Error("marked complete before routing")
-			}
-		})
-	}
-}
-
-func TestFeatureRequestRouting(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		labels []string
-		wantPM bool
-	}{
-		{"external feature request", nil, true},
-		{"kind/internal label", []string{"kind/internal"}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := &fake{issue: issueJSON("open", tc.labels...), answer: gleanAnswer(`{"kind":"feature-request","severity":"mid","likelihood":"low","confidence":0.8}`), project: projectData(inbox, true, true)}
-			if err := f.triage(t).process("42"); err != nil {
-				t.Fatal(err)
-			}
-			text := f.log()
-			routed := strings.Contains(text, "--add-label kind/feature-request --add-label triage:manual\n") && strings.Contains(text, "--add-assignee mlowe-camunda\n")
-			if routed != tc.wantPM || strings.Contains(text, "TRIAGE:COMPLETED") == tc.wantPM || (f.body("/slack") != nil) == tc.wantPM {
-				t.Fatalf("unexpected routing:\n%s", text)
 			}
 		})
 	}

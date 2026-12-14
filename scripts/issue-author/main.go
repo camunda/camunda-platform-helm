@@ -16,6 +16,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -77,28 +78,25 @@ func (c client) internal(number int) (bool, error) {
 		return false, nil
 	}
 	internal := false
-	for _, team := range []string{"distribution", "infrastructure-experience"} {
-		for page := 1; ; page++ {
-			var members []struct{ Login string }
-			path := fmt.Sprintf("/orgs/%s/teams/%s/members?per_page=100&page=%d", strings.Split(c.repo, "/")[0], team, page)
-			if err := c.get(path, &members); err != nil {
-				return false, err
+	for page := 1; ; page++ {
+		var members []struct{ Login string }
+		path := fmt.Sprintf("/orgs/%s/teams/smx/members?per_page=100&page=%d", strings.Split(c.repo, "/")[0], page)
+		if err := c.get(path, &members); err != nil {
+			return false, err
+		}
+		if page == 1 && len(members) == 0 {
+			return false, errors.New("team smx has no visible members")
+		}
+		for _, member := range members {
+			if member.Login == "" {
+				return false, errors.New("team smx returned invalid member")
 			}
-			if page == 1 && len(members) == 0 {
-				return false, fmt.Errorf("team %s has no visible members", team)
-			}
-			for _, member := range members {
-				if member.Login == "" {
-					return false, fmt.Errorf("team %s returned invalid member", team)
-				}
-				internal = internal || strings.EqualFold(member.Login, issue.User.Login)
-			}
-			if len(members) < 100 {
-				break
-			}
+			internal = internal || strings.EqualFold(member.Login, issue.User.Login)
+		}
+		if len(members) < 100 {
+			return internal, nil
 		}
 	}
-	return internal, nil
 }
 
 func run() error {
