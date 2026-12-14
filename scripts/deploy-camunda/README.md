@@ -202,7 +202,7 @@ Flags used here, all defined in `cmd/root.go`: `--chart-path` (88),
 `--local-preset` (125), `--kube-context` (140). Add `--compact-output` (151)
 for a short deploy plan instead of the full flag dump and a one-line error for
 flag mistakes. `--chart-version` is defined on `deploy scenario` only
-(`cmd/deploy_scenario.go:59`). There is no `--infra-type` flag on the deploy
+(`cmd/deploy_scenario.go:66`). There is no `--infra-type` flag on the deploy
 command; it exists only on `prepare-values` (`cmd/prepare_values.go:108`).
 
 `--compact-output` (`cmd/root.go:151`, default `false`, also accepted by
