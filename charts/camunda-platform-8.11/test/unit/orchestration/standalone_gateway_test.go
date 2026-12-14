@@ -428,6 +428,48 @@ func (s *StandaloneGatewayTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
+			Name:     "TestExtraConfigurationListsConcatenated",
+			Template: standaloneGatewayConfigmap,
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.extraConfiguration[0].file":                      "broker.yaml",
+				"orchestration.extraConfiguration[0].content":                   "from: broker",
+				"orchestration.standaloneGateway.extraConfiguration[0].file":    "gateway.yaml",
+				"orchestration.standaloneGateway.extraConfiguration[0].content": "from: gateway",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				var configmap corev1.ConfigMap
+				helm.UnmarshalK8SYaml(t, output, &configmap)
+				require.Equal(t, "from: broker", strings.TrimSpace(configmap.Data["broker.yaml"]))
+				require.Equal(t, "from: gateway", strings.TrimSpace(configmap.Data["gateway.yaml"]))
+			},
+		},
+		{
+			Name:                    "TestExtraConfigurationListAndMapFails",
+			Template:                standaloneGatewayConfigmap,
+			RenderTemplateExtraArgs: []string{"--skip-schema-validation"},
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.extraConfiguration[0].file":                 "broker.yaml",
+				"orchestration.extraConfiguration[0].content":              "from: broker",
+				"orchestration.standaloneGateway.extraConfiguration.extra": "from: gateway",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.ErrorContains(t, err, "must use the same format (both lists or both maps)")
+			},
+		},
+		{
+			Name:     "TestExtraConfigurationMapsRejectedBySchema",
+			Template: standaloneGatewayConfigmap,
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.extraConfiguration.shared":                   "from: broker",
+				"orchestration.standaloneGateway.extraConfiguration.shared": "from: gateway",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.ErrorContains(t, err, "at '/orchestration/extraConfiguration': got object, want array")
+				require.ErrorContains(t, err, "at '/orchestration/standaloneGateway/extraConfiguration': got object, want array")
+			},
+		},
+		{
 			Name:     "TestBrokerConfigurationUnchangedWhenEnabled",
 			Template: "templates/orchestration/configmap.yaml",
 			Values:   withStandaloneGateway(nil),
