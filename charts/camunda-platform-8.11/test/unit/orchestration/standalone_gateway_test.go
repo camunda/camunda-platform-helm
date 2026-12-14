@@ -326,6 +326,79 @@ func (s *StandaloneGatewayTemplateTest) TestDifferentValuesInputs() {
 			},
 		},
 		{
+			Name:     "TestGatewayContactPointsZoneAware",
+			Template: standaloneGatewayConfigmap,
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.partitioning.scheme":                    "zone-aware",
+				"orchestration.partitioning.zone":                      "east",
+				"orchestration.partitioning.zones[0].name":             "east",
+				"orchestration.partitioning.zones[0].numberOfBrokers":  "3",
+				"orchestration.partitioning.zones[0].numberOfReplicas": "3",
+				"orchestration.partitioning.zones[0].priority":         "1",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				application := standaloneGatewayApplication(t, output)
+				require.Equal(t, []any{
+					"camunda-platform-test-zeebe-east-0.camunda-platform-test-zeebe-east:26502",
+					"camunda-platform-test-zeebe-east-1.camunda-platform-test-zeebe-east:26502",
+					"camunda-platform-test-zeebe-east-2.camunda-platform-test-zeebe-east:26502",
+				}, nested(t, application, "camunda", "cluster", "initial-contact-points"))
+			},
+		},
+		{
+			Name:     "TestGatewayContactPointsZoneAwareKeepUnzonedBrokersAcrossZones",
+			Template: standaloneGatewayConfigmap,
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.partitioning.scheme":                    "zone-aware",
+				"orchestration.partitioning.zone":                      "east",
+				"orchestration.partitioning.zones[0].name":             "east",
+				"orchestration.partitioning.zones[0].numberOfBrokers":  "2",
+				"orchestration.partitioning.zones[0].numberOfReplicas": "1",
+				"orchestration.partitioning.zones[0].priority":         "1",
+				"orchestration.partitioning.zones[1].name":             "west",
+				"orchestration.partitioning.zones[1].numberOfBrokers":  "1",
+				"orchestration.partitioning.zones[1].numberOfReplicas": "1",
+				"orchestration.partitioning.zones[1].priority":         "1",
+				"orchestration.partitioning.numberOfZones":             "2",
+				"orchestration.partitioning.keepUnzonedBrokers":        "true",
+			}),
+			RenderTemplateExtraArgs: []string{"--set-string", "orchestration.clusterSize=6"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				application := standaloneGatewayApplication(t, output)
+				require.Equal(t, []any{
+					"camunda-platform-test-zeebe-east-0.camunda-platform-test-zeebe-east:26502",
+					"camunda-platform-test-zeebe-east-1.camunda-platform-test-zeebe-east:26502",
+					"camunda-platform-test-zeebe-0.camunda-platform-test-zeebe:26502",
+					"camunda-platform-test-zeebe-1.camunda-platform-test-zeebe:26502",
+					"camunda-platform-test-zeebe-2.camunda-platform-test-zeebe:26502",
+				}, nested(t, application, "camunda", "cluster", "initial-contact-points"))
+			},
+		},
+		{
+			Name:     "TestGatewayContactPointsZoneAwareMultipleZonesLeftToUser",
+			Template: standaloneGatewayConfigmap,
+			Values: withStandaloneGateway(map[string]string{
+				"orchestration.partitioning.scheme":                    "zone-aware",
+				"orchestration.partitioning.zone":                      "east",
+				"orchestration.partitioning.zones[0].name":             "east",
+				"orchestration.partitioning.zones[0].numberOfBrokers":  "2",
+				"orchestration.partitioning.zones[0].numberOfReplicas": "1",
+				"orchestration.partitioning.zones[0].priority":         "1",
+				"orchestration.partitioning.zones[1].name":             "west",
+				"orchestration.partitioning.zones[1].numberOfBrokers":  "1",
+				"orchestration.partitioning.zones[1].numberOfReplicas": "1",
+				"orchestration.partitioning.zones[1].priority":         "1",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				application := standaloneGatewayApplication(t, output)
+				require.NotContains(t, nested(t, application, "camunda", "cluster").(map[string]any), "initial-contact-points")
+				require.Contains(t, output, "initial-contact-points must be provided manually")
+			},
+		},
+		{
 			Name:     "TestGatewayConfigurationOIDC",
 			Template: standaloneGatewayConfigmap,
 			Values: withStandaloneGateway(map[string]string{
