@@ -63,13 +63,12 @@ Applies to the 8.11 chart line. Other versions need their own decision under
 - **Strict default.** Once enabled, only per-component client ports and the calls each
   component makes are allowed in the release namespace. Management ports (for example
   Orchestration 9600) are closed, so in-namespace scrapers and custom pods need explicit rules.
-  Verified: recorded as decided by Eamonn Moloney on 8 Dec 2026 in a comment on
-  product-hub#3519.
+  Decided by Eamonn Moloney on 8 Dec 2026 (comment on product-hub#3519).
 - **Upgrade hazard.** Enabling policies on an existing release, or upgrading with them
   enabled, removes in-namespace access to management ports. Monitoring that relies on them
-  must be opened before the upgrade. Unverified on `main`; follows from the proposed default.
+  must be opened before the upgrade. Not yet tested with the Camunda chart on a cluster; follows from the proposed default.
 - **Fail-open hazard.** If an upgrade passes values that omit the enable flag (for example a
   new values file without `--reuse-values`), the chart renders no NetworkPolicy and Helm
   deletes the existing ones, with no chart warning. Isolation is then removed silently.
-  Unverified on `main`; follows from Helm deleting resources a release no longer renders. A
+  Not yet tested with the Camunda chart on a cluster; follows from Helm deleting resources a release no longer renders. A
   chart-side guard is a follow-up, not part of this decision.
