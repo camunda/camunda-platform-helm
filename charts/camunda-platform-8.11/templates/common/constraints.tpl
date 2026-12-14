@@ -1039,21 +1039,7 @@ Usage:
   {{- include "camunda.constraints.secretWarnings" . }}
   {{- include "camunda.constraints.trustStoreWarnings" . }}
   {{- include "camunda.constraints.transportWarnings" . }}
-
-  {{- if and (eq (include "camundaPlatform.topologyMode" .) "hub") (eq (include "camundaHub.webModelerEnabled" .) "true") }}
-    {{- $hub := include "camundaHub.values" . | fromYaml }}
-    {{- if not (or $hub.restapi.configuration $hub.restapi.clusters) }}
-      {{- range $cluster := .Values.global.topology.clusters }}
-        {{- $version := toString $cluster.version }}
-        {{- $branchSnapshot := regexMatch `^[[:space:]]*[0-9]+\.[0-9]+-SNAPSHOT$` $version }}
-        {{- $snapshotWithTrailingSpace := regexMatch `-SNAPSHOT[[:space:]]+$` $version }}
-        {{- $fullVersion := regexMatch `^[0-9]+\.[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$` (trim (trimSuffix "-SNAPSHOT" $version)) }}
-        {{- if or $snapshotWithTrailingSpace (not (or (eq $version "latest" "SNAPSHOT") $branchSnapshot $fullVersion)) }}
-          {{- printf "\n[camunda][warning] global.topology.clusters[%s].version has an unrecognized format. Use the deployed Camunda version (for example, 8.10.8), not a wildcard. Hub may reject this cluster at startup." $cluster.id }}
-        {{- end }}
-      {{- end }}
-    {{- end }}
-  {{- end }}
+  {{- include "camunda.constraints.hubClusterVersionWarnings" . }}
 
   {{/* Warn when webModeler pusher secret is auto-generated */}}
   {{- if eq (include "camundaHub.webModelerEnabled" .) "true" }}
@@ -1660,6 +1646,23 @@ The following values inside your values.yaml need to be set but were not:
     {{ printf "\n%s" $warningMessage | trimSuffix "\n" }}
   {{- end }}
 
+{{- end }}
+
+{{- define "camunda.constraints.hubClusterVersionWarnings" }}
+  {{- if and (eq (include "camundaPlatform.topologyMode" .) "hub") (eq (include "camundaHub.webModelerEnabled" .) "true") }}
+    {{- $hub := include "camundaHub.values" . | fromYaml }}
+    {{- if not (or $hub.restapi.configuration $hub.restapi.clusters) }}
+      {{- range $cluster := .Values.global.topology.clusters }}
+        {{- $version := toString $cluster.version }}
+        {{- $branchSnapshot := regexMatch `^[[:space:]]*[0-9]+\.[0-9]+-SNAPSHOT$` $version }}
+        {{- $snapshotWithTrailingSpace := regexMatch `-SNAPSHOT[[:space:]]+$` $version }}
+        {{- $fullVersion := regexMatch `^[0-9]+\.[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$` (trim (trimSuffix "-SNAPSHOT" $version)) }}
+        {{- if or $snapshotWithTrailingSpace (not (or (eq $version "latest" "SNAPSHOT") $branchSnapshot $fullVersion)) }}
+          {{- printf "\n[camunda][warning] global.topology.clusters[%s].version has an unrecognized format. Use the deployed Camunda version (for example, 8.10.8), not a wildcard. Hub may reject this cluster at startup." $cluster.id }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+  {{- end }}
 {{- end }}
 
 {{- define "camunda.constraints.partitioningWarnings" }}

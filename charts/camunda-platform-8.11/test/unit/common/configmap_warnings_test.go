@@ -145,6 +145,7 @@ func (s *ConfigMapWarningsTemplateTest) TestHubTopologyClusterVersionWarning() {
 		{name: "Wildcard", version: "8.10.x", warn: true},
 		{name: "MissingPatch", version: "8.10", warn: true},
 		{name: "InvalidSnapshot", version: "8.10.x-SNAPSHOT", warn: true},
+		{name: "BranchSnapshotWithLeadingSpace", version: " 8.10-SNAPSHOT"},
 		{name: "BranchSnapshotWithTrailingSpace", version: "8.10-SNAPSHOT ", warn: true},
 		{name: "PatchSnapshotWithTrailingSpace", version: "8.10.0-SNAPSHOT ", warn: true},
 		{name: "InvalidBuild", version: "8.10.0+build+", warn: true},
