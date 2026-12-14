@@ -1,49 +1,36 @@
 # Render opt-in NetworkPolicies from the chart
 
 - Status: proposed
-- Date: 2026-12-08
+- Date: 2026-12-14
 - Decision-makers: Distribution team
 
 ## Context and Problem Statement
 
-The 8.11 chart work for [camunda/product-hub#3519](https://github.com/camunda/product-hub/issues/3519)
-adds NetworkPolicy objects rendered by the chart. The automated review on
-[#7924](https://github.com/camunda/camunda-platform-helm/pull/7924) raised a P1 against it
-([review thread](https://github.com/camunda/camunda-platform-helm/pull/7924#discussion_r4606522942)):
+The chart on `main` renders no NetworkPolicy in any version. Users who want network isolation
+for Camunda components write their own policies, and so must know each component's ports and
+which component calls which.
 
-> **🔴 P1 · Chart renders hard-coded NetworkPolicies, which the chart-design principle against
-> embedded security policies forbids**
->
-> This PR embeds hard-coded security policies in the chart. The repo's own design principles
-> forbid exactly that. […]
->
-> No ADR in docs/adr/ covers chart-rendered NetworkPolicies, and the PR records no
-> design-principle exception.
->
-> **Fix:** have an HC owner record an explicit chart-design-principle exception before merge, or
-> move the security-posture decision out of the chart.
+The proposed feature, tracked in
+[camunda/product-hub#3519](https://github.com/camunda/product-hub/issues/3519), adds
+NetworkPolicies rendered by the 8.11 chart (`charts/camunda-platform-8.11`). It is not merged.
 
-The chart design principles say the chart should not embed opinionated security choices. This
-ADR records whether NetworkPolicies are an exception and under which constraints.
-
-### Applicability by version
-
-The 8.11 chart (`charts/camunda-platform-8.11`). Other versions need their own decision under
-`docs/policies/backporting.md`.
+The chart design principles in `docs/index.md` say the chart "should not embed opinionated
+choices for monitoring, security, or identity management solutions". A chart-rendered
+NetworkPolicy is such a choice, so the feature needs a recorded exception. An automated review
+of the feature asked for this ADR.
 
 ## Decision Drivers
 
 - **Design principle.** The chart must not impose a security posture on users who did not ask
   for one.
-- **Knowledge of traffic.** Only the chart knows each component's ports and which component
-  calls which, so users who write their own policies must copy that knowledge and keep it in
-  sync with each chart release.
+- **Knowledge of traffic.** Only the chart knows each component's ports and callers. Users who
+  write their own policies must copy that knowledge and keep it in sync with every release.
 - **Portability.** The chart must render on any conformant Kubernetes cluster.
 
 ## Considered Options
 
-- **User-owned policies.** The chart renders none and documents the ports. Rejected because
-  every user must reproduce and maintain the per-component port and call map.
+- **User-owned policies (current state on `main`).** The chart renders none and documents the
+  ports. Rejected because every user must reproduce and maintain the port and call map.
 - **CNI-specific resources** (for example Cilium or Calico policy CRDs). Rejected because they
   need CRDs and a specific CNI. Hostname-based egress stays a documented user extension.
 - **Chart-rendered, opt-in NetworkPolicies (chosen).** Standard `networking.k8s.io/v1`
@@ -52,13 +39,19 @@ The 8.11 chart (`charts/camunda-platform-8.11`). Other versions need their own d
 ## Decision Outcome
 
 The chart renders standard Kubernetes NetworkPolicies as an explicit, opt-in exception to the
-"no embedded security policy" principle.
+"no embedded security choices" principle. The value names below are proposed and not on `main`.
 
-1. The chart MUST NOT render any NetworkPolicy unless `global.networkPolicy.enabled` is `true`.
-   Its default MUST stay `false`.
-2. The chart MUST render only `networking.k8s.io/v1` NetworkPolicy, never CNI-specific resources.
-3. Users MUST be able to widen the rendered rules (`extraRules`, `allowedNamespaces`) and to
-   disable the policy of each component.
+1. The chart MUST NOT render any NetworkPolicy unless the user enables the feature
+   (proposed: `global.networkPolicy.enabled`). The default MUST be off.
+2. The chart MUST render only `networking.k8s.io/v1` NetworkPolicy, never CNI-specific
+   resources.
+3. Users MUST be able to widen the rendered rules (proposed: `extraRules`,
+   `allowedNamespaces`) and to switch off the policy of each component.
+4. Once enabled, the default inside the release namespace MUST be strict per-component rules
+   (proposed: `global.networkPolicy.releaseNamespace: component`).
+
+Applies to the 8.11 chart line. Other versions need their own decision under
+`docs/policies/backporting.md`.
 
 ### Positive Consequences
 
@@ -67,16 +60,16 @@ The chart renders standard Kubernetes NetworkPolicies as an explicit, opt-in exc
 
 ### Negative Consequences
 
-- **Strict default inside the release namespace.** Once enabled, the default
-  `global.networkPolicy.releaseNamespace: component` allows only the per-component client ports
-  and the calls each component makes. Management ports are closed, so in-namespace scrapers and
-  custom pods need explicit rules. Decided by Eamonn Moloney on 8 Dec 2026 and recorded on
-  [product-hub#3519](https://github.com/camunda/product-hub/issues/3519#issuecomment-7515600790).
-- **Upgrade hazard.** A release that enables policies, or upgrades to a chart version that has
-  them enabled, loses in-namespace access to management ports such as Orchestration 9600.
-  Monitoring that relies on them must be opened with `extraRules` or `allowedNamespaces` before
-  the upgrade.
-- **Fail-open hazard.** If an upgrade passes values that omit `global.networkPolicy.enabled`
-  (for example a new values file without `--reuse-values`), the chart renders no
-  NetworkPolicy and Helm deletes the existing ones. The chart gives no warning, so isolation
-  is removed silently. A chart-side guard is a follow-up, not part of this decision.
+- **Strict default.** Once enabled, only per-component client ports and the calls each
+  component makes are allowed in the release namespace. Management ports (for example
+  Orchestration 9600) are closed, so in-namespace scrapers and custom pods need explicit rules.
+  Verified: recorded as decided by Eamonn Moloney on 8 Dec 2026 in a comment on
+  product-hub#3519.
+- **Upgrade hazard.** Enabling policies on an existing release, or upgrading with them
+  enabled, removes in-namespace access to management ports. Monitoring that relies on them
+  must be opened before the upgrade. Unverified on `main`; follows from the proposed default.
+- **Fail-open hazard.** If an upgrade passes values that omit the enable flag (for example a
+  new values file without `--reuse-values`), the chart renders no NetworkPolicy and Helm
+  deletes the existing ones, with no chart warning. Isolation is then removed silently.
+  Unverified on `main`; follows from Helm deleting resources a release no longer renders. A
+  chart-side guard is a follow-up, not part of this decision.
