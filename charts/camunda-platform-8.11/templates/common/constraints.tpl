@@ -1046,8 +1046,9 @@ Usage:
       {{- range $cluster := .Values.global.topology.clusters }}
         {{- $version := toString $cluster.version }}
         {{- $branchSnapshot := regexMatch `^[[:space:]]*[0-9]+\.[0-9]+-SNAPSHOT$` $version }}
-        {{- $fullVersion := regexMatch `^[0-9]+\.[0-9]+(\.[0-9]+)+([-+].+)?$` (trim $version) }}
-        {{- if not (or (eq $version "latest" "SNAPSHOT") $branchSnapshot $fullVersion) }}
+        {{- $snapshotWithTrailingSpace := regexMatch `-SNAPSHOT[[:space:]]+$` $version }}
+        {{- $fullVersion := regexMatch `^[0-9]+\.[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$` (trim (trimSuffix "-SNAPSHOT" $version)) }}
+        {{- if or $snapshotWithTrailingSpace (not (or (eq $version "latest" "SNAPSHOT") $branchSnapshot $fullVersion)) }}
           {{- printf "\n[camunda][warning] global.topology.clusters[%s].version has an unrecognized format. Use the deployed Camunda version (for example, 8.10.8), not a wildcard. Hub may reject this cluster at startup." $cluster.id }}
         {{- end }}
       {{- end }}
