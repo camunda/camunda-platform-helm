@@ -1,6 +1,6 @@
 module scripts/deploy-camunda
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/bubbletea/v2 v2.2.0
