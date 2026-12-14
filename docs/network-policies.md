@@ -527,6 +527,66 @@ own. G0 is independent of the chart and runs once the Calico addon from
    policy, confirm the connection is blocked within 30 seconds, remove it and confirm it
    is reachable again.
 
+Copy-paste commands (`G0NS` is any free namespace name):
+
+```bash
+G0NS=netpol-g0
+CTX=distro-ci
+kubectl --context $CTX create namespace $G0NS
+kubectl --context $CTX -n $G0NS run server --image=busybox:1.36 --labels=app=server --port=8080 -- sh -c 'while true; do echo ok | nc -l -p 8080; done'
+kubectl --context $CTX -n $G0NS run client --image=busybox:1.36 --labels=app=client -- sleep 3600
+kubectl --context $CTX -n $G0NS wait --for=condition=Ready pod/server pod/client --timeout=120s
+SERVER_IP=$(kubectl --context $CTX -n $G0NS get pod server -o jsonpath='{.status.podIP}')
+kubectl --context $CTX -n $G0NS exec client -- nc -w 5 $SERVER_IP 8080
+```
+
+Ingress deny-all on the server (expect the last `nc` above to time out within 30 seconds,
+then to succeed again after the delete):
+
+```bash
+kubectl --context $CTX -n $G0NS apply -f - <<'EOF'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: g0-deny-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: server
+  policyTypes: [Ingress]
+EOF
+kubectl --context $CTX -n $G0NS exec client -- nc -w 5 $SERVER_IP 8080
+kubectl --context $CTX -n $G0NS delete networkpolicy g0-deny-ingress
+kubectl --context $CTX -n $G0NS exec client -- nc -w 5 $SERVER_IP 8080
+```
+
+Egress deny-all on the client (same expectation):
+
+```bash
+kubectl --context $CTX -n $G0NS apply -f - <<'EOF'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: g0-deny-egress
+spec:
+  podSelector:
+    matchLabels:
+      app: client
+  policyTypes: [Egress]
+EOF
+kubectl --context $CTX -n $G0NS exec client -- nc -w 5 $SERVER_IP 8080
+kubectl --context $CTX -n $G0NS delete networkpolicy g0-deny-egress
+kubectl --context $CTX -n $G0NS exec client -- nc -w 5 $SERVER_IP 8080
+kubectl --context $CTX delete namespace $G0NS
+```
+
+Caveat: run G0 in a namespace that carries no other `NetworkPolicy`
+(`kubectl --context $CTX -n $G0NS get networkpolicy` must list only the G0 policy).
+Sandbox namespaces created for agent jobs on distroci can carry a guard egress policy
+(seen once as `workspace-guard`); an egress check run there was inconclusive, and it was
+not confirmed whether that policy caused it. A G0 result from such a namespace is not
+proof either way.
+
 If any part of G0 fails, stop. The cluster does not enforce `NetworkPolicy` on the path
 the chart relies on, and neither of the legs below can be trusted.
 
@@ -596,19 +656,27 @@ have no Docker credentials for the private registry. The variables and commands 
 
 ```bash
 NS=ws-e45976-real
-REL=netpol
+REL=integration
 CHART=./charts/camunda-platform-8.11
 SC=$CHART/test/integration/scenarios/networkpolicy
 CTX=distro-ci
 DOMAIN=ci.distro.ultrawombat.com
-export CAMUNDA_HOSTNAME=$NS.$DOMAIN
+unset CAMUNDA_HOSTNAME
 ```
 
 `DOMAIN` is the distroci entry of `ValidIngressBaseDomains` in
 `scripts/deploy-camunda/config/config.go` (`ci.distro.ultrawombat.com`; the other entry,
-`distribution.aws.camunda.cloud`, is the EKS zone). Without `--ingress-subdomain`,
-deploy-camunda joins the namespace and the base domain into `CAMUNDA_HOSTNAME`, so the
-host is `$NS.$DOMAIN`; the companion Keycloak below needs the same value.
+`distribution.aws.camunda.cloud`, is the EKS zone). The D commands pass
+`--ingress-subdomain $NS --ingress-base-domain $DOMAIN`, and deploy-camunda sets
+`CAMUNDA_HOSTNAME=$NS.$DOMAIN` itself. Do not export `CAMUNDA_HOSTNAME` in the shell for
+deploy-camunda: an exported value is taken as `--ingress-hostname`, and deploy-camunda
+rejects it together with `--ingress-base-domain`. Passing neither fails too, because
+`base.yaml` requires `CAMUNDA_HOSTNAME`. The companion Keycloak below needs the same
+host, set only for its `envsubst` line.
+
+`--release` is required. The scenario names the release `integration`, so the policies
+are `integration-zeebe`, `integration-connectors` and `integration-identity`; `REL` is
+set to match.
 
 The topology is one broker plus Connectors, Elasticsearch, and Identity with Keycloak
 and its database; Optimize and Camunda Hub (Web Modeler) are off. Two values layers
@@ -622,7 +690,7 @@ produce it:
   layer turn on. deploy-camunda merges feature layers after the identity layer.
 
 Do not layer `$SC/values-real.yaml` on top: it sets `identity.enabled: false`, which
-removes Identity and its policy, and leaves only `netpol-zeebe` and `netpol-connectors`.
+removes Identity and its policy, and leaves only `integration-zeebe` and `integration-connectors`.
 
 Pre-checks:
 
@@ -634,13 +702,18 @@ deploy-camunda doctor
 `--extra-values` takes comma-separated files or is repeated; `doctor` confirms the
 config, the kube context, the Docker credentials and the scenario's `$PLACEHOLDER`s
 before the first install. The keycloak layer reads `$RDBMS_POSTGRESQL_USERNAME` and
-`$RDBMS_POSTGRESQL_PASSWORD`; set them in the `.env` file or the shell.
+`$RDBMS_POSTGRESQL_PASSWORD`; set them in the `.env` file or the shell. Unverified: where the
+operator's values for these two variables come from on distroci.
 
 Credentials pre-check. The identity/keycloak layer and the Keycloak companion read the
-secret `integration-test-credentials` in `$NS`. Check that it exists and list its key
-names only; never print the values:
+secret `integration-test-credentials` in `$NS`. Create the namespace first, then check
+that the secret exists and list its key names only; never print the values. On a fresh
+namespace `NotFound` is expected until the secret exists. Unverified: who or what
+creates `integration-test-credentials` for a single deploy (in CI it comes from the
+secret sync, which a single deploy does not run).
 
 ```bash
+kubectl --context $CTX create namespace $NS
 kubectl --context $CTX -n $NS get secret integration-test-credentials \
   -o go-template='{{range $k, $v := .data}}{{$k}}{{"\n"}}{{end}}'
 ```
@@ -677,11 +750,12 @@ for a scenario in the registry). `chart-full-setup` is not a registry scenario, 
 `--scenario alwaysgreen` would also layer the `alwaysgreen` node pool. Install the three
 companions into `$NS` once before D1, from the repository root:
 
+The `envsubst` lines below have not been run; treat them as unverified.
+
 ```bash
-kubectl --context $CTX create namespace $NS
 helm repo add elastic https://helm.elastic.co
 for v in keycloak-fixed-issuer postgresql; do
-  envsubst < test/integration/companion-values/$v.yaml > /tmp/$v.yaml
+  CAMUNDA_HOSTNAME=$NS.$DOMAIN envsubst < test/integration/companion-values/$v.yaml > /tmp/$v.yaml
 done
 helm --kube-context $CTX -n $NS install keycloak charts/internal-keycloak-26 -f /tmp/keycloak-fixed-issuer.yaml
 helm --kube-context $CTX -n $NS install postgresql charts/internal-postgresql -f /tmp/postgresql.yaml
@@ -692,9 +766,7 @@ helm --kube-context $CTX -n $NS install elasticsearch elastic/elasticsearch --ve
 D1 — baseline with policies off (no `--features networkpolicy`):
 
 ```bash
-deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX \
-  --scenario chart-full-setup --identity keycloak --persistence elasticsearch \
-  --ingress-base-domain $DOMAIN
+deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX --scenario chart-full-setup --identity keycloak --persistence elasticsearch --ingress-subdomain $NS --ingress-base-domain $DOMAIN
 ```
 
 D1 renders Optimize and Camunda Hub, because only the networkpolicy feature layer turns
@@ -703,38 +775,33 @@ them off.
 D2 — ingress policies:
 
 ```bash
-deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX \
-  --scenario chart-full-setup --identity keycloak --persistence elasticsearch \
-  --features networkpolicy --ingress-base-domain $DOMAIN \
-  --extra-values $SC/values-extrarules.yaml
+deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX --scenario chart-full-setup --identity keycloak --persistence elasticsearch --ingress-subdomain $NS --ingress-base-domain $DOMAIN --features networkpolicy --extra-values $SC/values-extrarules.yaml
 ```
 
 D3 — egress policies:
 
 ```bash
-deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX \
-  --scenario chart-full-setup --identity keycloak --persistence elasticsearch \
-  --features networkpolicy --ingress-base-domain $DOMAIN \
-  --extra-values $SC/values-egress.yaml,$SC/values-egress-extrarules.yaml
+deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX --scenario chart-full-setup --identity keycloak --persistence elasticsearch --ingress-subdomain $NS --ingress-base-domain $DOMAIN --features networkpolicy --extra-values $SC/values-egress.yaml,$SC/values-egress-extrarules.yaml
 ```
 
 D4 — allowed namespaces:
 
 ```bash
-deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX \
-  --scenario chart-full-setup --identity keycloak --persistence elasticsearch \
-  --features networkpolicy --ingress-base-domain $DOMAIN \
-  --extra-values $SC/values-allowed-namespaces.yaml
+deploy-camunda --chart-path $CHART --namespace $NS --release $REL --kube-context $CTX --scenario chart-full-setup --identity keycloak --persistence elasticsearch --ingress-subdomain $NS --ingress-base-domain $DOMAIN --features networkpolicy --extra-values $SC/values-allowed-namespaces.yaml
 ```
 
+Each D command rendered with exit 0 under `--render-templates` (no cluster). Unverified:
+whether the `allowedNamespaces` values in the D2–D4 files match the namespaces on
+distroci.
+
 With `--features networkpolicy` the expected policy list is one per enabled component:
-`netpol-zeebe` (orchestration), `netpol-connectors` and `netpol-identity`. Keycloak,
+`integration-zeebe` (orchestration), `integration-connectors` and `integration-identity`. Keycloak,
 PostgreSQL and Elasticsearch are separate releases and get no policy.
 
 The policies block the ingress controller's namespace unless it is allowed (see
 [Ingress controller](#ingress-controller)), so the browser login through
 `https://$CAMUNDA_HOSTNAME` can fail on D2–D4 while `/auth/` (Keycloak, no policy) still
-answers. If it does, add the Contour namespace to `ingress.allowedNamespaces` in a
+answers. Unverified: the ingress controller's namespace on distroci. If it fails, add that namespace to `ingress.allowedNamespaces` in a
 local values file; in D4 that list must also keep `$NS-allowed`, because Helm replaces
 lists.
 
@@ -760,7 +827,7 @@ After each D step:
 | Step | Policies in `$NS` | Ingress from `$NS-outsider` | Ingress from `$NS-allowed` | Egress from the release pods |
 |---|---|---|---|---|
 | D1 | none | reaches every port | reaches every port | open |
-| D2 | `netpol-zeebe`, `netpol-connectors`, `netpol-identity`, `Ingress` | blocked on every port | 8080 on every component; zeebe and connectors listen there, identity (8084) does not | open |
+| D2 | `integration-zeebe`, `integration-connectors`, `integration-identity`, `Ingress` | blocked on every port | 8080 on every component; zeebe and connectors listen there, identity (8084) does not | open |
 | D3 | same three, `Ingress` + `Egress` | blocked | blocked — no ingress rule for `$NS-allowed` in this step | `$NS-allowed` 8080 only; `$NS-outsider` and external blocked; DNS intact |
 | D4 | same three, `Ingress` | blocked | zeebe 8080 and 26500, connectors 8080, identity 8084; 9600/26501/26502 blocked | open |
 
