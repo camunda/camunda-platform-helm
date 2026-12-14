@@ -16,9 +16,11 @@ package renovateconfigcheck
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -47,6 +49,7 @@ func repoRoot(t *testing.T) string {
 
 // RenovateConfig represents the subset of renovate.json5 we need to validate.
 type RenovateConfig struct {
+	IgnorePaths    []string        `json:"ignorePaths"`
 	PackageRules   []PackageRule   `json:"packageRules"`
 	CustomManagers []CustomManager `json:"customManagers"`
 }
@@ -544,8 +547,9 @@ func TestHelmRegexTracksLatestHelmV3Pins(t *testing.T) {
 	t.Parallel()
 
 	root := repoRoot(t)
+	config := readRenovateConfig(t)
 	var managers []CustomManager
-	for _, manager := range readRenovateConfig(t).CustomManagers {
+	for _, manager := range config.CustomManagers {
 		if manager.DepNameTemplate == "helm/helm" {
 			managers = append(managers, manager)
 		}
@@ -554,6 +558,25 @@ func TestHelmRegexTracksLatestHelmV3Pins(t *testing.T) {
 	manager := managers[0]
 
 	releaseNotes := "scripts/camunda-core/pkg/releasenotes/releasenotes.go"
+	paths, err := json.Marshal([][]string{config.IgnorePaths, manager.FileMatch})
+	require.NoError(t, err)
+	cmd := exec.Command("node", "-e", `
+		const { globSync } = require("node:fs");
+		const { matchesGlob } = require("node:path/posix");
+		const [ignorePaths, fileMatch] = JSON.parse(process.argv[1]);
+		const patterns = fileMatch.map(p => new RegExp(p));
+		const files = globSync("charts/camunda-platform-*/test/**/*.yaml");
+		if (!files.length) throw new Error("No chart test YAML files found");
+		for (const file of [...files, ...process.argv.slice(2)]) {
+			const ignored = ignorePaths.some(p => file.includes(p) || matchesGlob(file, p));
+			const tracked = patterns.some(p => p.test(file));
+			if (tracked === ignored) throw new Error(file + ": unexpected ignorePaths result: " + ignored);
+		}
+	`, string(paths), releaseNotes, "test/ci-test-config.yaml", "scripts/fixtures/charts/camunda-platform-8.9/test/ci/registry/scenarios/example.yaml")
+	cmd.Dir = root
+	output, err := cmd.CombinedOutput()
+	require.NoError(t, err, "%s", output)
+
 	source, err := os.ReadFile(filepath.Join(root, releaseNotes))
 	require.NoError(t, err)
 	assert.Len(t, helmRegexMatches(manager, releaseNotes, string(source)), 1,
