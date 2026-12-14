@@ -1045,7 +1045,9 @@ Usage:
     {{- if not (or $hub.restapi.configuration $hub.restapi.clusters) }}
       {{- range $cluster := .Values.global.topology.clusters }}
         {{- $version := toString $cluster.version }}
-        {{- if not (or (eq $version "latest" "SNAPSHOT") (regexMatch `^[0-9]+\.[0-9]+(-SNAPSHOT|(\.[0-9]+)+([-+].+)?)$` (trim $version))) }}
+        {{- $branchSnapshot := regexMatch `^[[:space:]]*[0-9]+\.[0-9]+-SNAPSHOT$` $version }}
+        {{- $fullVersion := regexMatch `^[0-9]+\.[0-9]+(\.[0-9]+)+([-+].+)?$` (trim $version) }}
+        {{- if not (or (eq $version "latest" "SNAPSHOT") $branchSnapshot $fullVersion) }}
           {{- printf "\n[camunda][warning] global.topology.clusters[%s].version has an unrecognized format. Use the deployed Camunda version (for example, 8.10.8), not a wildcard. Hub may reject this cluster at startup." $cluster.id }}
         {{- end }}
       {{- end }}
