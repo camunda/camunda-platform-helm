@@ -7,7 +7,7 @@ connectors:
   image:
     repository: camunda/connectors-bundle
     tag: 8.11-SNAPSHOT
-    digest: "sha256:1af370f46a0826ca031028e317cc5567e353b67c8c9e225855fdddf2935fa606"
+    digest: "sha256:bd8c76f1ad86c0540ed21e247daeb16b7afa2130edbc54017ddabee1c06256af"
 
 optimize:
   # https://hub.docker.com/r/camunda/optimize/tags
@@ -44,7 +44,7 @@ orchestration:
   image:
     repository: camunda/camunda
     tag: 8.11-SNAPSHOT
-    digest: "sha256:e4c8fc2ac8c84a8d64a041e2d07af224a018a33acd53dec1025f746d5df11600"
+    digest: "sha256:583e536bc722539021fab29380b7c08f7a96489bcd852dddd0fa48d7cee973a2"
 
 #
 # Identity
