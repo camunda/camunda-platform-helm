@@ -163,11 +163,10 @@ chain and the environment are unchanged.
 > (`--kube-context` is passed through, `cmd/root.go:140`). Use
 > `kubectl config get-contexts` to find yours.
 
-At this branch head, a direct `--scenario` deploy still gets the distroci
-infra layer (see "Node label" below), so label a node first:
+With `--local-preset` set, a direct `--scenario` deploy gets no infra layer
+(see "Node label" below), so no node label is needed:
 
 ```bash
-kubectl --context kind-kind label node kind-control-plane workload=distroci
 deploy-camunda config init
 deploy-camunda --chart-path charts/camunda-platform-8.10 \
   --scenario elasticsearch-basic \
@@ -178,7 +177,8 @@ deploy-camunda --chart-path charts/camunda-platform-8.10 \
 Flags used here, all defined in `cmd/root.go`: `--chart-path` (88),
 `-n/--namespace` (91), `-r/--release` (93), `-s/--scenario` (94),
 `--platform` (97, default `gke`), `--local-preset` (125), `--kube-context`
-(140). There is no `--infra-type` flag on the deploy command; it exists only
+(140). Add `--compact-output` (151) for a short deploy plan instead of the full
+flag dump and a one-line error for flag mistakes. There is no `--infra-type` flag on the deploy command; it exists only
 on `prepare-values` (`cmd/prepare_values.go:108`).
 
 How the pieces fit (observed in the code):
@@ -197,24 +197,25 @@ How the pieces fit (observed in the code):
   `deploy/values.go:440`) and a resolved ingress hostname
   (`deploy/values.go:457`) still win. You do not need `--ingress-hostname`.
   If your profile has an `ingressBaseDomain` (`config init` asks for one),
-  `--ingress-hostname` is refused (`config/merge.go:493`).
+  `--ingress-hostname` is refused (`config/merge.go:498`).
 - Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
   platform: platforms come from `values/platform/*.yaml` in the chart, and the
   8.10 `gke.yaml` is `{}`.
 - Node label: a single `--scenario` deploy resolves the scenario from the
-  registry (`cmd/root.go:221`), which sets the infra type from the scenario's
-  `infra-type` map for the platform (`matrix/registry.go:382`). For 8.10
+  registry (`cmd/root.go:222`), which sets the infra type from the scenario's
+  `infra-type` map for the platform, except under any `--local-preset`, where
+  it sets none (`matrix/registry.go:382`, `matrix/registry.go:406`). For 8.10
   `elasticsearch-basic` that is `gke: distroci`
   (`charts/camunda-platform-8.10/test/ci/registry/scenarios/elasticsearch-basic.yaml:13`).
   The infra type adds `values-infra-distroci.yaml`, which sets
   `nodeSelector: {workload: distroci}` and matching tolerations
   (`camunda-core/pkg/scenarios/scenarios.go:192`), and the same selector is
   passed to the Elasticsearch companion chart (`deploy/deploy.go:425`,
-  `pkg/deployer/helm.go:501`). `--local-preset` does not change this at this
-  head. Without a node labelled `workload=distroci`, the preflight warns
-  (`deploy/preflight.go:780`) and those pods stay Pending (inferred for kind).
-  Draft PR #8111 (not merged, not in this branch) makes `--local-preset` drop
-  the infra type; once it is merged the label step should no longer be needed.
+  `pkg/deployer/helm.go:504`). Without `--local-preset` and without a node
+  labelled `workload=distroci`, the preflight warns
+  (`deploy/preflight.go:780`) and those pods stay Pending. With
+  `--local-preset kind` none of this applies (unit test:
+  `TestResolveScenarioLocalPresetDropsInfraLayer` in `matrix/registry_test.go`).
 - Without the ExternalSecret CRD, the deploy logs a warning and skips
   ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
 - The preflight reads the preset too, so it does not ask for the ServiceMonitor
@@ -233,9 +234,7 @@ Observed and inferred:
   offline `--render-templates` run rendered no Ingress, no ServiceMonitor and
   no Optimize.
 - Inferred, not run: that the deploy succeeds and the pods become ready on
-  kind (with or without the node label), that `kind-kind` and
-  `kind-control-plane` are your context and node names, and that other chart
-  versions or scenarios work. Scenarios with Keycloak, OIDC, TLS or companion
+  kind, that `kind-kind` is your context name, and that other chart versions or scenarios work. Scenarios with Keycloak, OIDC, TLS or companion
   charts may need more than this preset.
 
 ## Scenario catalog
