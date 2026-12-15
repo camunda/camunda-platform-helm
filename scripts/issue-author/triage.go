@@ -101,7 +101,7 @@ type triage struct {
 	owner, repo, serverURL, summary string
 	project                         int
 	threshold                       float64
-	classificationOnly, unmarked    bool
+	classificationOnly              bool
 }
 
 type issue struct {
@@ -141,7 +141,6 @@ func runTriage() error {
 		project:            project,
 		threshold:          threshold,
 		classificationOnly: os.Getenv("CLASSIFICATION_ONLY") == "true",
-		unmarked:           os.Getenv("EVENT_ACTION") == "unlabeled" && os.Getenv("EVENT_LABEL") == "triage:manual",
 	}
 	for number := range strings.FieldsSeq(os.Getenv("ISSUE_NUMBERS")) {
 		if err := tr.process(number); err != nil {
@@ -218,8 +217,8 @@ func (tr *triage) process(number string) error {
 		return err
 	}
 	medic := !internal && data.User.Type != "Bot"
-	if medic && tr.unmarked {
-		fmt.Println("⏭️  Skipping: triage:manual removed from an issue from outside SMX")
+	if medic && slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, "medic") }) {
+		fmt.Println("⏭️  Skipping: the issue already has the medic label")
 		return nil
 	}
 	text, err := tr.ask(fmt.Sprintf(promptFormat, tr.slug(), number, data.Title, strings.TrimRight(data.Body, "\n"), cmp.Or(labels, "none")))
@@ -418,7 +417,7 @@ func (tr *triage) medic(number string, data issue, text string) error {
 	if err := tr.notify(number, data, line); err != nil {
 		return err
 	}
-	return tr.manual(number)
+	return tr.edit(number, "--add-label", "medic", "--add-label", "triage:manual")
 }
 
 func (tr *triage) label(number string, result assessment) error {

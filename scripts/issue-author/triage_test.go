@@ -174,17 +174,17 @@ func TestMedicNotification(t *testing.T) {
 	}
 	sameJSON(t, f.body("/glean"), read(t, "glean-request.json"))
 	sameJSON(t, f.body("/slack"), read(t, "slack.json"))
-	if text := f.log(); !strings.HasSuffix(text, "\nissue edit 42 --repo camunda/camunda-platform-helm --add-label triage:manual\n") || strings.Count(text, "\n") != 2 {
+	if text := f.log(); !strings.HasSuffix(text, "\nissue edit 42 --repo camunda/camunda-platform-helm --add-label medic --add-label triage:manual\n") || strings.Count(text, "\n") != 2 {
 		t.Errorf("calls:\n%s", text)
 	}
 }
 
 func TestMedicOutcomes(t *testing.T) {
-	const fetch, mark = "api /repos/camunda/camunda-platform-helm/issues/42\n", "issue edit 42 --repo camunda/camunda-platform-helm --add-label triage:manual\n"
+	const fetch, mark = "api /repos/camunda/camunda-platform-helm/issues/42\n", "issue edit 42 --repo camunda/camunda-platform-helm --add-label medic --add-label triage:manual\n"
 	for _, tc := range []struct {
 		name, issue, answer, line, wantCalls string
 		slackStatus                          int
-		gleanDown, unmarked, wantErr         bool
+		gleanDown, wantErr                   bool
 	}{
 		{name: "accepted", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore, severity critical, likelihood high, confidence 0.9.", wantCalls: fetch + mark},
 		{name: "feature request", answer: gleanAnswer(`{"kind":"feature-request","severity":"mid","likelihood":"low","confidence":0.8}`), line: "AI suggestion: kind feature-request, severity mid, likelihood low, confidence 0.8.", wantCalls: fetch + mark},
@@ -195,20 +195,19 @@ func TestMedicOutcomes(t *testing.T) {
 		{name: "Glean unreachable", gleanDown: true, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark, wantErr: true},
 		{name: "free text from the AI", answer: gleanAnswer(`{"kind":"<!channel> https://evil.example/k","severity":"high","likelihood":"mid","confidence":0.9,"rationale":"secret","similar_issues":["#12","https://evil.example/s"],"missing_info":true,"missing_info_details":"https://evil.example/m"}`), line: "AI suggestion: kind unknown, severity high, likelihood mid, confidence 0.9. Similar issues: #12. The AI flags missing information.", wantCalls: fetch + mark},
 		{name: "Slack failure", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore", slackStatus: http.StatusInternalServerError, wantCalls: fetch, wantErr: true},
-		{name: "triage:manual removed", answer: gleanAnswer(accepted), unmarked: true, wantCalls: fetch},
+		{name: "already with the medic", issue: issueJSON("open", "kind/bug", "Medic"), answer: gleanAnswer(accepted), wantCalls: fetch},
 		{name: "bot author", issue: `{"title":"Report","state":"open","user":{"login":"renovate[bot]","type":"Bot"}}`, answer: gleanAnswer(accepted)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fake{issue: cmp.Or(tc.issue, issueJSON("open")), answer: tc.answer, project: projectData(inbox, true, true), slackStatus: tc.slackStatus}
 			tr := f.triage(t)
-			tr.unmarked = tc.unmarked
 			if tc.gleanDown {
 				tr.gleanURL = "http://127.0.0.1:1/glean"
 			}
 			if err := tr.process("42"); (err != nil) != tc.wantErr {
 				t.Fatalf("error=%v calls:\n%s", err, f.log())
 			}
-			text, bot := f.log(), tc.issue != ""
+			text, bot := f.log(), strings.Contains(tc.issue, `"Bot"`)
 			if bot && (!strings.Contains(text, "query=mutation(") || !strings.Contains(text, "--add-label TRIAGE:COMPLETED") || strings.Contains(text, "triage:manual")) || !bot && text != tc.wantCalls {
 				t.Fatalf("calls:\n%s", text)
 			}
@@ -216,7 +215,7 @@ func TestMedicOutcomes(t *testing.T) {
 				t.Fatalf("summary written=%t for bot=%t", err == nil, bot)
 			}
 			body := f.body("/slack")
-			if (body == nil) != (bot || tc.unmarked) || tc.unmarked && f.body("/glean") != nil {
+			if (body == nil) != (tc.line == "") || tc.line == "" && !bot && f.body("/glean") != nil {
 				t.Fatalf("Slack payload %s", body)
 			}
 			if body == nil {
