@@ -3377,12 +3377,12 @@ prometheusRule:
       for: 15m
       severity: warning
     ## @param prometheusRule.alerts.exporterLag.enabled if true then the alert for high exporting lag is rendered
-    ## @param prometheusRule.alerts.exporterLag.thresholdSeconds defines the P99 exporting latency in seconds above which the alert fires
+    ## @param prometheusRule.alerts.exporterLag.thresholdSeconds defines the P99 exporting latency in seconds above which the alert fires. Keep it below the highest finite bucket of the exporting latency histogram (10s by default), since quantiles beyond it are capped
     ## @param prometheusRule.alerts.exporterLag.for defines how long the latency must stay above the threshold before the alert fires
     ## @param prometheusRule.alerts.exporterLag.severity defines the value of the severity label of the alert
     exporterLag:
       enabled: true
-      thresholdSeconds: 60
+      thresholdSeconds: 5
       for: 10m
       severity: warning
     ## @param prometheusRule.alerts.pendingIncidents.enabled if true then the alert for pending incidents is rendered. Off by default because incidents are an application-level signal that is normal in many workloads

@@ -7692,8 +7692,8 @@
                                 },
                                 "thresholdSeconds": {
                                     "type": "number",
-                                    "description": "defines the P99 exporting latency in seconds above which the alert fires",
-                                    "default": 60
+                                    "description": "defines the P99 exporting latency in seconds above which the alert fires. Keep it below the highest finite bucket of the exporting latency histogram (10s by default), since quantiles beyond it are capped",
+                                    "default": 5
                                 },
                                 "for": {
                                     "type": "string",

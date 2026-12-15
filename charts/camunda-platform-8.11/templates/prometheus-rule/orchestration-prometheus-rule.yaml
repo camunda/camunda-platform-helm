@@ -1,5 +1,15 @@
 {{- if and .Values.prometheusRule.enabled (eq (include "camundaPlatform.orchestrationEnabled" .) "true") -}}
-{{- $selector := printf `{namespace="%s", pod=~"%s-[0-9]+"}` .Release.Namespace (include "orchestration.fullname" .) -}}
+{{- $names := list -}}
+{{- if eq (include "orchestration.zoneAware" .) "true" -}}
+{{- $partitioning := include "camundaPlatform.partitioning" . | fromJson -}}
+{{- $names = append $names (include "orchestration.zoneFullname" (dict "context" . "zone" $partitioning.zone)) -}}
+{{- if $partitioning.keepUnzonedBrokers -}}
+{{- $names = append $names (include "orchestration.fullname" .) -}}
+{{- end -}}
+{{- else -}}
+{{- $names = append $names (include "orchestration.fullname" .) -}}
+{{- end -}}
+{{- $selector := printf `{namespace="%s", pod=~"(%s)-[0-9]+"}` .Release.Namespace (join "|" $names) -}}
 {{- $alerts := .Values.prometheusRule.alerts -}}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule

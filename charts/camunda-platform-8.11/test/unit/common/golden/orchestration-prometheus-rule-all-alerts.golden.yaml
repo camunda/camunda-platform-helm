@@ -16,7 +16,7 @@ spec:
     - name: camunda-platform-test-zeebe.rules
       rules:
         - alert: CamundaPartitionUnhealthy
-          expr: zeebe_health{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} < 1
+          expr: zeebe_health{namespace="camunda-platform-test", pod=~"(camunda-platform-test-zeebe)-[0-9]+"} < 1
           for: 5m
           labels:
             severity: critical
@@ -24,7 +24,7 @@ spec:
             summary: Partition {{ $labels.partition }} is unhealthy on {{ $labels.pod }}
             description: The health of partition {{ $labels.partition }} on {{ $labels.pod }} has not been healthy for 5m.
         - alert: CamundaExporterNotExporting
-          expr: zeebe_exporter_state{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} != 0
+          expr: zeebe_exporter_state{namespace="camunda-platform-test", pod=~"(camunda-platform-test-zeebe)-[0-9]+"} != 0
           for: 15m
           labels:
             severity: warning
@@ -32,7 +32,7 @@ spec:
             summary: An exporter on partition {{ $labels.partition }} is not exporting on {{ $labels.pod }}
             description: Exporter {{ $labels.exporter }} on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
         - alert: CamundaExporterLagHigh
-          expr: histogram_quantile(0.99, sum by (le, namespace, pod, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}[5m]))) > 120
+          expr: histogram_quantile(0.99, sum by (le, namespace, pod, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"(camunda-platform-test-zeebe)-[0-9]+"}[5m]))) > 120
           for: 10m
           labels:
             severity: warning
@@ -40,7 +40,7 @@ spec:
             summary: Exporting lag is high on partition {{ $labels.partition }} of {{ $labels.pod }}
             description: The P99 time between writing a record and exporting it on partition {{ $labels.partition }} of {{ $labels.pod }} has been above 120s for 10m.
         - alert: CamundaPendingIncidents
-          expr: sum by (namespace) (zeebe_pending_incidents{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}) > 0
+          expr: sum by (namespace) (zeebe_pending_incidents{namespace="camunda-platform-test", pod=~"(camunda-platform-test-zeebe)-[0-9]+"}) > 0
           for: 30m
           labels:
             severity: info

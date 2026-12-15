@@ -77,6 +77,23 @@ func TestPrometheusRuleRendering(t *testing.T) {
 		require.ErrorContains(t, err, "could not find template "+prometheusRuleTemplate+" in chart")
 	}
 
+	zoned := func(extra map[string]string) map[string]string {
+		values := map[string]string{
+			"prometheusRule.enabled":                               "true",
+			"orchestration.data.secondaryStorage.type":             "elasticsearch",
+			"orchestration.partitioning.scheme":                    "zone-aware",
+			"orchestration.partitioning.zone":                      "zone-a",
+			"orchestration.partitioning.zones[0].name":             "zone-a",
+			"orchestration.partitioning.zones[0].numberOfBrokers":  "1",
+			"orchestration.partitioning.zones[0].numberOfReplicas": "1",
+			"orchestration.partitioning.zones[0].priority":         "100",
+		}
+		for k, v := range extra {
+			values[k] = v
+		}
+		return values
+	}
+
 	testhelpers.RunTestCasesE(t, chartPath, "camunda-platform-test", "camunda-platform-prometheusrule", []string{prometheusRuleTemplate}, []testhelpers.TestCase{
 		{
 			Name:     "TestNotRenderedByDefault",
@@ -100,6 +117,22 @@ func TestPrometheusRuleRendering(t *testing.T) {
 				require.NoError(t, err)
 				require.Contains(t, output, "alert: CamundaPartitionUnhealthy")
 				require.NotContains(t, output, "alert: CamundaPendingIncidents")
+			},
+		},
+		{
+			Name:   "TestZoneAwareSelectsZonedBrokers",
+			Values: zoned(map[string]string{}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, `pod=~"(camunda-platform-test-zeebe-zone-a)-[0-9]+"`)
+			},
+		},
+		{
+			Name:   "TestZoneAwareWithRetainedUnzonedBrokers",
+			Values: zoned(map[string]string{"orchestration.partitioning.keepUnzonedBrokers": "true"}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, `pod=~"(camunda-platform-test-zeebe-zone-a|camunda-platform-test-zeebe)-[0-9]+"`)
 			},
 		},
 		{
@@ -169,7 +202,9 @@ tests:
     input_series:
       - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="1"}'
         values: '0+0x30'
-      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="300"}'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="5"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="10"}'
         values: '0+0x30'
       - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="+Inf"}'
         values: '0+10x30'
@@ -187,7 +222,7 @@ tests:
               partition: "1"
             exp_annotations:
               summary: Exporting lag is high on partition 1 of camunda-platform-test-zeebe-0
-              description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 60s for 10m.
+              description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 5s for 10m.
   - interval: 1m
     input_series:
       - series: 'zeebe_pending_incidents{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
