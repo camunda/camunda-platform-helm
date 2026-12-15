@@ -27,9 +27,12 @@ type sourceWorkflow struct {
 	Jobs map[string]struct {
 		Outputs map[string]string `yaml:"outputs"`
 		Steps   []struct {
-			Name string `yaml:"name"`
-			Run  string `yaml:"run"`
-			If   string `yaml:"if"`
+			ID   string            `yaml:"id"`
+			Name string            `yaml:"name"`
+			Uses string            `yaml:"uses"`
+			Run  string            `yaml:"run"`
+			If   string            `yaml:"if"`
+			With map[string]string `yaml:"with"`
 		} `yaml:"steps"`
 	} `yaml:"jobs"`
 }
@@ -83,5 +86,49 @@ func TestReleaseWorkflowsPassArtifactSources(t *testing.T) {
 				t.Errorf("%s: step %q lacks %s", tc.file, tc.step, arg)
 			}
 		}
+	}
+}
+
+func TestPublicReleaseSlackRouting(t *testing.T) {
+	const (
+		reportImport = "post-release/Import Vault secrets for the release report"
+		reportSecret = "secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;"
+		reportStep   = "post-release/Notify Slack of release completion"
+		reportToken  = "${{ steps.vault-report.outputs.SLACK_BOT_TOKEN }}"
+		reportChan   = "channel: C03RPUX701W\n"
+	)
+	alerts := map[string]string{
+		"post-release/Alert if release-please PR was not queued for merge": "${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}",
+		"post-release/Alert if the merge-queue shepherd did not start":     "${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}",
+		"notify-on-failure/Send Slack notification":                        "${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}",
+	}
+	workflow := sourceTestWorkflow(t, "chart-release-public.yaml")
+	found := 0
+	for job, def := range workflow.Jobs {
+		for _, step := range def.Steps {
+			key := job + "/" + step.Name
+			if strings.HasPrefix(step.Uses, "hashicorp/vault-action@") &&
+				strings.Contains(step.With["secrets"], reportSecret) != (key == reportImport) {
+				t.Errorf("%s: only %q may import %s", key, reportImport, reportSecret)
+			}
+			if !strings.HasPrefix(step.Uses, "slackapi/slack-github-action@") {
+				continue
+			}
+			found++
+			if key == reportStep {
+				if step.With["method"] != "chat.postMessage" || step.With["token"] != reportToken ||
+					step.With["webhook"] != "" || !strings.HasPrefix(step.With["payload"], reportChan) {
+					t.Errorf("%s: must post with %s to %s", key, reportToken, reportChan)
+				}
+				continue
+			}
+			if step.With["webhook"] != alerts[key] || step.With["webhook-type"] != "incoming-webhook" ||
+				step.With["token"] != "" {
+				t.Errorf("%s: webhook is %q, want the incoming webhook %q", key, step.With["webhook"], alerts[key])
+			}
+		}
+	}
+	if found != len(alerts)+1 {
+		t.Errorf("found %d Slack steps, want %d", found, len(alerts)+1)
 	}
 }
