@@ -87,8 +87,7 @@ jobs:
           YAMALE_VERSION: 6.0.0
         run: |
           pip install "yamale==${YAMALE_VERSION}"
-          asdf reshim python
-          # ct reads its default schema and lint config from ~/.ct; the asdf install ships only the binary.
+          # ct reads its default schema and lint config from ~/.ct; the installer ships only the binary.
           ct_version="$(awk '$1 == "helm-ct" {print $2}' .tool-versions)"
           base="https://github.com/helm/chart-testing/releases/download/v${ct_version}"
           asset="chart-testing_${ct_version}_linux_amd64.tar.gz"
@@ -132,8 +131,7 @@ jobs:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       - name: Run YAMLlint
         run: |
-          # Call yamllint via asdf because there is an issue loading the correct version of yamllint in GHA workflow.
-          $(asdf which yamllint) -c .github/config/yamllint.yaml "./charts/${INPUTS_CAMUNDA_HELM_DIR}/test/unit"
+          yamllint -c .github/config/yamllint.yaml "./charts/${INPUTS_CAMUNDA_HELM_DIR}/test/unit"
         env:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       # Schema freshness check.

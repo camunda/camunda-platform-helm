@@ -87,7 +87,6 @@ jobs:
         path: |
           ~/.cache/go-build
           ~/go/pkg/mod
-          ~/.asdf/installs/golang/*/packages/pkg/mod
         key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
         restore-keys: |
           ${{ runner.os }}-go-
@@ -97,7 +96,6 @@ jobs:
     - name: Install License Tool
       run: |
         make go.addlicense-install
-        asdf reshim golang
     - name: Check License
       run: |
         make go.addlicense-check
@@ -151,7 +149,6 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-            ~/.asdf/installs/golang/*/packages/pkg/mod
           key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
           restore-keys: |
             ${{ runner.os }}-go-
