@@ -6,8 +6,11 @@
 
 ## Context and Problem Statement
 
-The chart on `main` renders no NetworkPolicy in any version. Users who want network isolation
-for Camunda components write their own policies, and so must know each component's ports and
+The Camunda templates on `main` render no NetworkPolicy in any chart version. Some bundled
+dependency charts have their own NetworkPolicy templates: for example `keycloak-24`, used by
+the 8.7 to 8.9 charts when `identityKeycloak.enabled` is set (default `false` in 8.9), sets
+`networkPolicy.enabled: true` by default. Those policies cover only the dependency's pods.
+Users who want network isolation for Camunda components write their own policies, and so must know each component's ports and
 which component calls which.
 
 The proposed feature, tracked in
@@ -29,7 +32,8 @@ of the feature asked for this ADR.
 
 ## Considered Options
 
-- **User-owned policies (current state on `main`).** The chart renders none and documents the
+- **User-owned policies (current state on `main`).** The Camunda templates render none for
+  Camunda components (bundled dependency charts may render their own) and the docs list the
   ports. Rejected because every user must reproduce and maintain the port and call map.
 - **CNI-specific resources** (for example Cilium or Calico policy CRDs). Rejected because they
   need CRDs and a specific CNI. Hostname-based egress stays a documented user extension.
@@ -61,8 +65,11 @@ Applies to the 8.11 chart line. Other versions need their own decision under
 ### Negative Consequences
 
 - **Strict default.** Once enabled, only per-component client ports and the calls each
-  component makes are allowed in the release namespace. Management ports (for example
-  Orchestration 9600) are closed, so in-namespace scrapers and custom pods need explicit rules.
+  component makes are allowed in the release namespace. The rendered rules do not open
+  management ports (for example Orchestration 9600), so in-namespace scrapers and custom pods
+  need explicit rules. Whether traffic is blocked depends on the cluster: NetworkPolicy is
+  enforced only by a network plugin that supports it, and Kubernetes allows the union of all
+  policies that select a pod, so another policy that allows the traffic still permits it.
   Decided by Eamonn Moloney on 8 Dec 2026 (comment on product-hub#3519).
 - **Upgrade hazard.** Enabling policies on an existing release, or upgrading with them
   enabled, removes in-namespace access to management ports. Monitoring that relies on them
