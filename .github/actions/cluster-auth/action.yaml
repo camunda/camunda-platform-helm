@@ -45,7 +45,7 @@ runs:
 
     - name: Authenticate to OpenShift
       if: inputs.platform == 'rosa' && inputs.auth-data == ''
-      uses: redhat-actions/oc-login@2a1614bc977c054c8786c8e35fc9534bd0ddc156 # v2
+      uses: redhat-actions/oc-login@ad12965c3baefb67c5cbfbba663880e007acd965 # v2
       with:
         openshift_server_url: ${{ env.ROSA_URL }}
         openshift_username:   ${{ env.ROSA_USER }}
