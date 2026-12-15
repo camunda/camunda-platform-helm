@@ -135,6 +135,55 @@ func (s *ConfigMapWarningsTemplateTest) TestExactWarningConsumers() {
 	}
 }
 
+func (s *ConfigMapWarningsTemplateTest) TestHubTopologyClusterVersionWarning() {
+	var cases []testhelpers.TestCase
+	for _, tc := range []struct {
+		name, version string
+		warn          bool
+		args          []string
+	}{
+		{name: "Wildcard", version: "8.10.x", warn: true},
+		{name: "MissingPatch", version: "8.10", warn: true},
+		{name: "InvalidSnapshot", version: "8.10.x-SNAPSHOT", warn: true},
+		{name: "BranchSnapshotWithLeadingSpace", version: " 8.10-SNAPSHOT"},
+		{name: "BranchSnapshotWithTrailingSpace", version: "8.10-SNAPSHOT ", warn: true},
+		{name: "PatchSnapshotWithTrailingSpace", version: "8.10.0-SNAPSHOT ", warn: true},
+		{name: "InvalidBuild", version: "8.10.0+build+", warn: true},
+		{name: "EmptySnapshotBuild", version: "8.10.0+-SNAPSHOT", warn: true},
+		{name: "Release", version: "8.10.8"},
+		{name: "ReleaseWithWhitespace", version: " 8.10.8 "},
+		{name: "ExtraNumericSegment", version: "8.10.8.1"},
+		{name: "Prerelease", version: "8.10.0-alpha5.1+build.12"},
+		{name: "Latest", version: "latest"},
+		{name: "Snapshot", version: "SNAPSHOT"},
+		{name: "BranchSnapshot", version: "8.11-SNAPSHOT"},
+		{name: "PatchSnapshot", version: "8.10.0-SNAPSHOT"},
+		{name: "IdentityOnly", version: "8.10.x", args: []string{"--set", "camundaHub.enabled=false"}},
+		{name: "CustomConfiguration", version: "8.10.x", args: []string{"--set-string", "camundaHub.restapi.configuration=camunda: {}"}},
+		{name: "ExplicitInventory", version: "8.10.x", args: []string{"--set-json", `camundaHub.restapi.clusters=[{"id":"explicit","name":"Explicit","version":"8.10.8","url":{"rest":"https://explicit.example.com"}}]`}},
+	} {
+		cases = append(cases, testhelpers.TestCase{
+			Name:                    tc.name,
+			ValuesFiles:             []string{"../topology/testdata/hub-generic.yaml"},
+			Values:                  map[string]string{"global.topology.clusters[1].version": tc.version},
+			RenderTemplateExtraArgs: tc.args,
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				configMaps := renderedConfigMaps(t, output)
+				require.Contains(t, configMaps, s.release+"-identity-configuration")
+				if tc.args == nil {
+					inventory := configMaps[s.release+"-web-modeler-restapi-configuration"].Data["application.yaml"]
+					require.Contains(t, inventory, fmt.Sprintf(`version: %q`, tc.version))
+				}
+				warnings := configMaps[s.release+"-warnings"].Data["warnings"]
+				require.NotContains(t, warnings, "global.topology.clusters[east].version")
+				require.Equal(t, tc.warn, strings.Contains(warnings, "global.topology.clusters[west].version"))
+			},
+		})
+	}
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, nil, cases)
+}
+
 func (s *ConfigMapWarningsTemplateTest) TestUnresolvedAuthIssuer() {
 	const issuerWarning = "no shared authentication issuer or issuer backend URL resolves"
 	testCases := []testhelpers.TestCase{}

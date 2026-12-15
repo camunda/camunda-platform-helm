@@ -13,7 +13,7 @@ jobs:
       id-token: write
       issues: read
       pull-requests: write
-    uses: camunda/infraex-common-config/.github/workflows/copilot-review-global.yml@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+    uses: camunda/infraex-common-config/.github/workflows/copilot-review-global.yml@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
     with:
       vault-secret-path: secret/data/products/qa/ci/common
       vault-slack-token-key: SLACK_BOT_USER_OAUTH_TOKEN

@@ -152,7 +152,7 @@ runs:
 
     - name: Install if required common software tooling
       if: steps.check-tools.outputs.skip-install != 'true'
-      uses: camunda/infra-global-github-actions/common-tooling@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+      uses: camunda/infra-global-github-actions/common-tooling@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
       with:
         overwrite: "false"
         build-essential-enabled: "false"
@@ -164,7 +164,7 @@ runs:
 
     - name: Install tools
       if: steps.check-tools.outputs.skip-install != 'true'
-      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 
     - name: Download deploy-camunda binary
       if: inputs.binary-artifact-name != ''

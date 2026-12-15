@@ -42,9 +42,10 @@ assignees: ""
 
 ## Environment
 
-<!-- If relevant, include details to help us reproduce or understand the context. -->
+<!-- If relevant, include details to help us reproduce or understand the context.
+     Platform examples: GKE, EKS, OpenShift, Kind. -->
 
-- **Platform:** <!-- e.g. GKE, EKS, OpenShift, Kind -->
+- **Platform:**
 - **Helm CLI version:**
 - **Chart version:**
 - **Kubernetes version:**

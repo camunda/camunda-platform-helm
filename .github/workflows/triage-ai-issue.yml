@@ -5,7 +5,7 @@
 #
 # This workflow automatically triages new/untriaged issues using Glean Chat API (RAG).
 # It analyzes issues against Distro triage documentation and applies severity/likelihood labels,
-# posts a structured triage assessment comment, and moves issues to Backlog.
+# and moves issues to Backlog.
 #
 # How it works:
 # - Triggers on issue events (opened, labeled, unlabeled, reopened, transferred) and manual dispatch
@@ -14,7 +14,6 @@
 # - Calls Glean Chat API with issue content for AI-powered triage assessment
 # - Skips issues with confidence < 0.7 or 'triage:manual' label
 # - Applies severity/* and likelihood/* labels based on AI assessment
-# - Posts a triage assessment comment with rationale and similar issues
 # - Moves issue to 📋 Backlog
 # - The assign-urgency-to-issue.yml workflow then calculates urgency and routes to Ready if immediate
 #
@@ -81,9 +80,9 @@ jobs:
           repository: camunda/camunda-platform-helm
           ref: ${{ github.repository == 'camunda/camunda-platform-helm' && github.sha || 'main' }}
           persist-credentials: false
-      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Import Vault secrets
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         id: vault-secrets
         with:
           url: ${{ secrets.VAULT_ADDR }}

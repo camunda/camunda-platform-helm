@@ -55,7 +55,7 @@ jobs:
     steps:
       - uses: camunda/infra-global-github-actions/start-build-monitor@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # start-build-monitor-1.0.1
       - name: Import Vault secrets for Harbor
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         id: vault-harbor
         with:
           url: ${{ secrets.VAULT_ADDR }}
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
 
       - name: Install tools for tooling
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 
       - name: Build release-tools
         run: cd scripts/release-tools && go build -o /tmp/release-tools .
@@ -445,7 +445,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Import Vault secrets for Harbor
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         id: vault-harbor
         with:
           url: ${{ secrets.VAULT_ADDR }}
@@ -474,7 +474,7 @@ jobs:
           token: ${{ steps.generate-github-token.outputs.token }}
 
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 
       - name: Build release-tools
         run: cd scripts/release-tools && go build -o /tmp/release-tools .
@@ -613,6 +613,18 @@ jobs:
             echo "::notice::Release-please PR #${PR_NUMBER} changed; skipping approval and auto-merge"
             exit 0
           fi
+
+          # A re-run of the release (for example a train retry) finds the PR already queued
+          # or set to auto-merge; rebasing it now fails the push and raises a false alert.
+          # shellcheck disable=SC2016 # GraphQL variables, not shell expansions
+          queued=$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -F number="${PR_NUMBER}" \
+            -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){autoMergeRequest{enabledAt} mergeQueueEntry{state}}}}' \
+            --jq '.data.repository.pullRequest | (.autoMergeRequest != null or .mergeQueueEntry != null)')
+          if [[ "$queued" == "true" ]]; then
+            echo "::notice::Release-please PR #${PR_NUMBER} is already queued or set to auto-merge"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if ! git merge-base --is-ancestor origin/main "origin/${head_ref}"; then
             git checkout -B "${head_ref}" "origin/${head_ref}"
             git rebase origin/main
@@ -679,7 +691,7 @@ jobs:
         id: vault-notification
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
@@ -753,7 +765,7 @@ jobs:
     steps:
       - name: Import Vault secrets
         id: secrets
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}

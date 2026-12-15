@@ -38,7 +38,7 @@ jobs:
           ref: "${{ inputs.camunda-helm-git-ref }}"
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
@@ -49,7 +49,7 @@ jobs:
             secret/data/products/distribution/ci DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD;
           export_env: false
       - name: Install common software tooling
-        uses: camunda/infra-global-github-actions/common-tooling@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/common-tooling@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
         with:
           overwrite: "false"
           build-essential-enabled: "true"
@@ -61,7 +61,7 @@ jobs:
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential gawk make
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Docker Hub login
         env:
           TEST_DOCKER_USERNAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').TEST_DOCKER_USERNAME }}

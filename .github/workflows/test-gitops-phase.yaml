@@ -42,7 +42,7 @@ jobs:
           ref: ${{ inputs.camunda-helm-git-ref || github.sha }}
 
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 
       - name: Create KIND cluster
         run: kind create cluster --name camunda-hub-gitops-${{ matrix.controller }}
@@ -50,7 +50,7 @@ jobs:
       - name: Import Docker Hub credentials
         id: secrets
         if: matrix.controller == 'argocd'
-        uses: camunda/infraex-common-config/.github/actions/vault-secrets@1cf56003d6747bb50b53e27373e79a88496a2719 # feat/vault-secrets-composite (camunda/infraex-common-config#689)
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
