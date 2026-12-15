@@ -4165,7 +4165,7 @@
       path: charts/camunda-platform-8.8
     values:
       - auth:oidc
-      - identity:oidc
+      - identity:oidc-qa
       - persistence:elasticsearch
     requires:
       - slot: platform
@@ -5184,8 +5184,9 @@
       path: charts/camunda-platform-8.9
     values:
       - auth:oidc
-      - identity:oidc
+      - identity:oidc-qa
       - persistence:elasticsearch
+      - feature:qa-entra
     requires:
       - slot: platform
         oneOf:
