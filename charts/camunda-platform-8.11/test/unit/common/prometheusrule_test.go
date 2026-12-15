@@ -62,7 +62,7 @@ func TestGoldenPrometheusRuleOrchestrationAllAlerts(t *testing.T) {
 			"prometheusRule.enabled":                             "true",
 			"prometheusRule.alerts.pendingIncidents.enabled":     "true",
 			"prometheusRule.alerts.pendingIncidents.severity":    "info",
-			"prometheusRule.alerts.exporterLag.thresholdSeconds": "120",
+			"prometheusRule.alerts.exporterLag.thresholdSeconds": "8",
 		},
 	})
 }
@@ -114,7 +114,54 @@ func TestPrometheusRuleRendering(t *testing.T) {
 				require.Contains(t, output, "alert: CamundaExporterNotExporting")
 			},
 		},
+		{
+			Name:   "TestSelectorFollowsTheZoneAwareStatefulSetName",
+			Values: zoneAwareValues(map[string]string{}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, `pod=~"camunda-platform-test-zeebe-zone-a-[0-9]+"`)
+				require.NotContains(t, output, `pod=~"camunda-platform-test-zeebe-[0-9]+"`)
+			},
+		},
+		{
+			Name:   "TestSelectorIncludesTheRetainedUnzonedBrokers",
+			Values: zoneAwareValues(map[string]string{"orchestration.partitioning.keepUnzonedBrokers": "true"}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, `pod=~"(camunda-platform-test-zeebe-zone-a|camunda-platform-test-zeebe)-[0-9]+"`)
+			},
+		},
+		{
+			Name:   "TestSelectorStaysPlainWithRoundRobin",
+			Values: map[string]string{"prometheusRule.enabled": "true"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, `pod=~"camunda-platform-test-zeebe-[0-9]+"`)
+			},
+		},
 	})
+}
+
+// zoneAwareValues renders this release as zone "zone-a" of a zone-aware cluster of two zones.
+func zoneAwareValues(extra map[string]string) map[string]string {
+	values := map[string]string{
+		"prometheusRule.enabled":                               "true",
+		"orchestration.profiles.broker":                        "true",
+		"orchestration.partitioning.scheme":                    "zone-aware",
+		"orchestration.partitioning.zone":                      "zone-a",
+		"orchestration.partitioning.zones[0].name":             "zone-a",
+		"orchestration.partitioning.zones[0].numberOfBrokers":  "1",
+		"orchestration.partitioning.zones[0].numberOfReplicas": "1",
+		"orchestration.partitioning.zones[0].priority":         "100",
+		"orchestration.partitioning.zones[1].name":             "zone-b",
+		"orchestration.partitioning.zones[1].numberOfBrokers":  "1",
+		"orchestration.partitioning.zones[1].numberOfReplicas": "1",
+		"orchestration.partitioning.zones[1].priority":         "50",
+	}
+	for k, v := range extra {
+		values[k] = v
+	}
+	return values
 }
 
 const promtoolTests = `
@@ -167,9 +214,33 @@ tests:
               description: Exporter camundaexporter on partition 1 of camunda-platform-test-zeebe-0 has not been in the exporting state for 15m.
   - interval: 1m
     input_series:
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.005"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.01"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.025"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.05"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.075"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.1"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.25"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.5"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.75"}'
+        values: '0+0x30'
       - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="1"}'
         values: '0+0x30'
-      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="300"}'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="2.5"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="5"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="7.5"}'
+        values: '0+0x30'
+      - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="10"}'
         values: '0+0x30'
       - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="+Inf"}'
         values: '0+10x30'
@@ -187,7 +258,7 @@ tests:
               partition: "1"
             exp_annotations:
               summary: Exporting lag is high on partition 1 of camunda-platform-test-zeebe-0
-              description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 60s for 10m.
+              description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 5s for 10m.
   - interval: 1m
     input_series:
       - series: 'zeebe_pending_incidents{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'

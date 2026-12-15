@@ -7692,8 +7692,8 @@
                                 },
                                 "thresholdSeconds": {
                                     "type": "number",
-                                    "description": "defines the P99 exporting latency in seconds above which the alert fires",
-                                    "default": 60
+                                    "description": "defines the P99 exporting latency in seconds above which the alert fires. The latency is a timer whose default histogram buckets end at 10s, and a quantile never exceeds the highest finite bucket, so a threshold at or above 10 cannot fire unless the buckets are configured larger",
+                                    "default": 5
                                 },
                                 "for": {
                                     "type": "string",
