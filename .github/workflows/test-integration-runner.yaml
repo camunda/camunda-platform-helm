@@ -103,6 +103,10 @@ on:
         description: (optional) defines how to map Vault secrets to distro CI environment variables
         required: false
         type: string
+      vault-jwt-role:
+        description: (optional) Vault role for the caller's own secrets, used for vault-secret-mapping and the QA GitHub App token. Default is the caller's VAULT_JWT_ROLE secret
+        required: false
+        type: string
       auth-data:
         required: false
         type: string
@@ -487,7 +491,7 @@ jobs:
         env:
           VAULT_ADDR:       ${{ secrets.VAULT_ADDR }}
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
-          VAULT_JWT_ROLE:   ${{ secrets.VAULT_JWT_ROLE }}
+          VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
           GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
           GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
@@ -857,7 +861,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   upgrade:
@@ -1000,7 +1004,7 @@ jobs:
         env:
           VAULT_ADDR:       ${{ secrets.VAULT_ADDR }}
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
-          VAULT_JWT_ROLE:   ${{ secrets.VAULT_JWT_ROLE }}
+          VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
           GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
           GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
@@ -1235,7 +1239,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   playwright-e2e-tests-after-install:
@@ -1363,7 +1367,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.suite }}/${{ matrix.shard_index }}-of-${{ matrix.shard_total }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   # Shadow job: runs the full E2E suite for the dedicated 'shadow-e2e' scenario.
@@ -1470,7 +1474,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   # Multi-namespace topology job: runs the smoke suite against each
@@ -1572,7 +1576,7 @@ jobs:
           github-app-private-key-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
           vault-auth-method: jwt
           vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-          vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+          vault-auth-jwt-role: ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           vault-url: ${{ secrets.VAULT_ADDR }}
           owner: camunda
@@ -1639,7 +1643,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.orchestration_suffix }}/${{ matrix.shard_index }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   playwright-e2e-tests-after-upgrade:
@@ -1747,7 +1751,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.shardIndex }}-of-${{ matrix.shardTotal }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   merge-e2e-reports:
@@ -2189,5 +2193,5 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
