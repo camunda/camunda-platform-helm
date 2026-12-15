@@ -106,7 +106,11 @@ func (g *Gate) Discover(sha, event string) (runID, runURL string, err error) {
 		if err == nil && runID != "" {
 			break
 		}
-		g.Logf("matrix run not yet visible (%d/%d): %v", i+1, g.DiscoveryTries, err)
+		if err != nil {
+			g.Logf("matrix run lookup failed (%d/%d): %v", i+1, g.DiscoveryTries, err)
+		} else {
+			g.Logf("matrix run not yet visible (%d/%d)", i+1, g.DiscoveryTries)
+		}
 		g.Sleep(g.DiscoveryInterval)
 	}
 	if runID == "" {
