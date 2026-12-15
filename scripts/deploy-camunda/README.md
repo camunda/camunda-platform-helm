@@ -187,8 +187,8 @@ deploy-camunda --chart-path charts/camunda-platform-8.10 \
 
 Chart dependencies: `deploy scenario` runs `helm dependency update` by
 default, unless you pass `--skip-dependency-update` or set
-`skipDependencyUpdate` in the config file (#8147, `cmd/deploy_scenario.go`;
-not yet merged, so this needs #8147 on your branch). The root form with
+`skipDependencyUpdate` in the config file (#8147, `cmd/deploy_scenario.go:55`,
+already in this branch's base). The root form with
 `--chart-path` keeps the root default, `--skip-dependency-update=true`
 (`cmd/root.go:99`): on a fresh checkout `charts/<version>/charts/` is empty,
 so pass `--skip-dependency-update=false` as above, or run
