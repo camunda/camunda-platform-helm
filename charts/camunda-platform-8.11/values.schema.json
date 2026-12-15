@@ -7637,7 +7637,8 @@
                             "description": "",
                             "default": "metrics"
                         }
-                    }
+                    },
+                    "additionalProperties": true
                 },
                 "alerts": {
                     "type": "object",

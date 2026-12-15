@@ -17,6 +17,7 @@ package camunda
 import (
 	"camunda-platform/test/unit/testhelpers"
 	"camunda-platform/test/unit/utils"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -132,6 +133,37 @@ func TestPrometheusRuleRendering(t *testing.T) {
 			},
 		},
 		{
+			Name: "TestEveryAlertNamesItsRelease",
+			Values: map[string]string{
+				"prometheusRule.enabled":                         "true",
+				"prometheusRule.alerts.pendingIncidents.enabled": "true",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Equal(t, 4, strings.Count(output, `camunda_release: "camunda-platform-test"`))
+			},
+		},
+		{
+			Name:   "TestLatencyQuantileKeepsThePhysicalTenant",
+			Values: map[string]string{"prometheusRule.enabled": "true"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "sum by (le, namespace, pod, physicalTenant, partition)")
+			},
+		},
+		{
+			Name: "TestCustomLabelsAreRenderedWithTpl",
+			Values: map[string]string{
+				"prometheusRule.enabled":     "true",
+				"prometheusRule.labels.team": `for-{{ .Release.Name }}`,
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "team: for-camunda-platform-test")
+				require.NotContains(t, output, "{{ .Release.Name }}")
+			},
+		},
+		{
 			Name:   "TestSelectorStaysPlainWithRoundRobin",
 			Values: map[string]string{"prometheusRule.enabled": "true"},
 			Verifier: func(t *testing.T, output string, err error) {
@@ -186,6 +218,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: critical
+              camunda_release: camunda-platform-test
               namespace: NS
               pod: camunda-platform-test-zeebe-0
               partition: "1"
@@ -205,6 +238,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              camunda_release: camunda-platform-test
               namespace: NS
               pod: camunda-platform-test-zeebe-0
               partition: "1"
@@ -253,6 +287,7 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              camunda_release: camunda-platform-test
               namespace: NS
               pod: camunda-platform-test-zeebe-0
               partition: "1"
@@ -272,11 +307,57 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
+              camunda_release: camunda-platform-test
               namespace: NS
             exp_annotations:
               summary: Process instances have unresolved incidents in NS
               description: More than 0 incidents have been pending for 30m.
 `
+
+// latencyBuckets are the finite bucket boundaries of the exporting latency timer.
+var latencyBuckets = []string{"0.005", "0.01", "0.025", "0.05", "0.075", "0.1", "0.25", "0.5", "0.75", "1", "2.5", "5", "7.5", "10"}
+
+// tenantLatencySeries renders the buckets of one physical tenant: perMinuteWithin finished exports
+// a minute land in the finite buckets (all of them, as the buckets are cumulative), perMinuteSlow
+// ones only in +Inf.
+func tenantLatencySeries(tenant string, perMinuteWithin, perMinuteSlow int) string {
+	var b strings.Builder
+	for _, le := range append(append([]string{}, latencyBuckets...), "+Inf") {
+		rate := perMinuteWithin
+		if le == "+Inf" {
+			rate = perMinuteWithin + perMinuteSlow
+		}
+		fmt.Fprintf(&b, "      - series: 'zeebe_exporting_latency_seconds_bucket{namespace=\"NS\", pod=\"camunda-platform-test-zeebe-0\", physicalTenant=\"%s\", partition=\"1\", le=\"%s\"}'\n        values: '0+%dx30'\n", tenant, le, rate)
+	}
+	return b.String()
+}
+
+// A busy tenant with fast exports shares the pod and the partition number with a quiet tenant
+// whose exports are all slow: summed together the quiet tenant would not move the P99.
+func tenantPromtoolTests() string {
+	return `
+evaluation_interval: 1m
+rule_files:
+  - rules.yaml
+tests:
+  - interval: 1m
+    input_series:
+` + tenantLatencySeries("fast", 1000, 0) + tenantLatencySeries("slow", 0, 10) + `    alert_rule_test:
+      - eval_time: 25m
+        alertname: CamundaExporterLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              camunda_release: camunda-platform-test
+              namespace: NS
+              pod: camunda-platform-test-zeebe-0
+              physicalTenant: slow
+              partition: "1"
+            exp_annotations:
+              summary: Exporting lag is high on partition 1 of camunda-platform-test-zeebe-0
+              description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 5s for 10m.
+`
+}
 
 func promtoolBinary(t *testing.T) string {
 	t.Helper()
@@ -321,8 +402,9 @@ func TestPrometheusRulePromtool(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules.yaml"), rules, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "rules_test.yaml"), []byte(strings.ReplaceAll(promtoolTests, "NS", namespace)), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tenants_test.yaml"), []byte(strings.ReplaceAll(tenantPromtoolTests(), "NS", namespace)), 0o600))
 
-	for _, args := range [][]string{{"check", "rules", "rules.yaml"}, {"test", "rules", "rules_test.yaml"}} {
+	for _, args := range [][]string{{"check", "rules", "rules.yaml"}, {"test", "rules", "rules_test.yaml"}, {"test", "rules", "tenants_test.yaml"}} {
 		cmd := exec.Command(promtool, args...)
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
