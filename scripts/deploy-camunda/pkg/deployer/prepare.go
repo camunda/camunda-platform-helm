@@ -32,7 +32,7 @@ var CommonValuesFiles = []string{
 	"values-integration-test-pull-secrets.yaml",
 }
 
-// ExcludedCommonValuesFiles are common/ files that discovery never picks up.
+// ExcludedCommonValuesFiles are common/ files that --ci-common-values discovery skips.
 var ExcludedCommonValuesFiles = []string{
 	"values-integration-test-alpha7.yaml",
 }
@@ -217,7 +217,7 @@ func resolveCommonValues(scenarioDir string) []string {
 		}
 		name := entry.Name()
 		// Skip if already in predefined list
-		if predefinedSet[name] || IsExcludedCommonValuesFile(name) {
+		if predefinedSet[name] {
 			continue
 		}
 		// Include any other values-*.yaml files

@@ -776,8 +776,8 @@ any other `values-*.yaml` there, and the platform files in `common/<platform>/`
 under the scenario values only when `--ci-common-values` is set; the default
 is `false`, so a local deploy gets none of them. The integration runner
 workflow passes the flag on both of its `matrix run` calls.
-`values-integration-test-alpha7.yaml` is never picked up, with or without
-the flag.
+With the flag, `values-integration-test-alpha7.yaml` is skipped; without
+it, `deploy` and `matrix run` layer no common values at all.
 
 ## Troubleshooting
 

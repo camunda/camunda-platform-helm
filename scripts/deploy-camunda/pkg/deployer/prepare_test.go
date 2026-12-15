@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -442,7 +443,7 @@ func TestOverlayIfExists(t *testing.T) {
 	}
 }
 
-func TestResolveCommonValuesSkipsAlpha7(t *testing.T) {
+func TestResolveCommonValuesKeepsAlpha7(t *testing.T) {
 	scenariosDir := t.TempDir()
 	scenarioDir := filepath.Join(scenariosDir, "chart-full-setup")
 	commonDir := filepath.Join(scenariosDir, "common")
@@ -458,8 +459,8 @@ func TestResolveCommonValuesSkipsAlpha7(t *testing.T) {
 	}
 
 	got := resolveCommonValues(scenarioDir)
-	want := []string{filepath.Join(commonDir, "values-integration-test.yaml"), filepath.Join(commonDir, "values-tls.yaml")}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	want := []string{filepath.Join(commonDir, "values-integration-test.yaml"), filepath.Join(commonDir, "values-integration-test-alpha7.yaml"), filepath.Join(commonDir, "values-tls.yaml")}
+	if !slices.Equal(got, want) {
 		t.Errorf("resolveCommonValues() = %v, want %v", got, want)
 	}
 }
