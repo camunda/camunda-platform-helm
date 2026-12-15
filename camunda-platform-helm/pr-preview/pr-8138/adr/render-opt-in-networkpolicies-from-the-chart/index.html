@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Render opt-in NetworkPolicies from the chart | Camunda Helm Charts</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/img/camunda-logo.svg"><meta data-rh="true" name="twitter:image" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/img/camunda-logo.svg"><meta data-rh="true" property="og:url" content="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/adr/render-opt-in-networkpolicies-from-the-chart"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Render opt-in NetworkPolicies from the chart | Camunda Helm Charts"><meta data-rh="true" name="description" content="- Status: proposed"><meta data-rh="true" property="og:description" content="- Status: proposed"><link data-rh="true" rel="icon" href="/camunda-platform-helm/pr-preview/pr-8138/img/camunda-logo.svg"><link data-rh="true" rel="canonical" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/adr/render-opt-in-networkpolicies-from-the-chart"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/adr/render-opt-in-networkpolicies-from-the-chart" hreflang="en"><link data-rh="true" rel="alternate" href="https://helm.camunda.io/camunda-platform-helm/pr-preview/pr-8138/adr/render-opt-in-networkpolicies-from-the-chart" hreflang="x-default"><link rel="stylesheet" href="/camunda-platform-helm/pr-preview/pr-8138/assets/css/styles.3f6cd398.css">
-<script src="/camunda-platform-helm/pr-preview/pr-8138/assets/js/runtime~main.6aefe90a.js" defer="defer"></script>
-<script src="/camunda-platform-helm/pr-preview/pr-8138/assets/js/main.f72d01d2.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8138/assets/js/runtime~main.5f88d06f.js" defer="defer"></script>
+<script src="/camunda-platform-helm/pr-preview/pr-8138/assets/js/main.43ec6fb6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -18,8 +18,11 @@
 <li class="">Decision-makers: Distribution team</li>
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="context-and-problem-statement">Context and Problem Statement<a href="#context-and-problem-statement" class="hash-link" aria-label="Direct link to Context and Problem Statement" title="Direct link to Context and Problem Statement" translate="no">​</a></h2>
-<p>The chart on <code>main</code> renders no NetworkPolicy in any version. Users who want network isolation
-for Camunda components write their own policies, and so must know each component&#x27;s ports and
+<p>The Camunda templates on <code>main</code> render no NetworkPolicy in any chart version. Some bundled
+dependency charts have their own NetworkPolicy templates: for example <code>keycloak-24</code>, used by
+the 8.7 to 8.9 charts when <code>identityKeycloak.enabled</code> is set (default <code>false</code> in 8.9), sets
+<code>networkPolicy.enabled: true</code> by default. Those policies cover only the dependency&#x27;s pods.
+Users who want network isolation for Camunda components write their own policies, and so must know each component&#x27;s ports and
 which component calls which.</p>
 <p>The proposed feature, tracked in
 <a href="https://github.com/camunda/product-hub/issues/3519" target="_blank" rel="noopener noreferrer" class="">camunda/product-hub#3519</a>, adds
@@ -38,7 +41,8 @@ write their own policies must copy that knowledge and keep it in sync with every
 </ul>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="considered-options">Considered Options<a href="#considered-options" class="hash-link" aria-label="Direct link to Considered Options" title="Direct link to Considered Options" translate="no">​</a></h2>
 <ul>
-<li class=""><strong>User-owned policies (current state on <code>main</code>).</strong> The chart renders none and documents the
+<li class=""><strong>User-owned policies (current state on <code>main</code>).</strong> The Camunda templates render none for
+Camunda components (bundled dependency charts may render their own) and the docs list the
 ports. Rejected because every user must reproduce and maintain the port and call map.</li>
 <li class=""><strong>CNI-specific resources</strong> (for example Cilium or Calico policy CRDs). Rejected because they
 need CRDs and a specific CNI. Hostname-based egress stays a documented user extension.</li>
@@ -68,8 +72,11 @@ resources.</li>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="negative-consequences">Negative Consequences<a href="#negative-consequences" class="hash-link" aria-label="Direct link to Negative Consequences" title="Direct link to Negative Consequences" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Strict default.</strong> Once enabled, only per-component client ports and the calls each
-component makes are allowed in the release namespace. Management ports (for example
-Orchestration 9600) are closed, so in-namespace scrapers and custom pods need explicit rules.
+component makes are allowed in the release namespace. The rendered rules do not open
+management ports (for example Orchestration 9600), so in-namespace scrapers and custom pods
+need explicit rules. Whether traffic is blocked depends on the cluster: NetworkPolicy is
+enforced only by a network plugin that supports it, and Kubernetes allows the union of all
+policies that select a pod, so another policy that allows the traffic still permits it.
 Decided by Eamonn Moloney on 8 Dec 2026 (comment on product-hub#3519).</li>
 <li class=""><strong>Upgrade hazard.</strong> Enabling policies on an existing release, or upgrading with them
 enabled, removes in-namespace access to management ports. Monitoring that relies on them
