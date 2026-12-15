@@ -1,7 +1,7 @@
 ---
 repos:
   - repo: https://github.com/camunda/infraex-common-config
-    rev: dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+    rev: dd458df3635e45f5b1d007877bb004d467858952 # frozen: 3.0.26
     hooks:
       - id: action-pin-spacing
       - id: zizmor

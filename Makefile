@@ -254,11 +254,13 @@ TOOLS_INSTALLER_REF ?= dd458df3635e45f5b1d007877bb004d467858952
 # The tools go to ~/.camunda-tools/bin: add that folder to PATH.
 .PHONY: tools.install
 tools.install:
-	@dir="$${CAMUNDA_TOOLS_DIR:-$$HOME/.camunda-tools}/installer-$(TOOLS_INSTALLER_REF)"; \
+	@set -eo pipefail; \
+	dir="$${CAMUNDA_TOOLS_DIR:-$$HOME/.camunda-tools}/installer-$(TOOLS_INSTALLER_REF)"; \
 	if [ ! -x "$$dir/tooling/install-tools.sh" ]; then \
-		rm -rf "$$dir"; \
-		mkdir -p "$$dir"; \
-		curl -fsSL "https://github.com/camunda/infraex-common-config/archive/$(TOOLS_INSTALLER_REF).tar.gz" | tar -xz --strip-components=1 -C "$$dir"; \
+		rm -rf "$$dir" "$$dir.tmp"; \
+		mkdir -p "$$dir.tmp"; \
+		curl -fsSL "https://github.com/camunda/infraex-common-config/archive/$(TOOLS_INSTALLER_REF).tar.gz" | tar -xz --strip-components=1 -C "$$dir.tmp"; \
+		mv "$$dir.tmp" "$$dir"; \
 	fi; \
 	"$$dir/tooling/install-tools.sh" -f .tool-versions
 
