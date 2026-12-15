@@ -67,13 +67,13 @@ jobs:
         url: ${{ secrets.VAULT_ADDR }}
         method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
-        role: ${{ secrets.VAULT_JWT_ROLE }}
+        role: smx-gha-helm-integration
         jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
         exportEnv: false
     # TODO: Later, find a way to abstract the auth for different platforms.
     - name: Authenticate to GKE
@@ -107,5 +107,5 @@ jobs:
         job_name: "cleanup/${{ matrix.distro.platform }}"
         secret_vault_address: ${{ secrets.VAULT_ADDR }}
         secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-        secret_vault_jwt_role: github-actions-smx-ci
+        secret_vault_jwt_role: smx-gha-helm-integration
         secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
