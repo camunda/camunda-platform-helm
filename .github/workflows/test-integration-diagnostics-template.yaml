@@ -78,13 +78,13 @@ jobs:
         url: ${{ secrets.VAULT_ADDR }}
         method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
-        role: ${{ secrets.VAULT_JWT_ROLE }}
+        role: github-actions-smx-ci
         jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-          secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+          secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
         exportEnv: false
     - name: Resolve EKS cluster name
       if: env.PLATFORM == 'eks'
@@ -97,11 +97,11 @@ jobs:
         url: ${{ secrets.VAULT_ADDR }}
         method: jwt
         path: ${{ secrets.VAULT_JWT_PATH }}
-        role: ${{ secrets.VAULT_JWT_ROLE }}
+        role: github-actions-smx-ci
         jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
         secrets: |
-          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID;
-          secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY;
+          secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+          secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
         exportEnv: false
 
     - name: Authenticate to cluster

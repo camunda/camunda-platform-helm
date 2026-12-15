@@ -46,11 +46,11 @@ runs:
       url: ${{ inputs.secret_vault_address }}
       method: jwt
       path: ${{ inputs.secret_vault_jwt_path }}
-      role: ${{ inputs.secret_vault_jwt_role }}
+      role: github-actions-smx-ci
       jwtGithubAudience: ${{ inputs.secret_vault_jwt_audience }}
       exportEnv: false  # we rely on step outputs, no need for environment variables
       secrets: |
-        secret/data/products/distribution/ci/ci-analytics gcloud_sa_key;
+        secret/data/products/smx/ci/ci-analytics gcloud_sa_key;
 
   - name: Check secrets availability
     if: ${{ always() && steps.secrets.outputs.gcloud_sa_key == '' }}
