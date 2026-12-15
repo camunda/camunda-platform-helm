@@ -140,6 +140,7 @@ deploy-camunda \
   --platform gke \
   --namespace "$NS" --release integration \
   --kube-context "$CTX" \
+  --ingress-subdomain "$NS" \
   --ingress-base-domain ci.distro.ultrawombat.com \
   --ensure-docker-registry \
   --interactive=false \
