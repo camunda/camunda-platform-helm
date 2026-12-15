@@ -330,9 +330,13 @@ Compile all warnings into a single message.
 {{- $value := "" -}}
 {{- $found := false -}}
 {{- range .envVars | default list -}}
-{{- if and (kindIs "string" .name) (eq .name "JDK_JAVA_OPTIONS") (hasKey . "value") (kindIs "string" .value) -}}
+{{- if and (kindIs "string" .name) (eq .name "JDK_JAVA_OPTIONS") -}}
+{{- if hasKey . "valueFrom" -}}
+{{- $found = false -}}
+{{- else if and (hasKey . "value") (kindIs "string" .value) -}}
 {{- $found = true -}}
 {{- $value = include "common.tplvalues.render" (dict "value" .value "context" $ctx) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- if $found -}}
@@ -340,16 +344,16 @@ Compile all warnings into a single message.
 {{- end -}}
 {{- end -}}
 
-{{- /* NOTE: Drops JDK_JAVA_OPTIONS from extraEnvVars when the merged value is emitted. A valueFrom entry after the last literal stays and overrides the merged entry, as Kubernetes applies the last one. */ -}}
+{{- /* NOTE: Keeps only the last valueFrom entry when no merged literal is emitted. */ -}}
 {{- define "keycloak.excludeJdkJavaOptions" -}}
 {{- $drop := .dropJdk -}}
-{{- $lastLiteral := -1 -}}
+{{- $lastValueFrom := -1 -}}
 {{- range $i, $e := .envVars | default list -}}
-{{- if and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS") (hasKey $e "value") (kindIs "string" $e.value) -}}{{- $lastLiteral = $i -}}{{- end -}}
+{{- if and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS") (hasKey $e "valueFrom") -}}{{- $lastValueFrom = $i -}}{{- end -}}
 {{- end -}}
 {{- $result := list -}}
 {{- range $i, $e := .envVars | default list -}}
-{{- if or (not $drop) (not (and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS"))) (and (hasKey $e "valueFrom") (gt $i $lastLiteral)) -}}
+{{- if or (not (and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS"))) (and (not $drop) (eq $i $lastValueFrom)) -}}
 {{- $result = append $result $e -}}
 {{- end -}}
 {{- end -}}
