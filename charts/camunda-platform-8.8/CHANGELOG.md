@@ -1,5 +1,21 @@
 # Changelog
 
+## [13.14.11](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.10...camunda-platform-8.8-13.14.11) (2026-12-15)
+
+
+### Bug Fixes
+
+* set resources on the Elasticsearch install-cve-jvm-options init container ([#8154](https://github.com/camunda/camunda-platform-helm/issues/8154)) ([6719ef2](https://github.com/camunda/camunda-platform-helm/commit/6719ef20596c110bce880e83126a633867728407))
+
+
+### Dependencies
+
+* update camunda-platform-8.8 images (patch) ([#8067](https://github.com/camunda/camunda-platform-helm/issues/8067)) ([3db5573](https://github.com/camunda/camunda-platform-helm/commit/3db55733fa41421c0983a1ab6149fd76eca9dc09))
+* update camunda-platform-digests ([#7830](https://github.com/camunda/camunda-platform-helm/issues/7830)) ([94e965d](https://github.com/camunda/camunda-platform-helm/commit/94e965d4ff3230b89b2b29c28972127f7f07d3d8))
+* update camunda-platform-images-8.8 to v8.8.50 ([#8216](https://github.com/camunda/camunda-platform-helm/issues/8216)) ([7537de8](https://github.com/camunda/camunda-platform-helm/commit/7537de872066b9dab48689ca12da4182aba71c12))
+* update camunda/connectors-bundle docker tag to v8.8.33 ([#8197](https://github.com/camunda/camunda-platform-helm/issues/8197)) ([01407ef](https://github.com/camunda/camunda-platform-helm/commit/01407ef04a8f1d683dc12b0b417d580eb6242d9f))
+* update golang to v1.27.5 ([#8145](https://github.com/camunda/camunda-platform-helm/issues/8145)) ([01ebf1e](https://github.com/camunda/camunda-platform-helm/commit/01ebf1eade0bb9b386a6bf11c5dce8e692ef86e5))
+
 ## [13.14.10](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.9...camunda-platform-8.8-13.14.10) (2026-12-01)
 
 
