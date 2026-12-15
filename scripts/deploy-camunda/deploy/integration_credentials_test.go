@@ -166,6 +166,13 @@ func TestCheckIntegrationCredentialsFile(t *testing.T) {
 	assert.Contains(t, err.Error(), "smtp-password")
 	assert.NotContains(t, err.Error(), "pw-value")
 
+	empty := filepath.Join(dir, "empty.env")
+	require.NoError(t, os.WriteFile(empty, []byte("identity-user-password=pw-value\nsmtp-password=\n"), 0o600))
+	flags.Secrets.IntegrationCredentialsFile = empty
+	err = checkIntegrationCredentials(context.Background(), flags, "ns1", files)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "smtp-password")
+
 	flags.Secrets.IntegrationCredentialsFile = filepath.Join(dir, "missing.env")
 	require.Error(t, checkIntegrationCredentials(context.Background(), flags, "ns1", files))
 

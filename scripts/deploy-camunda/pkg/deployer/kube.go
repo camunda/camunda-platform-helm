@@ -19,6 +19,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	contract "scripts/camunda-core/pkg/credentials"
 	"scripts/camunda-core/pkg/kube"
 	"scripts/camunda-core/pkg/logging"
 	"strings"
@@ -173,7 +174,7 @@ func applyIntegrationCredentialsFile(ctx context.Context, kubeClient *kube.Clien
 		return err
 	}
 	logging.Logger.Info().Str("namespace", namespace).Int("keys", len(data)).Msg("applying integration-test-credentials from file")
-	return kubeClient.EnsureOpaqueSecret(ctx, namespace, "integration-test-credentials", data)
+	return kubeClient.EnsureOpaqueSecret(ctx, namespace, contract.SecretName, data)
 }
 
 // ReadCredentialsEnvFile parses a KEY=value file the way

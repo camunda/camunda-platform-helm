@@ -23,16 +23,13 @@ import (
 	"sort"
 	"strings"
 
+	contract "scripts/camunda-core/pkg/credentials"
 	"scripts/camunda-core/pkg/kube"
 	"scripts/deploy-camunda/config"
 	"scripts/deploy-camunda/pkg/deployer"
 
 	"gopkg.in/yaml.v3"
 )
-
-// IntegrationCredentialsSecret is the Secret the scenario values chain reads
-// test credentials from.
-const IntegrationCredentialsSecret = "integration-test-credentials"
 
 // integrationCredentialsProbe is the read-only cluster access the
 // integration-test-credentials preflight needs.
@@ -78,12 +75,12 @@ func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
 func collectCredentialKeys(node any, seen map[string]struct{}) {
 	switch n := node.(type) {
 	case map[string]any:
-		if s, _ := n["existingSecret"].(string); s == IntegrationCredentialsSecret {
+		if s, _ := n["existingSecret"].(string); s == contract.SecretName {
 			if k, _ := n["existingSecretKey"].(string); k != "" {
 				seen[k] = struct{}{}
 			}
 		}
-		if s, _ := n["name"].(string); s == IntegrationCredentialsSecret {
+		if s, _ := n["name"].(string); s == contract.SecretName {
 			if k, _ := n["key"].(string); k != "" {
 				seen[k] = struct{}{}
 			}
@@ -96,12 +93,6 @@ func collectCredentialKeys(node any, seen map[string]struct{}) {
 			collectCredentialKeys(v, seen)
 		}
 	}
-}
-
-// ReadIntegrationCredentialsFile reads a KEY=value env file holding the
-// integration-test-credentials data.
-func ReadIntegrationCredentialsFile(path string) (map[string]string, error) {
-	return deployer.ReadCredentialsEnvFile(path)
 }
 
 // checkIntegrationCredentials fails before Helm runs when the values chain
@@ -122,26 +113,21 @@ func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags
 	}
 
 	if file := flags.Secrets.IntegrationCredentialsFile; file != "" {
-		data, err := ReadIntegrationCredentialsFile(file)
+		data, err := deployer.ReadCredentialsEnvFile(file)
 		if err != nil {
 			return err
 		}
-		var missing []string
-		for _, k := range keys {
-			if _, ok := data[k]; !ok {
-				missing = append(missing, k)
-			}
-		}
+		missing := contract.MissingKeys(data, keys)
 		if len(missing) > 0 {
 			return fmt.Errorf("preflight failed before helm: --integration-test-credentials-file %s lacks %d key(s) the values chain reads from Secret %q: %s",
-				file, len(missing), IntegrationCredentialsSecret, strings.Join(missing, ", "))
+				file, len(missing), contract.SecretName, strings.Join(missing, ", "))
 		}
 		return nil
 	}
 
 	probe, err := newIntegrationCredentialsProbe(flags.Test.KubeContext)
 	if err != nil {
-		return fmt.Errorf("preflight: cannot reach cluster to check Secret %q: %w", IntegrationCredentialsSecret, err)
+		return fmt.Errorf("preflight: cannot reach cluster to check Secret %q: %w", contract.SecretName, err)
 	}
 
 	esoPresent, err := probe.HasCRD(ctx, "external-secrets.io", "ExternalSecret")
@@ -153,9 +139,9 @@ func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags
 	}
 
 	if !flags.Deployment.DeleteNamespaceFirst {
-		data, err := probe.GetSecretData(ctx, namespace, IntegrationCredentialsSecret)
+		data, err := probe.GetSecretData(ctx, namespace, contract.SecretName)
 		if err != nil {
-			return fmt.Errorf("preflight: cannot read Secret %q in namespace %q: %w", IntegrationCredentialsSecret, namespace, err)
+			return fmt.Errorf("preflight: cannot read Secret %q in namespace %q: %w", contract.SecretName, namespace, err)
 		}
 		if data != nil {
 			return nil
@@ -170,6 +156,6 @@ func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags
 		"The values chain reads these %d key(s) from it: %s\n"+
 		"Create it first (kubectl -n %s create secret generic %s --from-env-file=<file>), "+
 		"or pass --integration-test-credentials-file <file> with one KEY=value line per key, or --skip-preflight",
-		IntegrationCredentialsSecret, namespace, reason, len(keys), strings.Join(keys, ", "),
-		namespace, IntegrationCredentialsSecret)
+		contract.SecretName, namespace, reason, len(keys), strings.Join(keys, ", "),
+		namespace, contract.SecretName)
 }
