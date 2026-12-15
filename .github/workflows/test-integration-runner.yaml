@@ -504,12 +504,17 @@ jobs:
           DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
           DEPLOYMENT_REF: ${{ inputs.caller-git-ref }}
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (create deployment); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
           deployment_id="$(jq -n --arg ref "$DEPLOYMENT_REF" --arg env "$DEPLOYMENT_ENV" \
             '{ref: $ref, environment: $env, auto_merge: false, transient_environment: true, required_contexts: []}' \
-            | gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments" --input - --jq .id)"
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${deployment_id}/statuses" \
-            -f state=in_progress -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks"
+            | api POST deployments --data @- | jq -r .id)"
+          jq -n --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks" \
+            '{state: "in_progress", log_url: $url}' | api POST "deployments/${deployment_id}/statuses" --data @- > /dev/null
           echo "deployment_id=${deployment_id}" >> "$GITHUB_OUTPUT"
 
       - name: Cluster Setup - Configure the namespace
@@ -804,20 +809,33 @@ jobs:
           DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
           ENV_URL: https://${{ steps.setup.outputs.ingress-host }}
         run: |
-          set -euo pipefail
-          for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=${DEPLOYMENT_ENV}&per_page=100" --jq '.[].id'); do
-            latest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')"
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (update deployment status); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
+          deployment_ids() {
+            local page=1 ids
+            while ids="$(api GET "deployments?environment=${DEPLOYMENT_ENV}&per_page=100&page=${page}" | jq -r '.[].id')" && [ -n "$ids" ]; do
+              echo "$ids"
+              page=$((page + 1))
+            done
+          }
+          for id in $(deployment_ids); do
+            latest="$(api GET "deployments/${id}/statuses?per_page=1" | jq -r '.[0].state // ""')"
             if [ "$latest" != "inactive" ]; then
-              gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=inactive
+              api POST "deployments/${id}/statuses" --data '{"state":"inactive"}' > /dev/null
             fi
           done
           state="$JOB_STATUS"
           [ "$state" = "cancelled" ] && state=inactive
           env_url=""
           [ "$state" = "success" ] && env_url="$ENV_URL"
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${DEPLOYMENT_ID}/statuses" \
-            -f state="$state" -f environment_url="$env_url" -F auto_inactive=true \
-            -f log_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks"
+          jq -n --arg state "$state" --arg env_url "$env_url" \
+            --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks" \
+            '{state: $state, environment_url: $env_url, auto_inactive: true, log_url: $url}' \
+            | api POST "deployments/${DEPLOYMENT_ID}/statuses" --data @- > /dev/null
 
       - name: Calculate Playwright sharding matrix
         id: calc-playwright-matrix
@@ -2101,15 +2119,27 @@ jobs:
           GH_TOKEN: ${{ steps.cluster-auth.outputs.token }}
           DEPLOYMENT_ENV: ${{ steps.vars.outputs.identifier }}
         run: |
-          set -euo pipefail
-          for id in $(gh api "repos/${GITHUB_REPOSITORY}/deployments?environment=${DEPLOYMENT_ENV}&per_page=100" --jq '.[].id'); do
-            latest="$(gh api "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses?per_page=1" --jq '.[0].state // ""')"
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (cleanup deployments); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
+          deployment_ids() {
+            local page=1 ids
+            while ids="$(api GET "deployments?environment=${DEPLOYMENT_ENV}&per_page=100&page=${page}" | jq -r '.[].id')" && [ -n "$ids" ]; do
+              echo "$ids"
+              page=$((page + 1))
+            done
+          }
+          for id in $(deployment_ids); do
+            latest="$(api GET "deployments/${id}/statuses?per_page=1" | jq -r '.[0].state // ""')"
             if [ "$latest" != "inactive" ]; then
-              gh api -X POST "repos/${GITHUB_REPOSITORY}/deployments/${id}/statuses" -f state=inactive
+              api POST "deployments/${id}/statuses" --data '{"state":"inactive"}' > /dev/null
             fi
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/deployments/${id}"
+            api DELETE "deployments/${id}"
           done
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/environments/${DEPLOYMENT_ENV}"
+          api DELETE "environments/${DEPLOYMENT_ENV}"
 
       - name: CI Cleanup - Delete venom Entra app registration
         if: always() && (inputs.auth == 'oidc' || inputs.scenario == 'oidc' || inputs.test-identity == 'oidc')
