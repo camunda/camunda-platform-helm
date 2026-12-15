@@ -521,4 +521,12 @@
       versioningTemplate: 'semver',
     },
   ],
+  hostRules: [
+    {
+      hostType: 'docker',
+      matchHost: 'https://registry.camunda.cloud',
+      authType: 'Basic',
+      token: '{{ secrets.INFRA_CAMUNDA_PUBLIC_HARBOR_TOKEN }}',
+    },
+  ],
 }
