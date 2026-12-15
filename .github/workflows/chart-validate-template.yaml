@@ -112,7 +112,8 @@ jobs:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       - name: Run YAMLlint
         run: |
-          yamllint -c .github/config/yamllint.yaml "./charts/${INPUTS_CAMUNDA_HELM_DIR}/test/unit"
+          # chart-testing-action puts an older yamllint first on PATH; call the pinned one by path.
+          "$HOME/.camunda-tools/bin/yamllint" -c .github/config/yamllint.yaml "./charts/${INPUTS_CAMUNDA_HELM_DIR}/test/unit"
         env:
           INPUTS_CAMUNDA_HELM_DIR: ${{ inputs.camunda-helm-dir }}
       # Schema freshness check.
