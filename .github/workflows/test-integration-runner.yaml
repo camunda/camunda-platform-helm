@@ -590,7 +590,7 @@ jobs:
       ##########################################################################################################
 
       - name: Helm - Install - Register Entra Redirect URIs
-        if: (inputs.auth == 'oidc' || inputs.scenario == 'oidc' || inputs.test-identity == 'oidc') && inputs.test-identity != 'auth0' && inputs.scenario != 'auth0' && inputs.test-identity != 'oidc-qa' && !(inputs.scenario == 'qa-entra' && contains(fromJSON('["camunda-platform-8.10","camunda-platform-8.11"]'), inputs.camunda-helm-dir))
+        if: (inputs.auth == 'oidc' || inputs.scenario == 'oidc' || inputs.test-identity == 'oidc') && inputs.test-identity != 'auth0' && inputs.scenario != 'auth0' && inputs.test-identity != 'oidc-qa' && inputs.scenario != 'qa-entra'
         timeout-minutes: 5
         env:
           TEST_INGRESS_HOST: ${{ steps.setup.outputs.ingress-host }}
@@ -1014,7 +1014,7 @@ jobs:
       # Upgrade
       ##########################################################################################################
       - name: Helm - Upgrade - Register Entra Redirect URIs
-        if: (inputs.auth == 'oidc' || inputs.test-identity == 'oidc') && inputs.test-identity != 'auth0' && inputs.scenario != 'auth0' && inputs.test-identity != 'oidc-qa' && !(inputs.scenario == 'qa-entra' && contains(fromJSON('["camunda-platform-8.10","camunda-platform-8.11"]'), inputs.camunda-helm-dir))
+        if: (inputs.auth == 'oidc' || inputs.test-identity == 'oidc') && inputs.test-identity != 'auth0' && inputs.scenario != 'auth0' && inputs.test-identity != 'oidc-qa' && inputs.scenario != 'qa-entra'
         timeout-minutes: 5
         env:
           TEST_INGRESS_HOST: ${{ steps.setup.outputs.ingress-host }}
@@ -1564,7 +1564,7 @@ jobs:
 
       - name: Generate E2E repository token
         id: e2e-repository-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@b795520a00349d39a4dc6fab0db3a3fac26f1346 # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
@@ -1762,7 +1762,7 @@ jobs:
           repository: camunda/camunda-platform-helm
           ref: ${{ inputs.camunda-helm-git-ref }}
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: lts/*
 
@@ -1806,6 +1806,7 @@ jobs:
 
       - name: Merge into HTML Report
         run: |
+          set -euo pipefail
           # Check if there are any valid reports to merge
           if [[ ! -d "all-blob-reports" ]] || [[ -z "$(ls -A all-blob-reports/*.zip 2>/dev/null)" ]]; then
             echo "No valid blob reports found, skipping merge"
@@ -1814,7 +1815,15 @@ jobs:
             exit 0
           fi
 
-          npm install -g playwright@1.63.0
+          for attempt in 1 2 3; do
+            npm install -g playwright@1.63.0 && break
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "npm install failed after ${attempt} attempts" >&2
+              exit 1
+            fi
+            echo "npm install attempt ${attempt} failed; retrying in 10s" >&2
+            sleep 10
+          done
           # Topology legs run suites from different chart test directories (8.10, 8.9, ...), and
           # Playwright refuses to merge blob reports recorded under different testDirs unless a
           # merge config names one. The checkout root contains every chart's test directory.

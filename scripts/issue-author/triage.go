@@ -18,19 +18,22 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+	"time"
 )
 
 const (
 	gleanChatURL = "https://camunda-be.glean.com/rest/api/v1/chat"
+	medicGroup   = "<!subteam^S0CBB7Y72SV>"
 	inbox        = "📥 Inbox"
 	backlog      = "📋 Backlog"
 	promptFormat = `You are an expert bug and task triage assistant for the %[1]s repository.
@@ -86,10 +89,8 @@ Analyze the following GitHub issue and provide a triage assessment following the
 )
 
 var (
-	rule            = strings.Repeat("━", 80)
-	severityEmoji   = map[string]string{"low": "ℹ️", "mid": "⚠️", "high": "🔴", "critical": "🚨"}
-	likelihoodEmoji = map[string]string{"low": "🔹", "mid": "🔶", "high": "🔥"}
-	slackPrefix     = map[string]string{"high": "⚠️ HIGH — ", "critical": "🚨 CRITICAL — "}
+	rule     = strings.Repeat("━", 80)
+	issueRef = regexp.MustCompile(`^#?[0-9]+$`)
 )
 
 type triage struct {
@@ -105,7 +106,7 @@ type triage struct {
 
 type issue struct {
 	Title, Body, State string
-	User               struct{ Login string }
+	User               struct{ Login, Type string }
 	Labels             []struct{ Name string }
 }
 
@@ -129,7 +130,7 @@ func runTriage() error {
 	tr := triage{
 		gh:                 gh,
 		author:             newClient(owner+"/"+repo, token),
-		http:               &http.Client{CheckRedirect: noRedirect},
+		http:               &http.Client{CheckRedirect: noRedirect, Timeout: 2 * time.Minute},
 		gleanURL:           gleanChatURL,
 		gleanToken:         os.Getenv("GLEAN_API_TOKEN"),
 		slackURL:           os.Getenv("SLACK_DISTRO_BOT_WEBHOOK_GH"),
@@ -215,15 +216,23 @@ func (tr *triage) process(number string) error {
 	if err != nil {
 		return err
 	}
+	medic := !internal && data.User.Type != "Bot"
+	if medic && slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, "medic") }) {
+		fmt.Println("⏭️  Skipping: the issue already has the medic label")
+		return nil
+	}
 	text, err := tr.ask(fmt.Sprintf(promptFormat, tr.slug(), number, data.Title, strings.TrimRight(data.Body, "\n"), cmp.Or(labels, "none")))
+	if medic {
+		return errors.Join(err, tr.medic(number, data, text))
+	}
 	if err != nil || text == "" {
 		return err
 	}
 	result, ok := parseAssessment(text)
 	if !ok {
-		return tr.invalid(number, text, internal)
+		return tr.invalid(number, text)
 	}
-	return tr.apply(number, data, labels, result, internal)
+	return tr.apply(number, result)
 }
 
 func (tr *triage) ask(prompt string) (string, error) {
@@ -340,121 +349,79 @@ func parseAssessment(text string) (assessment, bool) {
 	}, true
 }
 
-func (tr *triage) invalid(number, text string, internal bool) error {
+func (tr *triage) invalid(number, text string) error {
 	fmt.Printf("❌ Invalid JSON in AI response\nAI response: %s\n", text)
-	if internal {
-		if err := tr.edit(number, "--add-label", "triage:manual"); err != nil {
-			return err
-		}
-		return tr.summarize("Issue #" + number + ": assessment failed; manual review needed.\n")
+	if err := tr.manual(number); err != nil {
+		return err
 	}
-	fmt.Println("💬 Posting error comment and applying triage:manual label...")
-	_, _ = tr.gh("issue", "comment", number, "--repo", tr.slug(), "--body", "❌ **Error triaging #"+number+" — manual triage required**\n\nThe AI triage assistant failed to produce a valid response for this issue. Please triage it manually and apply the appropriate labels.\n\nThe `triage:manual` label has been applied to suppress future automated triage attempts.")
-	_ = tr.edit(number, "--add-label", "triage:manual")
-	return nil
+	return tr.summarize("Issue #" + number + ": assessment failed; manual review needed.\n")
 }
 
-func (tr *triage) apply(number string, data issue, labels string, result assessment, internal bool) error {
+func (tr *triage) apply(number string, result assessment) error {
 	fmt.Printf("📊 AI Assessment:\n   Work Type: %s\n   Kind: %s\n   Severity: %s\n   Likelihood: %s\n   Confidence: %s\n", result.workType, cmp.Or(result.kind, "none"), result.severity, result.likelihood, result.confidence)
 	if err := tr.summarize(fmt.Sprintf("\n### Issue #%s — suggested priority\nSeverity: %s; likelihood: %s; confidence: %s\n\n%s\n", number, result.severity, result.likelihood, result.confidence, result.rationale)); err != nil {
 		return err
 	}
 	if confidence, err := strconv.ParseFloat(result.confidence, 64); err != nil || confidence < tr.threshold {
 		fmt.Printf("⏭️  Skipping: confidence (%s) below threshold (%s)\n", result.confidence, strconv.FormatFloat(tr.threshold, 'f', -1, 64))
-		return tr.manual(number, internal)
+		return tr.manual(number)
 	}
 	if result.severity == "unknown" {
 		fmt.Println("⏭️  Skipping: severity is unknown")
-		return tr.manual(number, internal)
+		return tr.manual(number)
 	}
-	if !internal {
-		routed, err := tr.post(number, data.User.Login, labels, result)
-		if err != nil || routed {
-			return err
-		}
-	}
-	if err := tr.label(number, result, internal); err != nil {
+	if err := tr.label(number, result); err != nil {
 		return err
 	}
-	if proceed, err := tr.move(number, internal); err != nil || !proceed {
+	if proceed, err := tr.move(number); err != nil || !proceed {
 		return err
 	}
-	if internal {
-		return tr.edit(number, "--add-label", "TRIAGE:COMPLETED")
-	}
-	tr.notify(number, data.Title, result.severity)
-	fmt.Printf("✅ Triage completed for issue #%s\n", number)
-	return nil
+	return tr.edit(number, "--add-label", "TRIAGE:COMPLETED")
 }
 
-func (tr *triage) manual(number string, internal bool) error {
-	if !internal {
-		return nil
-	}
+func (tr *triage) manual(number string) error {
 	return tr.edit(number, "--add-label", "triage:manual")
 }
 
-func capitalize(text string) string {
-	first, size := utf8.DecodeRuneInString(text)
-	if size == 0 {
-		return ""
+func allowed(value string, values ...string) string {
+	if slices.Contains(values, value) {
+		return value
 	}
-	return string(unicode.ToUpper(first)) + text[size:]
+	return "unknown"
 }
 
-func comment(result assessment, author string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "## 🧭 Triage Assessment\n\n| Field | Value |\n|-------|-------|\n| Work type | **%s** |\n| Kind | **%s** |\n| Severity | %s **%s** |\n| Likelihood | %s **%s** |\n| Confidence | **%s** |\n\n### 📝 Rationale\n\n%s",
-		result.workType, cmp.Or(result.kind, "unknown"), severityEmoji[result.severity], capitalize(result.severity), likelihoodEmoji[result.likelihood], capitalize(result.likelihood), result.confidence, result.rationale)
-	if result.similar != "" && result.similar != "null" {
-		fmt.Fprintf(&b, "\n\n### 🔍 Similar Issues\n\n%s", result.similar)
-	}
-	if result.missingInfo == "true" && result.missingDetails != "" {
-		fmt.Fprintf(&b, "\n\n### ⚠️ Missing Information\n\n%s\n\n@%s - Please provide the missing information above.", result.missingDetails, author)
-	}
-	b.WriteString("\n\n---\n🤖 This issue was automatically triaged by an AI-based system.\n✋ If you believe this assessment is incorrect, update the labels or add the `triage:manual` label for human review.")
-	return b.String()
-}
-
-func (tr *triage) post(number, author, labels string, result assessment) (bool, error) {
-	fmt.Println("💬 Posting triage assessment comment...")
-	if _, err := tr.gh("issue", "comment", number, "--repo", tr.slug(), "--body", comment(result, author)); err != nil {
-		return false, err
-	}
-	if result.kind != "feature-request" {
-		return false, nil
-	}
-	if strings.Contains(strings.ToLower(labels), "kind/internal") {
-		fmt.Println("ℹ️  kind/internal feature request — normal auto-triage")
-		return false, nil
-	}
-	fmt.Println("📌 Non-internal feature request — routing to PM")
-	if err := tr.edit(number, "--add-label", "kind/feature-request", "--add-label", "triage:manual"); err != nil {
-		return false, err
-	}
-	if err := tr.edit(number, "--add-assignee", "mlowe-camunda"); err != nil {
-		return false, err
-	}
-	fmt.Println("✅ Assigned to @mlowe-camunda for PM triage")
-	return true, nil
-}
-
-func (tr *triage) label(number string, result assessment, internal bool) error {
-	fmt.Println("🏷️  Applying labels...")
-	if !internal {
-		if err := tr.edit(number, "--add-label", "severity/"+result.severity, "--add-label", "likelihood/"+result.likelihood, "--add-label", "TRIAGE:COMPLETED"); err != nil {
-			return err
+func (tr *triage) medic(number string, data issue, text string) error {
+	line := "No usable AI triage result, manual triage needed."
+	if result, ok := parseAssessment(text); ok {
+		confidence := "unknown"
+		if value, err := strconv.ParseFloat(result.confidence, 64); err == nil {
+			confidence = strconv.FormatFloat(value, 'f', -1, 64)
 		}
-		if result.kind != "" {
-			if err := tr.edit(number, "--add-label", "kind/"+result.kind); err != nil {
-				return err
+		line = fmt.Sprintf("AI suggestion: kind %s, severity %s, likelihood %s, confidence %s.",
+			allowed(result.kind, "bug", "chore", "docs", "feature-request", "internal", "refactor", "research"),
+			allowed(result.severity, "low", "mid", "high", "critical"),
+			allowed(result.likelihood, "low", "mid", "high"), confidence)
+		var refs []string
+		for ref := range strings.SplitSeq(result.similar, ", ") {
+			if issueRef.MatchString(ref) {
+				refs = append(refs, "#"+strings.TrimPrefix(ref, "#"))
 			}
 		}
-		if result.missingInfo != "true" {
-			return nil
+		if len(refs) > 0 {
+			line += " Similar issues: " + strings.Join(refs, ", ") + "."
 		}
-		return tr.edit(number, "--add-label", "BLOCKER/INFO")
+		if result.missingInfo == "true" {
+			line += " The AI flags missing information."
+		}
 	}
+	if err := tr.notify(number, data, line); err != nil {
+		return err
+	}
+	return tr.edit(number, "--add-label", "medic", "--add-label", "triage:manual")
+}
+
+func (tr *triage) label(number string, result assessment) error {
+	fmt.Println("🏷️  Applying labels...")
 	out, err := tr.gh("issue", "view", number, "--repo", tr.slug(), "--json", "labels", "--jq", ".labels[].name")
 	if err != nil {
 		return err
@@ -475,7 +442,7 @@ func (tr *triage) label(number string, result assessment, internal bool) error {
 	return add("kind/", result.kind)
 }
 
-func (tr *triage) move(number string, internal bool) (bool, error) {
+func (tr *triage) move(number string) (bool, error) {
 	fmt.Println("📦 Moving issue to Backlog...")
 	out, err := tr.gh("api", "graphql", "-f", "query="+projectQuery, "-F", "owner="+tr.owner, "-F", "repo="+tr.repo, "-F", "issueNumber="+number, "-F", "projectNumber="+strconv.Itoa(tr.project))
 	if err != nil {
@@ -521,14 +488,14 @@ func (tr *triage) move(number string, internal bool) (bool, error) {
 		}
 	}
 	switch {
-	case internal && status != "" && status != inbox:
+	case status != "" && status != inbox:
 		fmt.Println("Preserving internal issue status: " + status)
 	case item == "":
 		fmt.Printf("⚠️  Issue not in project #%d, skipping status update\n", tr.project)
-		return !internal, nil
+		return false, nil
 	case option == "":
 		fmt.Println("⚠️  'Backlog' status option not found in project, skipping status update")
-		return !internal, nil
+		return false, nil
 	default:
 		if _, err := tr.gh("api", "graphql", "-f", "query="+moveMutation, "-f", "projectId="+project.ID, "-f", "itemId="+item, "-f", "fieldId="+project.Field.ID, "-f", "optionId="+option); err != nil {
 			return false, err
@@ -538,14 +505,21 @@ func (tr *triage) move(number string, internal bool) (bool, error) {
 	return true, nil
 }
 
-func (tr *triage) notify(number, title, severity string) {
+func (tr *triage) notify(number string, data issue, line string) error {
 	fmt.Println("📣 Sending Slack notification...")
-	text := "🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + slackPrefix[severity] + title + ">"
-	payload, _ := json.Marshal(map[string]any{"blocks": []any{map[string]any{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": text}}}})
+	title := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(data.Title)
+	text := medicGroup + " 🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + title + "> by " + data.User.Login + "\n" + line
+	payload, err := json.Marshal(map[string]any{"text": text, "unfurl_links": false, "unfurl_media": false})
+	if err != nil {
+		return err
+	}
 	resp, err := tr.http.Post(tr.slackURL, "application/json", bytes.NewReader(payload))
 	if err != nil {
-		fmt.Println("⚠️  Slack notification failed (non-fatal)")
-		return
+		return errors.New("slack webhook request failed")
 	}
-	resp.Body.Close()
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("slack webhook: HTTP %d", resp.StatusCode)
+	}
+	return nil
 }

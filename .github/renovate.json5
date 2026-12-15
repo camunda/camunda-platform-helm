@@ -401,6 +401,13 @@
       addLabels: ['camunda-platform', 'priority-high'],
     },
     {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['registry.camunda.cloud/vendor-ee/**'],
+      groupName: null,
+      additionalBranchPrefix: '{{parentDir}}-',
+      commitMessageTopic: '{{{depName}}} docker tag in {{{parentDir}}}',
+    },
+    {
       matchUpdateTypes: ['minor', 'patch', 'pin', 'digest'],
       addLabels: [
         'automation/renovatebot',

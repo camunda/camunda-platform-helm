@@ -491,8 +491,10 @@ integration:
           exclude: []
           infra-type:
             gke: qa-workloads
-          identity: oidc
+          identity: oidc-qa
           persistence: elasticsearch
+          features:
+            - qa-entra
           qa: true
           image-tags: true
         - name: qa-document-store

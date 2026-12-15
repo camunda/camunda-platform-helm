@@ -14,6 +14,11 @@ Use `global.topology.mode: hub` for the Hub, `orchestration` for each cluster, a
 `optimize` for each Optimize release. Keep release values in separate files so each
 release has one owner and lifecycle.
 
+Set `global.topology.clusters[].version` to the Camunda version deployed on each
+cluster, for example `8.10.8`. A wildcard such as `8.10.x` can prevent Hub from
+starting. For snapshot builds, Hub also recognizes `SNAPSHOT`, `8.10-SNAPSHOT`,
+and `8.10.0-SNAPSHOT`. Use `latest` only if that is the deployed tag.
+
 ## Map tenants explicitly
 
 In the Hub release, map the default tenant through the cluster-level

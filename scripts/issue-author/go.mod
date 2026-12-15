@@ -1,6 +1,6 @@
 module scripts/issue-author
 
-go 1.27.4
+go 1.27.5
 
 require scripts/camunda-core v0.0.0
 

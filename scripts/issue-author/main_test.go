@@ -31,11 +31,10 @@ func TestCreatorClassification(t *testing.T) {
 		code                 int
 		empty, want, wantErr bool
 	}{
-		{"distribution", "DISTRO", "User", 200, false, true, false},
-		{"infraex", "infraex", "User", 200, false, true, false},
+		{"smx", "SMX-MEMBER", "User", 200, false, true, false},
 		{"other Camunda team", "other-team", "User", 200, false, false, false},
 		{"outside", "external", "User", 200, false, false, false},
-		{"bot", "distro", "Bot", 403, false, false, false},
+		{"bot", "smx-member", "Bot", 403, false, false, false},
 		{"forbidden", "external", "User", 403, false, false, true},
 		{"missing team", "external", "User", 404, false, false, true},
 		{"rate limited", "external", "User", 429, false, false, true},
@@ -66,11 +65,10 @@ func TestCreatorClassification(t *testing.T) {
 					fmt.Fprint(w, `[]`)
 					return
 				}
-				if strings.Contains(r.URL.Path, "/distribution/") {
-					fmt.Fprint(w, `[{"login":"distro"}]`)
-				} else {
-					fmt.Fprint(w, `[{"login":"infraex"}]`)
+				if !strings.HasSuffix(r.URL.Path, "/teams/smx/members") {
+					t.Errorf("unexpected team path %s", r.URL.Path)
 				}
+				fmt.Fprint(w, `[{"login":"smx-member"}]`)
 			}))
 			defer s.Close()
 			c := client{http: s.Client(), base: s.URL, token: "test", repo: "camunda/repo"}
@@ -88,7 +86,7 @@ func TestTeamPagination(t *testing.T) {
 			fmt.Fprint(w, `{"user":{"login":"last-page","type":"User"}}`)
 			return
 		}
-		if strings.Contains(r.URL.Path, "/distribution/") && r.URL.Query().Get("page") == "1" {
+		if r.URL.Query().Get("page") == "1" {
 			members := make([]map[string]string, 100)
 			for n := range members {
 				members[n] = map[string]string{"login": fmt.Sprint("member", n)}
@@ -96,10 +94,6 @@ func TestTeamPagination(t *testing.T) {
 			if err := json.NewEncoder(w).Encode(members); err != nil {
 				t.Error(err)
 			}
-			return
-		}
-		if strings.Contains(r.URL.Path, "/infrastructure-experience/") {
-			fmt.Fprint(w, `[{"login":"infraex"}]`)
 			return
 		}
 		fmt.Fprint(w, `[{"login":"last-page"}]`)
