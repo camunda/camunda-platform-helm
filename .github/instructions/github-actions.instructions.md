@@ -260,7 +260,7 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@e2923304b40dfc031b3f595bcc1445e90c981adb # 3.0.0
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Add helm repos
         run: make helm.repos-add
       - name: Get Helm dependency
@@ -321,7 +321,7 @@ Other valid CI commit types: `chore(release):`, `chore(deps):`, `docs:`.
 
 ```yaml
 - name: Install tools
-  uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@e2923304b40dfc031b3f595bcc1445e90c981adb # 3.0.0
+  uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 ```
 
 After installing Go tools, reshim asdf if using custom Go binaries:
