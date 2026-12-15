@@ -1,0 +1,41 @@
+---
+# Source: camunda-platform/templates/prometheus-rule/orchestration-prometheus-rule.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: camunda-platform-test-zeebe
+  labels:
+    app: camunda-platform
+    app.kubernetes.io/name: camunda-platform
+    app.kubernetes.io/instance: camunda-platform-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: camunda-platform
+    release: metrics
+spec:
+  groups:
+    - name: camunda-platform-test-zeebe.rules
+      rules:
+        - alert: CamundaPartitionUnhealthy
+          expr: zeebe_health{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} < 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Partition {{ $labels.partition }} is unhealthy on {{ $labels.pod }}
+            description: The health of partition {{ $labels.partition }} on {{ $labels.pod }} has not been healthy for 5m.
+        - alert: CamundaExporterNotExporting
+          expr: zeebe_exporter_state{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} != 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: An exporter on partition {{ $labels.partition }} is not exporting on {{ $labels.pod }}
+            description: Exporter {{ $labels.exporter }} on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
+        - alert: CamundaExporterLagHigh
+          expr: histogram_quantile(0.99, sum by (le, namespace, pod, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}[5m]))) > 60
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Exporting lag is high on partition {{ $labels.partition }} of {{ $labels.pod }}
+            description: The P99 time between writing a record and exporting it on partition {{ $labels.partition }} of {{ $labels.pod }} has been above 60s for 10m.

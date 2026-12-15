@@ -7621,6 +7621,121 @@
                 }
             }
         },
+        "prometheusRule": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "if true then a PrometheusRule with alerting rules for the Orchestration Cluster will be deployed, which allows an installed prometheus controller to evaluate them",
+                    "default": false
+                },
+                "labels": {
+                    "type": "object",
+                    "properties": {
+                        "release": {
+                            "type": "string",
+                            "description": "",
+                            "default": "metrics"
+                        }
+                    }
+                },
+                "alerts": {
+                    "type": "object",
+                    "properties": {
+                        "partitionHealth": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "if true then the alert for unhealthy partitions is rendered",
+                                    "default": true
+                                },
+                                "for": {
+                                    "type": "string",
+                                    "description": "defines how long a partition must be unhealthy before the alert fires",
+                                    "default": "5m"
+                                },
+                                "severity": {
+                                    "type": "string",
+                                    "description": "defines the value of the severity label of the alert",
+                                    "default": "critical"
+                                }
+                            }
+                        },
+                        "exporterState": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "if true then the alert for exporters that are not in the exporting state is rendered",
+                                    "default": true
+                                },
+                                "for": {
+                                    "type": "string",
+                                    "description": "defines how long an exporter must be outside the exporting state before the alert fires",
+                                    "default": "15m"
+                                },
+                                "severity": {
+                                    "type": "string",
+                                    "description": "defines the value of the severity label of the alert",
+                                    "default": "warning"
+                                }
+                            }
+                        },
+                        "exporterLag": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "if true then the alert for high exporting lag is rendered",
+                                    "default": true
+                                },
+                                "thresholdSeconds": {
+                                    "type": "number",
+                                    "description": "defines the P99 exporting latency in seconds above which the alert fires",
+                                    "default": 60
+                                },
+                                "for": {
+                                    "type": "string",
+                                    "description": "defines how long the latency must stay above the threshold before the alert fires",
+                                    "default": "10m"
+                                },
+                                "severity": {
+                                    "type": "string",
+                                    "description": "defines the value of the severity label of the alert",
+                                    "default": "warning"
+                                }
+                            }
+                        },
+                        "pendingIncidents": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "if true then the alert for pending incidents is rendered. Off by default because incidents are an application-level signal that is normal in many workloads",
+                                    "default": false
+                                },
+                                "threshold": {
+                                    "type": "number",
+                                    "description": "defines the number of pending incidents above which the alert fires",
+                                    "default": 0
+                                },
+                                "for": {
+                                    "type": "string",
+                                    "description": "defines how long the count must stay above the threshold before the alert fires",
+                                    "default": "30m"
+                                },
+                                "severity": {
+                                    "type": "string",
+                                    "description": "defines the value of the severity label of the alert",
+                                    "default": "warning"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "console": {
             "deprecated": true,
             "properties": {
