@@ -247,8 +247,9 @@ go.license-verify:
 ######### Tools
 #########################################################
 
-# Pinned commit of camunda/infraex-common-config 3.0.26, which holds the tool installer.
-TOOLS_INSTALLER_REF ?= dd458df3635e45f5b1d007877bb004d467858952
+# The tool installer comes from camunda/infraex-common-config. Use the commit that
+# .pre-commit-config.yaml pins, so Renovate updates one copy only.
+TOOLS_INSTALLER_REF ?= $(shell sed -n 's|^ *rev: \([0-9a-f]\{40\}\).*|\1|p' .pre-commit-config.yaml | head -n 1)
 
 # Install the tools of .tool-versions from their vendors' release pages, without asdf.
 # The tools go to ~/.camunda-tools/bin: add that folder to PATH.

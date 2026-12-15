@@ -156,9 +156,9 @@ The `main` ruleset must keep `require_last_push_approval` and `dismiss_stale_rev
 
 To have a smooth contribution experience, before working on a new PR make sure to use the exact Helm version that's currently used in the repo.
 
-The Helm version is set in the [`.tool-versions`](https://github.com/camunda/camunda-platform-helm/blob/main/.tool-versions) file, so you can use the [asdf version manager](https://github.com/asdf-vm/asdf) to install Helm locally or just install the same version manually.
+The Helm version is set in the [`.tool-versions`](https://github.com/camunda/camunda-platform-helm/blob/main/.tool-versions) file, so you can install the same version manually or with the command below.
 
-To install the Helm version that's used in this repo, in the repo root, run the following. It installs the tools of `.tool-versions` without asdf into `~/.camunda-tools/bin`, which must come first on your `PATH`:
+To install the Helm version that's used in this repo, in the repo root, run the following. It installs the tools of `.tool-versions` into `~/.camunda-tools/bin`, which must come first on your `PATH`:
 
 ```bash
 make tools.install
