@@ -324,7 +324,7 @@ Other valid CI commit types: `chore(release):`, `chore(deps):`, `docs:`.
   uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 ```
 
-After installing Go tools, reshim asdf if using custom Go binaries:
+Install Go-based tools with their make target:
 
 ```yaml
 - name: Install license tool
@@ -374,4 +374,4 @@ For SHA pinning, Vault-only secrets, `exportEnv: false` (and its one exception),
 - Vault action: <https://github.com/hashicorp/vault-action>
 - Reusable workflows: <https://docs.github.com/en/actions/using-workflows/reusing-workflows>
 - `.github/AGENTS.md` — CI architecture and integration test patterns
-- `.tool-versions` — pinned tool versions for `asdf`
+- `.tool-versions` — pinned tool versions, installed by the tooling installer
