@@ -1,11 +1,5 @@
 {
-  "blocks": [
-    {
-      "type": "section",
-      "text": {
-        "type": "mrkdwn",
-        "text": "🎫 [helm] <https://github.com/camunda/camunda-platform-helm/issues/42|#42 ⚠️ HIGH — Chart <upgrade> & \"pods\" fail>"
-      }
-    }
-  ]
+  "text": "<!subteam^S0CBB7Y72SV> 🎫 [helm] <https://github.com/camunda/camunda-platform-helm/issues/42|#42 Chart &lt;upgrade&gt; &amp; \"pods\" fail> by external-user\nAI suggestion: kind bug, severity high, likelihood mid, confidence 0.85. Similar issues: #7, #8. The AI flags missing information.",
+  "unfurl_links": false,
+  "unfurl_media": false
 }
