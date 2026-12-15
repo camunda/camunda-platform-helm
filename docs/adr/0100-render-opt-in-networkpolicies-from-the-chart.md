@@ -22,6 +22,12 @@ choices for monitoring, security, or identity management solutions". A chart-ren
 NetworkPolicy is such a choice, so the feature needs a recorded exception. An automated review
 of the feature asked for this ADR.
 
+### Applicability by version
+
+- **8.11** (`charts/camunda-platform-8.11`): the chart line the feature targets. It is not merged.
+- **8.6 to 8.10**: not covered. Their Camunda templates render no NetworkPolicy. A port to any
+  of them needs its own decision under `docs/policies/backporting.md`.
+
 ## Decision Drivers
 
 - **Design principle.** The chart must not impose a security posture on users who did not ask
@@ -53,9 +59,6 @@ The chart renders standard Kubernetes NetworkPolicies as an explicit, opt-in exc
    `allowedNamespaces`) and to switch off the policy of each component.
 4. Once enabled, the default inside the release namespace MUST be strict per-component rules
    (proposed: `global.networkPolicy.releaseNamespace: component`).
-
-Applies to the 8.11 chart line. Other versions need their own decision under
-`docs/policies/backporting.md`.
 
 ### Positive Consequences
 
