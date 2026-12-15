@@ -175,8 +175,9 @@ All secrets come from Vault. Use `hashicorp/vault-action` **before** any step th
 Always set `exportEnv: false` so the values are **not** written to the job-wide `$GITHUB_ENV`.
 Give the step an `id:` and pass each secret only into the specific step that consumes it, via
 `${{ steps.<id>.outputs.<NAME> }}`. Log in with GitHub OIDC (`method: jwt`) and grant the job
-`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). A
-reusable workflow receives `VAULT_JWT_PATH`, `VAULT_JWT_ROLE` and `VAULT_JWT_AUDIENCE` as
+`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). Read the
+SMX secrets under `secret/data/products/smx/ci/` with the role `github-actions-smx-ci`, named
+inline. A reusable workflow receives `VAULT_ADDR`, `VAULT_JWT_PATH` and `VAULT_JWT_AUDIENCE` as
 secrets, and its caller job must grant `id-token: write` as well:
 
 ```yaml

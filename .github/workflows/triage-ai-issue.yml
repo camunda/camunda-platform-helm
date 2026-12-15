@@ -50,7 +50,7 @@ on:
       VAULT_JWT_PATH:
         required: true
       VAULT_JWT_ROLE:
-        required: true
+        required: false
       VAULT_JWT_AUDIENCE:
         required: true
 
