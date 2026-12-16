@@ -28,6 +28,7 @@ import (
 	"strings"
 	"testing"
 
+	"scripts/camunda-core/pkg/versionmatrix"
 	"scripts/deploy-camunda/config"
 	"scripts/deploy-camunda/deploy"
 	"scripts/prepare-helm-values/pkg/placeholders"
@@ -73,7 +74,7 @@ func TestValuesChainGolden(t *testing.T) {
 				if entry.Tier != 1 && entry.Tier != 2 {
 					continue
 				}
-				records = append(records, recordValuesChain(t, repoRoot, entry, dummies))
+				records = append(records, recordEntryValuesChains(t, repoRoot, entry, dummies)...)
 			}
 			if len(records) == 0 {
 				t.Fatalf("no tier-1/2 entries for %s", version)
@@ -113,27 +114,80 @@ func compareValuesChainGolden(t *testing.T, version string, records []valuesChai
 	}
 }
 
-func recordValuesChain(t *testing.T, repoRoot string, entry Entry, dummies map[string]string) valuesChainRecord {
+const valuesChainGoldenUpgradeFrom = "golden-from-version"
+
+// recordEntryValuesChains records one chain per helm invocation of the entry:
+// one per topology release, both steps of a two-step upgrade, otherwise one.
+func recordEntryValuesChains(t *testing.T, repoRoot string, entry Entry, dummies map[string]string) []valuesChainRecord {
 	t.Helper()
 	key := fmt.Sprintf("%s/%s/%s/%s", entry.Shortname, entry.Scenario, entry.Flow, entry.Platform)
-	flags, namespace, _, _, err := BuildEntryFlags(entry, RunOptions{RepoRoot: repoRoot, Config: &config.RootConfig{}})
+	opts := RunOptions{RepoRoot: repoRoot, Config: &config.RootConfig{}}
+	if entry.Topology != nil {
+		return recordTopologyValuesChains(t, key, entry, opts, dummies)
+	}
+	flags, namespace, _, _, err := BuildEntryFlags(entry, opts)
 	if err != nil {
 		t.Fatalf("%s: BuildEntryFlags: %v", key, err)
 	}
-	flags.SkipPreflight = true
-	flags.Secrets.AutoGenerateSecrets = false
-	flags.Secrets.VaultSecretMapping = ""
-	scenarioCtx := &deploy.ScenarioContext{
-		ScenarioName:             entry.Scenario,
+	scenarioCtx := goldenScenarioContext(entry.Scenario, namespace)
+	if !versionmatrix.IsTwoStepUpgradeFlow(entry.Flow) {
+		return []valuesChainRecord{recordValuesChain(t, key, repoRoot, flags, scenarioCtx, dummies)}
+	}
+	step1Flags, _, err := buildStep1Flags(entry, flags, opts, valuesChainGoldenUpgradeFrom)
+	if err != nil {
+		t.Fatalf("%s: buildStep1Flags: %v", key, err)
+	}
+	step2Flags := buildStep2Flags(flags)
+	return []valuesChainRecord{
+		recordValuesChain(t, key+"/step-1", repoRoot, &step1Flags, scenarioCtx, dummies),
+		recordValuesChain(t, key+"/step-2", repoRoot, &step2Flags, scenarioCtx, dummies),
+	}
+}
+
+func recordTopologyValuesChains(t *testing.T, key string, entry Entry, opts RunOptions, dummies map[string]string) []valuesChainRecord {
+	t.Helper()
+	run, err := newTopologyRun(entry, opts)
+	if err != nil {
+		t.Fatalf("%s: newTopologyRun: %v", key, err)
+	}
+	t.Cleanup(run.cleanup)
+	records := make([]valuesChainRecord, 0, len(entry.Topology.Releases))
+	for i, rel := range entry.Topology.Releases {
+		releaseKey := fmt.Sprintf("%s/%s-%s", key, rel.Role, rel.NamespaceSuffix)
+		release, _, err := run.releaseFlags(rel, run.contexts[i].Namespace)
+		if err != nil {
+			t.Fatalf("%s: releaseFlags: %v", releaseKey, err)
+		}
+		remove, err := applyTopologyCredentialsManifest(release.flags, opts.RepoRoot, entry.Topology.CredentialsManifest, run.baseNamespace)
+		if err != nil {
+			t.Fatalf("%s: credentials manifest: %v", releaseKey, err)
+		}
+		run.removers = append(run.removers, remove)
+		scenarioCtx := *run.contexts[i]
+		records = append(records, recordValuesChain(t, releaseKey, opts.RepoRoot, release.flags, &scenarioCtx, dummies))
+	}
+	return records
+}
+
+func goldenScenarioContext(scenario, namespace string) *deploy.ScenarioContext {
+	return &deploy.ScenarioContext{
+		ScenarioName:             scenario,
 		Namespace:                namespace,
 		Release:                  "integration",
-		IngressHost:              flags.ResolveIngressHostname(),
 		KeycloakRealm:            "golden-realm",
 		OptimizeIndexPrefix:      "golden-opt",
 		OrchestrationIndexPrefix: "golden-orch",
 		TasklistIndexPrefix:      "golden-task",
 		OperateIndexPrefix:       "golden-op",
 	}
+}
+
+func recordValuesChain(t *testing.T, key, repoRoot string, flags *config.RuntimeFlags, scenarioCtx *deploy.ScenarioContext, dummies map[string]string) valuesChainRecord {
+	t.Helper()
+	flags.SkipPreflight = true
+	flags.Secrets.AutoGenerateSecrets = false
+	flags.Secrets.VaultSecretMapping = ""
+	scenarioCtx.IngressHost = flags.ResolveIngressHostname()
 	envFile := filepath.Join(t.TempDir(), "golden.env")
 	env := dummies
 	for _, companion := range flags.CompanionCharts {
