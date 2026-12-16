@@ -78,6 +78,35 @@ func TestIntegrationCredentialsKeys(t *testing.T) {
 	assert.Equal(t, []string{"identity-user-password", "smtp-password"}, keys)
 }
 
+func TestIntegrationCredentialsKeysSecretForms(t *testing.T) {
+	keys, err := IntegrationCredentialsKeys(writeCredsValues(t, `
+keycloak:
+  auth:
+    existingSecret: integration-test-credentials
+    passwordSecretKey: keycloak-admin-password
+identityPostgresql:
+  auth:
+    existingSecret: integration-test-credentials
+    secretKeys:
+      adminPasswordKey: pg-admin-password
+      userPasswordKey: pg-user-password
+other:
+  auth:
+    existingSecret: other-secret
+    secretKeys:
+      adminPasswordKey: ignored
+global:
+  identity:
+    auth:
+      admin:
+        existingSecret:
+          name: integration-test-credentials
+        existingSecretKey: identity-admin-client-password
+`))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"identity-admin-client-password", "keycloak-admin-password", "pg-admin-password", "pg-user-password"}, keys)
+}
+
 func TestIntegrationCredentialsKeysFromChartBase(t *testing.T) {
 	base := filepath.Join("..", "..", "..", "charts", "camunda-platform-8.10", "test", "integration", "scenarios", "chart-full-setup", "values", "base.yaml")
 	if _, err := os.Stat(base); err != nil {
