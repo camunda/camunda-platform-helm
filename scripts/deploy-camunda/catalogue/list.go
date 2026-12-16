@@ -29,11 +29,11 @@ type ListEntry struct {
 	ChartVersion string   `json:"chartVersion"`
 	Identity     string   `json:"identity"`
 	Auth         string   `json:"auth"`
-	Dependencies []string `json:"dependencies"`
+	Selections   []string `json:"persistenceAndFeatures"`
 	Description  string   `json:"description"`
 }
 
-// Summarize maps Recipes onto ListEntries. Dependencies are the
+// Summarize maps Recipes onto ListEntries. Selections are the
 // persistence and feature value refs of the Recipe.
 func Summarize(recipes []Recipe) []ListEntry {
 	out := make([]ListEntry, 0, len(recipes))
@@ -41,7 +41,7 @@ func Summarize(recipes []Recipe) []ListEntry {
 		e := ListEntry{
 			Name:         r.Metadata.Name,
 			ChartVersion: r.Spec.Chart.Version,
-			Dependencies: []string{},
+			Selections:   []string{},
 			Description:  firstLine(r.Metadata.Description),
 		}
 		for _, ref := range r.Spec.Values {
@@ -55,7 +55,7 @@ func Summarize(recipes []Recipe) []ListEntry {
 			case "auth":
 				e.Auth = v
 			case "persistence", "feature":
-				e.Dependencies = append(e.Dependencies, v)
+				e.Selections = append(e.Selections, v)
 			}
 		}
 		out = append(out, e)
@@ -97,10 +97,10 @@ func FilterByChartVersion(recipes []Recipe, version string) ([]Recipe, error) {
 // WriteTable writes entries as an aligned text table.
 func WriteTable(w io.Writer, entries []ListEntry) error {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tCHART\tIDENTITY\tAUTH\tDEPENDENCIES\tDESCRIPTION")
+	fmt.Fprintln(tw, "NAME\tCHART\tIDENTITY\tAUTH\tPERSISTENCE+FEATURES\tDESCRIPTION")
 	for _, e := range entries {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
-			e.Name, e.ChartVersion, dash(e.Identity), dash(e.Auth), dash(strings.Join(e.Dependencies, ",")), e.Description)
+			e.Name, e.ChartVersion, dash(e.Identity), dash(e.Auth), dash(strings.Join(e.Selections, ",")), e.Description)
 	}
 	return tw.Flush()
 }
