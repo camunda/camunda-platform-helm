@@ -65,7 +65,14 @@ func newDeployScenarioCommand(root *cobra.Command) *cobra.Command {
 // scenario flags it maps to. It runs before prepareDeploy and reads only the
 // local filesystem, so an unknown name fails before any cluster access.
 func applyRecipeFlags(cmd *cobra.Command, name, chartVersion string) error {
-	repoRoot, _ := cmd.Flags().GetString("repo-root")
+	var fromConfig config.RuntimeFlags
+	if _, _, err := config.LoadAndMerge(configFile, true, &fromConfig); err != nil {
+		return err
+	}
+	repoRoot := fromConfig.Chart.RepoRoot
+	if cmd.Flags().Changed("repo-root") {
+		repoRoot, _ = cmd.Flags().GetString("repo-root")
+	}
 	if repoRoot == "" {
 		detected, err := config.DetectRepoRoot()
 		if err != nil {

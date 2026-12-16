@@ -209,3 +209,37 @@ func TestDeployScenarioIgnoresChartAndVersionFromConfig(t *testing.T) {
 	byRecipe := renderChain(t, repoRoot, workdir, []string{"deploy", "scenario", "8.11/elasticsearch", "--config", cfg})
 	assert.Equal(t, byFlags.args, byRecipe.args)
 }
+
+func TestDeployScenarioRepoRootFromConfigAndEnv(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	t.Setenv("RDBMS_POSTGRESQL_USERNAME", "u")
+	t.Setenv("RDBMS_POSTGRESQL_PASSWORD", "p")
+	t.Setenv("CAMUNDA_REPO_ROOT", "")
+	common := []string{
+		"--render-templates", "--skip-preflight", "--interactive=false", "-n", "chain", "-r", "chain",
+		"--auto-generate-secrets", "--keycloak-realm", "chain", "--ingress-hostname", "chain.example.com",
+		"--log-level", "error",
+	}
+	run := func(t *testing.T, args ...string) error {
+		t.Helper()
+		resetRootState(t)
+		bin := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(bin, "helm"), []byte("#!/bin/sh\n"), 0o755))
+		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		workdir := t.TempDir()
+		t.Chdir(workdir)
+		root := NewRootCommand()
+		root.AddCommand(newDeployCommand(root))
+		root.SetArgs(append(append([]string{"deploy", "scenario", "8.11/elasticsearch", "--render-output-dir", filepath.Join(workdir, "out")}, args...), common...))
+		return root.Execute()
+	}
+	t.Run("config repoRoot", func(t *testing.T) {
+		cfg := filepath.Join(t.TempDir(), "deploy.yaml")
+		require.NoError(t, os.WriteFile(cfg, []byte("repoRoot: "+repoRoot+"\n"), 0o644))
+		require.NoError(t, run(t, "--config", cfg))
+	})
+	t.Run("CAMUNDA_REPO_ROOT", func(t *testing.T) {
+		t.Setenv("CAMUNDA_REPO_ROOT", repoRoot)
+		require.NoError(t, run(t, "--config", filepath.Join(t.TempDir(), "absent.yaml")))
+	})
+}
