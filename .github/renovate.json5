@@ -117,10 +117,11 @@
       schedule: ['every weekend'],
     },
     {
+      matchFileNames: ['.tool-versions'],
       matchDepNames: ['go', 'golang', 'node', 'python'],
       matchDatasources: ['docker', 'github-tags', 'golang-version', 'node-version'],
       matchUpdateTypes: ['patch'],
-      schedule: [],
+      schedule: ['at any time'],
     },
     {
       matchManagers: ['custom.regex'],
