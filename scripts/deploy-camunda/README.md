@@ -817,7 +817,11 @@ depends on which subcommand you're using:
 - **Root `deploy-camunda`** (single deploy) requires **both**
   `ingressSubdomain` and `ingressBaseDomain` — see
   [`config/merge.go`'s `ResolveIngressHostname`](config/merge.go). Set
-  either both fields, or `ingressHostname` as a full FQDN override.
+  either both fields, or `ingressHost:` in the config file
+  (`--ingress-hostname` on the command line) as a full FQDN override —
+  see `MergeStringField(&flags.Ingress.IngressHostname, ..., "ingress-hostname")`
+  in [`config/merge.go`](config/merge.go). `ingressHost` cannot be
+  combined with `ingressSubdomain` or `ingressBaseDomain`.
 
 Set the base domain to the DNS zone your cluster's ingress controller
 serves. `--ingress-base-domain`, `--ingress-base-domain-gke` and
@@ -826,7 +830,12 @@ serves. `--ingress-base-domain`, `--ingress-base-domain-gke` and
 (`ci.distro.ultrawombat.com`, `distribution.aws.camunda.cloud`); any other
 value is rejected by `config.Validate` in [`config/merge.go`](config/merge.go)
 and by the matrix flag check in [`cmd/matrix.go`](cmd/matrix.go). For a
-zone of your own cluster, set `ingressHostname` to the full FQDN instead.
+zone of your own cluster, on a single root `deploy-camunda` deploy set
+`ingressHost:` (or `--ingress-hostname`) to the full FQDN instead.
+`deploy-camunda matrix run` has no such flag and ignores `ingressHost`;
+pass `--extra-helm-set global.host=<fqdn>` instead — see
+`explicitIngressHost` in
+[`matrix/runner_execute.go`](matrix/runner_execute.go).
 
 ### Operator CRDs missing
 
