@@ -1352,3 +1352,35 @@ func TestRegistryValidatorValuesLayers(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveScenarioLocalPresetDropsInfraLayer(t *testing.T) {
+	repoRoot, err := filepath.Abs("../../..")
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		preset    string
+		infraType string
+	}{{"", "distroci"}, {"kind", ""}} {
+		t.Run("preset="+tc.preset, func(t *testing.T) {
+			flags := config.RuntimeFlags{
+				Chart: config.ChartFlags{ChartPath: filepath.Join(repoRoot, "charts", "camunda-platform-8.10")},
+				Deployment: config.DeploymentFlags{
+					Scenarios: []string{"orchestration-tls"}, Flow: "install", Platform: "gke", LocalPreset: tc.preset,
+				},
+			}
+			require.NoError(t, ResolveScenario(&flags, nil))
+			require.Equal(t, tc.infraType, flags.Selection.InfraType)
+			cfg, err := scenarios.BuildDeploymentConfig(flags.Deployment.ScenarioPath, "orchestration-tls", scenarios.BuilderOverrides{
+				Resolved: true, Identity: flags.Selection.Identity, Persistence: flags.Selection.Persistence,
+				Platform: "gke", Features: flags.Selection.Features, InfraType: flags.Selection.InfraType, Flow: "install",
+			})
+			require.NoError(t, err)
+			files, err := cfg.ResolvePaths(flags.Deployment.ScenarioPath)
+			require.NoError(t, err)
+			hasInfra := false
+			for _, f := range files {
+				hasInfra = hasInfra || strings.HasSuffix(f, "values-infra-distroci.yaml")
+			}
+			require.Equal(t, tc.preset == "", hasInfra)
+		})
+	}
+}

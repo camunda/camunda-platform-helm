@@ -379,7 +379,7 @@ func ResolveScenario(flags *config.RuntimeFlags, root *config.RootConfig) error 
 	defaults := config.SelectionFlags{
 		Identity: config.FirstNonEmpty(matched.Identity, legacy.Identity), Persistence: config.FirstNonEmpty(matched.Persistence, legacy.Persistence),
 		Features:  append([]string(nil), matched.Features...),
-		InfraType: resolveInfraType(matched.InfraType, platform),
+		InfraType: directInfraType(flags, matched.InfraType, platform),
 		QA:        matched.QA, ImageTags: matched.ImageTags, UpgradeFlow: matched.Upgrade,
 	}
 	if err := config.ApplySelectionDefaults(flags, defaults, root); err != nil {
@@ -399,6 +399,15 @@ func ResolveScenario(flags *config.RuntimeFlags, root *config.RootConfig) error 
 			Msg("Registry scenario overridden; deployment differs from its declaration")
 	}
 	return nil
+}
+
+// directInfraType returns the scenario's infra type for the platform, or no
+// infra type when any --local-preset is set.
+func directInfraType(flags *config.RuntimeFlags, infraTypeMap map[string]string, platform string) string {
+	if flags.Deployment.LocalPreset != "" {
+		return ""
+	}
+	return resolveInfraType(infraTypeMap, platform)
 }
 
 // RejectDirectQAEntra refuses a direct deploy on the oidc-qa identity layer,
