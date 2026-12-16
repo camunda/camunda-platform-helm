@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -168,14 +169,25 @@ func requires(s matrix.CIScenario, flows []string) []SlotConstraint {
 	if len(s.Platforms) > 0 {
 		out = append(out, SlotConstraint{Slot: "platform", OneOf: append([]string(nil), s.Platforms...)})
 	}
-	var fs []string
-	for _, f := range flows {
-		if f != "" {
-			fs = append(fs, f)
-		}
+	out = append(out, SlotConstraint{Slot: "flow", OneOf: splitFlows(flows)})
+	return out
+}
+
+func splitFlows(flows []string) []string {
+	if len(flows) == 0 {
+		flows = []string{""}
 	}
-	if len(fs) > 0 {
-		out = append(out, SlotConstraint{Slot: "flow", OneOf: fs})
+	var out []string
+	for _, f := range flows {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			f = "install"
+		}
+		for _, part := range strings.Split(f, ",") {
+			if part = strings.TrimSpace(part); part != "" && !slices.Contains(out, part) {
+				out = append(out, part)
+			}
+		}
 	}
 	return out
 }

@@ -116,3 +116,24 @@ func TestBuiltinCatalogueGolden(t *testing.T) {
 	require.NoError(t, err, "run: go test ./catalogue/ -run TestBuiltinCatalogueGolden -update-golden")
 	assert.Equal(t, string(golden), buf.String())
 }
+
+func TestRequiresFlowSlot(t *testing.T) {
+	cases := []struct {
+		name  string
+		flows []string
+		want  []string
+	}{
+		{"empty defaults to install", []string{""}, []string{"install"}},
+		{"blank defaults to install", []string{"  "}, []string{"install"}},
+		{"nil defaults to install", nil, []string{"install"}},
+		{"comma-separated is split and trimmed", []string{"install, upgrade-patch ,"}, []string{"install", "upgrade-patch"}},
+		{"duplicates collapse", []string{"install", "install,upgrade-minor"}, []string{"install", "upgrade-minor"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := requires(matrix.CIScenario{}, tc.flows)
+			require.Len(t, got, 1)
+			assert.Equal(t, SlotConstraint{Slot: "flow", OneOf: tc.want}, got[0])
+		})
+	}
+}
