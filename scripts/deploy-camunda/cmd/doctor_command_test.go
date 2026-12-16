@@ -162,3 +162,15 @@ func TestDoctorJSONRejectsFix(t *testing.T) {
 	assert.Contains(t, err.Error(), "--fix is interactive and cannot be combined with --format json")
 	assert.Empty(t, stdout)
 }
+
+func TestDoctorJSONConfigReadErrorKeepsCause(t *testing.T) {
+	stdout, _, err := runDoctorCapturingStdio(t, nil, "--format", "json", "--skip-kube-check", "--config", ".")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "failed to read config")
+	assert.NotContains(t, err.Error(), "failed to parse")
+
+	res := decodeDoctorEnvelope(t, stdout)
+	require.Len(t, res.Errors, 1)
+	assert.Equal(t, "config-load", res.Errors[0].Code)
+	assert.Equal(t, err.Error(), res.Errors[0].Message)
+}

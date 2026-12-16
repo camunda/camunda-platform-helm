@@ -254,6 +254,18 @@ func ResolvePath(explicit string) (*ConfigResolution, error) {
 	return &ConfigResolution{Path: fallback, Found: statErr == nil, Searched: searched}, nil
 }
 
+// ParseError reports a config file that is not valid YAML; Err can quote file content.
+type ParseError struct {
+	Path string
+	Err  error
+}
+
+func (e *ParseError) Error() string {
+	return fmt.Sprintf("failed to parse config %q: %v", e.Path, e.Err)
+}
+
+func (e *ParseError) Unwrap() error { return e.Err }
+
 // Read loads configuration from the specified path.
 func Read(path string, includeEnv bool) (*RootConfig, error) {
 	rc := &RootConfig{}
@@ -264,7 +276,7 @@ func Read(path string, includeEnv bool) (*RootConfig, error) {
 	}
 	if err == nil {
 		if err := yaml.Unmarshal(data, rc); err != nil {
-			return nil, fmt.Errorf("failed to parse config %q: %w", path, err)
+			return nil, &ParseError{Path: path, Err: err}
 		}
 	}
 	rc.DeprecatedInfra = append(infraKeys("", rc.InfraConfig), infraKeys("matrix.", rc.Matrix.InfraConfig)...)
