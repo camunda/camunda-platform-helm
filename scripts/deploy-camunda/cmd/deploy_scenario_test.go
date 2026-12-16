@@ -243,3 +243,34 @@ func TestDeployScenarioRepoRootFromConfigAndEnv(t *testing.T) {
 		require.NoError(t, run(t, "--config", filepath.Join(t.TempDir(), "absent.yaml")))
 	})
 }
+
+func TestDeployScenarioValidatesEffectiveFlowAndPlatform(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	run := func(t *testing.T, args ...string) error {
+		t.Helper()
+		resetRootState(t)
+		t.Chdir(t.TempDir())
+		root := NewRootCommand()
+		root.AddCommand(newDeployCommand(root))
+		root.SetArgs(append([]string{"deploy", "scenario", "8.11/elasticsearch", "--repo-root", repoRoot}, args...))
+		return root.Execute()
+	}
+	writeConfig := func(t *testing.T, content string) string {
+		t.Helper()
+		cfg := filepath.Join(t.TempDir(), "deploy.yaml")
+		require.NoError(t, os.WriteFile(cfg, []byte(content), 0o644))
+		return cfg
+	}
+	t.Run("--test-platform", func(t *testing.T) {
+		require.ErrorContains(t, run(t, "--test-platform", "eks"), `does not support --test-platform "eks"`)
+	})
+	t.Run("--test-platform wins over --platform", func(t *testing.T) {
+		require.ErrorContains(t, run(t, "--platform", "gke", "--test-platform", "eks"), `does not support --test-platform "eks"`)
+	})
+	t.Run("config testPlatform", func(t *testing.T) {
+		require.ErrorContains(t, run(t, "--config", writeConfig(t, "testPlatform: eks\n")), `does not support --test-platform "eks"`)
+	})
+	t.Run("config flow", func(t *testing.T) {
+		require.ErrorContains(t, run(t, "--config", writeConfig(t, "flow: upgrade-minor\n")), `does not support --flow "upgrade-minor"`)
+	})
+}

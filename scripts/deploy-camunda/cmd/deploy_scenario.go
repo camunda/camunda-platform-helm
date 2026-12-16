@@ -106,7 +106,14 @@ func applyRecipeFlags(cmd *cobra.Command, name, chartVersion string) error {
 			return fmt.Errorf("--%s is set by the recipe and cannot be combined with 'deploy scenario'", f)
 		}
 	}
-	userFlow, userPlatform := changedValue(cmd, "flow"), changedValue(cmd, "platform")
+	userFlow := effectiveValue(cmd, "flow", fromConfig.Deployment.Flow)
+	userPlatform := effectiveValue(cmd, "platform", fromConfig.Deployment.Platform)
+	if testPlatform := effectiveValue(cmd, "test-platform", fromConfig.Selection.TestPlatform); testPlatform != "" {
+		if allowed := slotValues(recipe, "platform"); len(allowed) > 0 && !slices.Contains(allowed, testPlatform) {
+			return fmt.Errorf("recipe %q does not support --test-platform %q; supported: %s", recipe.Metadata.Name, testPlatform, strings.Join(allowed, ", "))
+		}
+		userPlatform = testPlatform
+	}
 	values, err := recipeFlagArgs(recipe, registryName, repoRoot, userFlow, userPlatform)
 	if err != nil {
 		return err
@@ -122,9 +129,11 @@ func applyRecipeFlags(cmd *cobra.Command, name, chartVersion string) error {
 	return nil
 }
 
-func changedValue(cmd *cobra.Command, name string) string {
+// effectiveValue mirrors config.ApplyActiveDeployment: a flag set on the
+// command line wins over the config value.
+func effectiveValue(cmd *cobra.Command, name, fromConfig string) string {
 	if !cmd.Flags().Changed(name) {
-		return ""
+		return fromConfig
 	}
 	v, _ := cmd.Flags().GetString(name)
 	return v
