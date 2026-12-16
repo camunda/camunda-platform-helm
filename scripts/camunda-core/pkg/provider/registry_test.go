@@ -142,6 +142,9 @@ func TestConcurrentRegisterLookup(t *testing.T) {
 }
 
 func TestDefaultRegistry(t *testing.T) {
+	orig := defaultRegistry
+	defaultRegistry = NewRegistry()
+	t.Cleanup(func() { defaultRegistry = orig })
 	MustRegister(SlotCredentials, "test-default", factoryFor(SlotCredentials, "test-default"))
 	if err := Register(SlotCredentials, "test-default", factoryFor(SlotCredentials, "test-default")); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("got %v, want ErrDuplicate", err)
