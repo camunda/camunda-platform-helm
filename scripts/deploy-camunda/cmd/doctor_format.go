@@ -16,12 +16,14 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 
 	"scripts/camunda-core/pkg/logging"
+	"scripts/deploy-camunda/config"
 	"scripts/deploy-camunda/deploy"
 	"scripts/deploy-camunda/format"
 )
@@ -110,6 +112,17 @@ func doctorLogOptions(outputFormat string) logging.Options {
 		opts.ColorEnabled = logging.IsTerminal(os.Stderr.Fd())
 	}
 	return opts
+}
+
+// doctorConfigLoadError drops the parser text from err under --format json, since YAML errors can quote config values.
+func doctorConfigLoadError(outputFormat string, res *config.ConfigResolution, err error) error {
+	if outputFormat != format.OutputJSON {
+		return err
+	}
+	if res == nil {
+		return errors.New("failed to resolve config path")
+	}
+	return fmt.Errorf("config %q: failed to parse", res.Path)
 }
 
 // writeDoctorSetupError writes err as a failed envelope to w under --format json and returns err in both modes.

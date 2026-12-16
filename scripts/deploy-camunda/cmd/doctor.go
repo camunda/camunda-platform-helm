@@ -73,7 +73,7 @@ Exits non-zero if any required check fails.`,
 
 			_, cfgRes, err := config.LoadAndMerge(configFile, true, &flags)
 			if err != nil {
-				return writeDoctorSetupError(os.Stdout, outputFormat, "config-load", err)
+				return writeDoctorSetupError(os.Stdout, outputFormat, "config-load", doctorConfigLoadError(outputFormat, cfgRes, err))
 			}
 			if flags.Chart.RepoRoot == "" {
 				if detected, _ := config.DetectRepoRoot(); detected != "" {

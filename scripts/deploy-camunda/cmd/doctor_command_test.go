@@ -121,6 +121,22 @@ func TestDoctorJSONSetupErrorsWriteEnvelope(t *testing.T) {
 	}
 }
 
+func TestDoctorJSONConfigParseErrorOmitsSecretText(t *testing.T) {
+	const sentinel = "SENTINELsecret42"
+	files := map[string]string{"bad.yaml": "dockerPassword: *" + sentinel + "\n"}
+	stdout, stderr, err := runDoctorCapturingStdio(t, files, "--format", "json", "--skip-kube-check", "--config", "bad.yaml")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), sentinel)
+	assert.NotContains(t, stdout, sentinel)
+	assert.NotContains(t, stderr, sentinel)
+
+	res := decodeDoctorEnvelope(t, stdout)
+	require.Len(t, res.Errors, 1)
+	assert.Equal(t, "config-load", res.Errors[0].Code)
+	assert.Contains(t, res.Errors[0].Message, "bad.yaml")
+	assert.Contains(t, res.Errors[0].Message, "failed to parse")
+}
+
 func TestDoctorTextSetupErrorWritesNothingToStdout(t *testing.T) {
 	stdout, _, err := runDoctorCapturingStdio(t, nil, "--skip-kube-check", "--ensure-docker-registry", "--docker-username", "someone")
 	require.Error(t, err)
