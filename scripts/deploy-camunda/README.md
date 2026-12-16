@@ -85,7 +85,7 @@ deploy-camunda config init --from-example getting-started
 # 3. Edit .deploy-camunda.yaml.
 #    - set `kubeContext` to your cluster context
 #    - set `ingressBaseDomain` to one of the allow-listed zones (see
-#      "Ingress domain not found" below), or `ingressHostname` to a full FQDN
+#      "Ingress domain not found" below), or `ingressHost` to a full FQDN
 #    - set `chartPath` to the version you want (e.g. charts/camunda-platform-8.9)
 
 # 4. Verify preflight is green.
