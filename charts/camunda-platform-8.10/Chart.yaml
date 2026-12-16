@@ -43,4 +43,8 @@ annotations:
     - name: Camunda 8 Self-Managed Helm charts
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
-  artifacthub.io/changes: ""
+  artifacthub.io/changes: |
+    - kind: fixed
+      description: "Render Optimize client-id-claim on 8.10 so the public API accepts API clients"
+    - kind: fixed
+      description: "Warn on unrecognized Hub cluster versions in 8.10 and 8.11"
