@@ -24,6 +24,7 @@ import (
 	"scripts/camunda-core/pkg/logging"
 	"strings"
 	"time"
+	"unicode"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 )
@@ -179,7 +180,8 @@ func applyIntegrationCredentialsFile(ctx context.Context, kubeClient *kube.Clien
 
 // ReadCredentialsEnvFile parses a KEY=value file the way
 // `kubectl create secret generic --from-env-file` does: one pair per line,
-// blank lines and lines starting with # ignored, keys may contain dashes.
+// leading whitespace trimmed, blank lines and lines starting with # ignored,
+// the value kept verbatim after the first '=', keys may contain dashes.
 // Errors name the line number only, never its content.
 func ReadCredentialsEnvFile(path string) (map[string]string, error) {
 	raw, err := os.ReadFile(path)
@@ -188,7 +190,7 @@ func ReadCredentialsEnvFile(path string) (map[string]string, error) {
 	}
 	data := map[string]string{}
 	for i, line := range strings.Split(string(raw), "\n") {
-		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		line = strings.TrimLeftFunc(strings.TrimSuffix(line, "\r"), unicode.IsSpace)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}

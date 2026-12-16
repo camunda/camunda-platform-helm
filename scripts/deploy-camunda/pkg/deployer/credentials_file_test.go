@@ -38,3 +38,11 @@ func TestReadCredentialsEnvFile(t *testing.T) {
 	assert.Contains(t, err.Error(), "line 1")
 	assert.NotContains(t, err.Error(), "no-equals-sign-secret")
 }
+
+func TestReadCredentialsEnvFileKeepsValueWhitespace(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ws.env")
+	require.NoError(t, os.WriteFile(path, []byte("  # indented comment\n  \t\nlead-key=  padded  \r\ntab-key=x\t\n"), 0o600))
+	data, err := ReadCredentialsEnvFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"lead-key": "  padded  ", "tab-key": "x\t"}, data)
+}
