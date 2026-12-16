@@ -48,7 +48,7 @@ var newIntegrationCredentialsProbe = func(kubeContext string) (integrationCreden
 // everything else replaced, null deletes), then the key=value --set pairs.
 // References are read through secretKeyRef name/key or an existingSecret
 // (string or {name: ...}) with existingSecretKey, passwordSecretKey or a
-// secretKeys map.
+// secretKeys map. Blocks with enabled: false are skipped.
 func IntegrationCredentialsKeys(valuesFiles []string, sets []string) ([]string, error) {
 	merged := map[string]any{}
 	for _, f := range valuesFiles {
@@ -159,6 +159,9 @@ func helmSetArgs(flags *config.RuntimeFlags) []string {
 func collectCredentialKeys(node any, seen map[string]struct{}) {
 	switch n := node.(type) {
 	case map[string]any:
+		if enabled, ok := n["enabled"].(bool); ok && !enabled {
+			return
+		}
 		if referencesCredentialsSecret(n["existingSecret"]) {
 			for _, field := range []string{"existingSecretKey", "passwordSecretKey"} {
 				if k, _ := n[field].(string); k != "" {

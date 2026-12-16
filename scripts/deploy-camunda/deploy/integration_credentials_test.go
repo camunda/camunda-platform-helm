@@ -145,6 +145,57 @@ identity:
 	assert.Equal(t, []string{"effective-key"}, keys)
 }
 
+func TestIntegrationCredentialsKeysSkipDisabledComponents(t *testing.T) {
+	keys, err := IntegrationCredentialsKeys(writeCredsValues(t, `
+identity:
+  enabled: false
+  firstUser:
+    secret:
+      existingSecret: integration-test-credentials
+      existingSecretKey: identity-user-password
+camundaHub:
+  enabled: false
+  env:
+    - name: HUB
+      valueFrom:
+        secretKeyRef:
+          name: integration-test-credentials
+          key: hub-key
+orchestration:
+  enabled: true
+  secret:
+    existingSecret: integration-test-credentials
+    existingSecretKey: orchestration-key
+`), []string{"orchestration.enabled=true"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"orchestration-key"}, keys)
+
+	keys, err = IntegrationCredentialsKeys(writeCredsValues(t, `
+identity:
+  firstUser:
+    secret:
+      existingSecret: integration-test-credentials
+      existingSecretKey: identity-user-password
+`), []string{"identity.enabled=false"})
+	require.NoError(t, err)
+	assert.Empty(t, keys)
+}
+
+func TestIntegrationCredentialsKeysChartBasicIdentity(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "charts", "camunda-platform-8.10", "test", "integration", "scenarios", "chart-full-setup", "values")
+	base := filepath.Join(dir, "base.yaml")
+	basic := filepath.Join(dir, "identity", "basic.yaml")
+	if _, err := os.Stat(basic); err != nil {
+		t.Skipf("chart values not found: %v", err)
+	}
+	all, err := IntegrationCredentialsKeys([]string{base}, nil)
+	require.NoError(t, err)
+	require.Contains(t, all, "identity-user-password")
+	keys, err := IntegrationCredentialsKeys([]string{base, basic}, nil)
+	require.NoError(t, err)
+	assert.NotContains(t, keys, "identity-user-password")
+}
+
 func TestHelmSetArgs(t *testing.T) {
 	flags := &config.RuntimeFlags{}
 	flags.Deployment.ExtraHelmSets = map[string]string{"b.c": "2", "a": "1"}
