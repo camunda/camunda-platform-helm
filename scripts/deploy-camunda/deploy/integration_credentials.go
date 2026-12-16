@@ -43,11 +43,14 @@ var newIntegrationCredentialsProbe = func(kubeContext string) (integrationCreden
 }
 
 // IntegrationCredentialsKeys returns the sorted keys of the
-// integration-test-credentials Secret referenced by the given values files,
-// through secretKeyRef name/key or an existingSecret (string or {name: ...})
-// with existingSecretKey, passwordSecretKey or a secretKeys map.
-func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
-	seen := map[string]struct{}{}
+// integration-test-credentials Secret referenced by the effective values:
+// the values files merged in order the way Helm merges them (maps deep,
+// everything else replaced, null deletes), then the key=value --set pairs.
+// References are read through secretKeyRef name/key or an existingSecret
+// (string or {name: ...}) with existingSecretKey, passwordSecretKey or a
+// secretKeys map.
+func IntegrationCredentialsKeys(valuesFiles []string, sets []string) ([]string, error) {
+	merged := map[string]any{}
 	for _, f := range valuesFiles {
 		data, err := os.ReadFile(f)
 		if err != nil {
@@ -55,22 +58,102 @@ func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
 		}
 		dec := yaml.NewDecoder(strings.NewReader(string(data)))
 		for {
-			var doc any
+			var doc map[string]any
 			if err := dec.Decode(&doc); err != nil {
 				if errors.Is(err, io.EOF) {
 					break
 				}
 				return nil, fmt.Errorf("parse values file %s: %w", f, err)
 			}
-			collectCredentialKeys(doc, seen)
+			mergeHelmValues(merged, doc)
 		}
 	}
+	for _, pair := range sets {
+		applyHelmSet(merged, pair)
+	}
+	seen := map[string]struct{}{}
+	collectCredentialKeys(merged, seen)
 	keys := make([]string, 0, len(seen))
 	for k := range seen {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	return keys, nil
+}
+
+func mergeHelmValues(dst, src map[string]any) {
+	for k, v := range src {
+		if v == nil {
+			delete(dst, k)
+			continue
+		}
+		srcMap, srcIsMap := v.(map[string]any)
+		dstMap, dstIsMap := dst[k].(map[string]any)
+		if srcIsMap && dstIsMap {
+			mergeHelmValues(dstMap, srcMap)
+			continue
+		}
+		dst[k] = v
+	}
+}
+
+func applyHelmSet(values map[string]any, pair string) {
+	path, raw, ok := strings.Cut(pair, "=")
+	if !ok || path == "" {
+		return
+	}
+	parts := strings.Split(path, ".")
+	node := values
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := node[p].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			node[p] = next
+		}
+		node = next
+	}
+	last := parts[len(parts)-1]
+	switch raw {
+	case "null":
+		delete(node, last)
+	case "true":
+		node[last] = true
+	case "false":
+		node[last] = false
+	default:
+		node[last] = raw
+	}
+}
+
+// helmSetArgs returns the key=value pairs deploy-camunda passes to Helm as
+// --set or --set-string, from the extra Helm sets and the extra Helm args.
+func helmSetArgs(flags *config.RuntimeFlags) []string {
+	keys := make([]string, 0, len(flags.Deployment.ExtraHelmSets))
+	for k := range flags.Deployment.ExtraHelmSets {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	sets := make([]string, 0, len(keys))
+	for _, k := range keys {
+		sets = append(sets, k+"="+flags.Deployment.ExtraHelmSets[k])
+	}
+	args := flags.Deployment.ExtraHelmArgs
+	for i := 0; i < len(args); i++ {
+		var value string
+		switch {
+		case (args[i] == "--set" || args[i] == "--set-string") && i+1 < len(args):
+			i++
+			value = args[i]
+		case strings.HasPrefix(args[i], "--set="):
+			value = strings.TrimPrefix(args[i], "--set=")
+		case strings.HasPrefix(args[i], "--set-string="):
+			value = strings.TrimPrefix(args[i], "--set-string=")
+		default:
+			continue
+		}
+		sets = append(sets, strings.Split(value, ",")...)
+	}
+	return sets
 }
 
 func collectCredentialKeys(node any, seen map[string]struct{}) {
@@ -122,7 +205,7 @@ func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags
 	if flags.SkipPreflight || flags.Deployment.RenderTemplates {
 		return nil
 	}
-	keys, err := IntegrationCredentialsKeys(valuesFiles)
+	keys, err := IntegrationCredentialsKeys(valuesFiles, helmSetArgs(flags))
 	if err != nil {
 		return err
 	}

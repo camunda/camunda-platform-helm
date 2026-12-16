@@ -73,7 +73,7 @@ func useFakeProbe(t *testing.T, p *fakeCredsProbe) {
 }
 
 func TestIntegrationCredentialsKeys(t *testing.T) {
-	keys, err := IntegrationCredentialsKeys(writeCredsValues(t, credsValues))
+	keys, err := IntegrationCredentialsKeys(writeCredsValues(t, credsValues), nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"identity-user-password", "smtp-password"}, keys)
 }
@@ -102,9 +102,54 @@ global:
         existingSecret:
           name: integration-test-credentials
         existingSecretKey: identity-admin-client-password
-`))
+`), nil)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"identity-admin-client-password", "keycloak-admin-password", "pg-admin-password", "pg-user-password"}, keys)
+}
+
+func TestIntegrationCredentialsKeysUseMergedValues(t *testing.T) {
+	dir := t.TempDir()
+	base := filepath.Join(dir, "base.yaml")
+	require.NoError(t, os.WriteFile(base, []byte(`
+identity:
+  firstUser:
+    secret:
+      existingSecret: integration-test-credentials
+      existingSecretKey: overridden-key
+  env:
+    - name: SMTP
+      valueFrom:
+        secretKeyRef:
+          name: integration-test-credentials
+          key: replaced-array-key
+connectors:
+  secret:
+    existingSecret: integration-test-credentials
+    existingSecretKey: set-overridden-key
+`), 0o600))
+	overlay := filepath.Join(dir, "overlay.yaml")
+	require.NoError(t, os.WriteFile(overlay, []byte(`
+identity:
+  firstUser:
+    secret:
+      existingSecretKey: effective-key
+  env: []
+`), 0o600))
+
+	keys, err := IntegrationCredentialsKeys([]string{base, overlay}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"effective-key", "set-overridden-key"}, keys)
+
+	keys, err = IntegrationCredentialsKeys([]string{base, overlay}, []string{"connectors.secret.existingSecret=other-secret"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"effective-key"}, keys)
+}
+
+func TestHelmSetArgs(t *testing.T) {
+	flags := &config.RuntimeFlags{}
+	flags.Deployment.ExtraHelmSets = map[string]string{"b.c": "2", "a": "1"}
+	flags.Deployment.ExtraHelmArgs = []string{"--wait", "--set", "d=4,e=5", "--set-string=f=6", "--set-file", "g=path"}
+	assert.Equal(t, []string{"a=1", "b.c=2", "d=4", "e=5", "f=6"}, helmSetArgs(flags))
 }
 
 func TestIntegrationCredentialsKeysFromChartBase(t *testing.T) {
@@ -112,7 +157,7 @@ func TestIntegrationCredentialsKeysFromChartBase(t *testing.T) {
 	if _, err := os.Stat(base); err != nil {
 		t.Skipf("chart base values not found: %v", err)
 	}
-	keys, err := IntegrationCredentialsKeys([]string{base})
+	keys, err := IntegrationCredentialsKeys([]string{base}, nil)
 	require.NoError(t, err)
 	assert.Contains(t, keys, "identity-user-password")
 	assert.Contains(t, keys, "identity-admin-client-password")
