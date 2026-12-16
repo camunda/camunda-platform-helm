@@ -188,7 +188,13 @@ func applySetPair(values map[string]any, key, raw string) {
 	}
 }
 
+// collectCredentialKeys skips maps with enabled: false.
 func collectCredentialKeys(node any, seen map[string]struct{}) {
+	if m, ok := node.(map[string]any); ok {
+		if enabled, isBool := m["enabled"].(bool); isBool && !enabled {
+			return
+		}
+	}
 	switch n := node.(type) {
 	case map[string]any:
 		if existingSecretName(n["existingSecret"]) == contract.SecretName {
