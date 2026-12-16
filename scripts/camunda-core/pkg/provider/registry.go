@@ -90,7 +90,11 @@ func (r *Registry) New(slot Slot, name string) (Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return f(), nil
+	p := f()
+	if p == nil {
+		return nil, fmt.Errorf("%w: factory for %s/%s returned nil", ErrInvalid, slot, name)
+	}
+	return p, nil
 }
 
 // Names returns the sorted provider names registered for slot.

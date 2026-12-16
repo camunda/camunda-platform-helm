@@ -159,3 +159,15 @@ func TestDefaultRegistry(t *testing.T) {
 		t.Fatalf("Names = %v", got)
 	}
 }
+
+func TestNewNilProvider(t *testing.T) {
+	r := NewRegistry()
+	r.MustRegister(SlotRegistry, "nil", func() Provider { return nil })
+	p, err := r.New(SlotRegistry, "nil")
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("got %v, want ErrInvalid", err)
+	}
+	if p != nil {
+		t.Fatalf("got provider %v, want nil", p)
+	}
+}
