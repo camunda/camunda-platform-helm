@@ -18,14 +18,11 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,7 +30,6 @@ import (
 
 const (
 	gleanChatURL = "https://camunda-be.glean.com/rest/api/v1/chat"
-	medicGroup   = "<!subteam^S0CBB7Y72SV>"
 	inbox        = "📥 Inbox"
 	backlog      = "📋 Backlog"
 	promptFormat = `You are an expert bug and task triage assistant for the %[1]s repository.
@@ -88,16 +84,13 @@ Analyze the following GitHub issue and provide a triage assessment following the
 	moveMutation = `mutation($projectId:ID!,$itemId:ID!,$fieldId:ID!,$optionId:String!){updateProjectV2ItemFieldValue(input:{projectId:$projectId,itemId:$itemId,fieldId:$fieldId,value:{singleSelectOptionId:$optionId}}){projectV2Item{id}}}`
 )
 
-var (
-	rule     = strings.Repeat("━", 80)
-	issueRef = regexp.MustCompile(`^#?[0-9]+$`)
-)
+var rule = strings.Repeat("━", 80)
 
 type triage struct {
 	gh                              func(args ...string) ([]byte, error)
 	author                          client
 	http                            *http.Client
-	gleanURL, gleanToken, slackURL  string
+	gleanURL, gleanToken            string
 	owner, repo, serverURL, summary string
 	project                         int
 	threshold                       float64
@@ -133,7 +126,6 @@ func runTriage() error {
 		http:               &http.Client{CheckRedirect: noRedirect, Timeout: 2 * time.Minute},
 		gleanURL:           gleanChatURL,
 		gleanToken:         os.Getenv("GLEAN_API_TOKEN"),
-		slackURL:           os.Getenv("SLACK_DISTRO_BOT_WEBHOOK_GH"),
 		owner:              owner,
 		repo:               repo,
 		serverURL:          os.Getenv("GITHUB_SERVER_URL"),
@@ -216,15 +208,11 @@ func (tr *triage) process(number string) error {
 	if err != nil {
 		return err
 	}
-	medic := !internal && data.User.Type != "Bot"
-	if medic && slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(name, "medic") }) {
-		fmt.Println("⏭️  Skipping: the issue already has the medic label")
+	if !internal && data.User.Type != "Bot" {
+		fmt.Println("⏭️  Skipping: issue from outside SMX, the medic triages it")
 		return nil
 	}
 	text, err := tr.ask(fmt.Sprintf(promptFormat, tr.slug(), number, data.Title, strings.TrimRight(data.Body, "\n"), cmp.Or(labels, "none")))
-	if medic {
-		return errors.Join(err, tr.medic(number, data, text))
-	}
 	if err != nil || text == "" {
 		return err
 	}
@@ -383,43 +371,6 @@ func (tr *triage) manual(number string) error {
 	return tr.edit(number, "--add-label", "triage:manual")
 }
 
-func allowed(value string, values ...string) string {
-	if slices.Contains(values, value) {
-		return value
-	}
-	return "unknown"
-}
-
-func (tr *triage) medic(number string, data issue, text string) error {
-	line := "No usable AI triage result, manual triage needed."
-	if result, ok := parseAssessment(text); ok {
-		confidence := "unknown"
-		if value, err := strconv.ParseFloat(result.confidence, 64); err == nil {
-			confidence = strconv.FormatFloat(value, 'f', -1, 64)
-		}
-		line = fmt.Sprintf("AI suggestion: kind %s, severity %s, likelihood %s, confidence %s.",
-			allowed(result.kind, "bug", "chore", "docs", "feature-request", "internal", "refactor", "research"),
-			allowed(result.severity, "low", "mid", "high", "critical"),
-			allowed(result.likelihood, "low", "mid", "high"), confidence)
-		var refs []string
-		for ref := range strings.SplitSeq(result.similar, ", ") {
-			if issueRef.MatchString(ref) {
-				refs = append(refs, "#"+strings.TrimPrefix(ref, "#"))
-			}
-		}
-		if len(refs) > 0 {
-			line += " Similar issues: " + strings.Join(refs, ", ") + "."
-		}
-		if result.missingInfo == "true" {
-			line += " The AI flags missing information."
-		}
-	}
-	if err := tr.notify(number, data, line); err != nil {
-		return err
-	}
-	return tr.edit(number, "--add-label", "medic", "--add-label", "triage:manual")
-}
-
 func (tr *triage) label(number string, result assessment) error {
 	fmt.Println("🏷️  Applying labels...")
 	out, err := tr.gh("issue", "view", number, "--repo", tr.slug(), "--json", "labels", "--jq", ".labels[].name")
@@ -503,23 +454,4 @@ func (tr *triage) move(number string) (bool, error) {
 		fmt.Println("✅ Moved to Backlog")
 	}
 	return true, nil
-}
-
-func (tr *triage) notify(number string, data issue, line string) error {
-	fmt.Println("📣 Sending Slack notification...")
-	title := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(data.Title)
-	text := medicGroup + " 🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + title + "> by " + data.User.Login + "\n" + line
-	payload, err := json.Marshal(map[string]any{"text": text, "unfurl_links": false, "unfurl_media": false})
-	if err != nil {
-		return err
-	}
-	resp, err := tr.http.Post(tr.slackURL, "application/json", bytes.NewReader(payload))
-	if err != nil {
-		return errors.New("slack webhook request failed")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("slack webhook: HTTP %d", resp.StatusCode)
-	}
-	return nil
 }
