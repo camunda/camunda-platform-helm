@@ -27,7 +27,6 @@ import (
 	"time"
 )
 
-//nolint:gocognit // split tracked in #7584
 func Deploy(ctx context.Context, o types.Options) error {
 	// Render-only mode: do not touch the cluster or docker; just render templates
 	if o.RenderTemplates {
@@ -84,40 +83,8 @@ func Deploy(ctx context.Context, o types.Options) error {
 			Msg("failed to label/annotate namespace (continuing without CI metadata)")
 	}
 
-	if o.EnsureDockerRegistry {
-		username, password := registry.Harbor.Login.ResolveEnv(o.DockerRegistryUsername, o.DockerRegistryPassword)
-		if err := kubeClient.EnsureDockerRegistrySecret(ctx, o.Namespace, username, password); err != nil {
-			return err
-		}
-	}
-
-	if o.EnsureDockerHub {
-		username, password := registry.DockerHubLogin.ResolveEnv(o.DockerHubUsername, o.DockerHubPassword)
-		if err := kubeClient.EnsureDockerHubSecret(ctx, o.Namespace, username, password); err != nil {
-			return err
-		}
-	}
-
-	if o.ExternalSecretsEnabled {
-		if err := kube.ApplyExternalSecretsAndCerts(ctx, o.Kubeconfig, o.KubeContext, o.Platform, o.RepoRoot, o.ChartPath, o.Namespace, o.ExternalSecretsStore, o.CredentialsManifest); err != nil {
-			return err
-		}
-	}
-
-	if o.ApplyIntegrationCreds {
-		if err := applyIntegrationTestCredentials(ctx, kubeClient, o.Namespace); err != nil {
-			return err
-		}
-	}
-
-	if o.VaultSecretPath != "" {
-		data, err := os.ReadFile(o.VaultSecretPath)
-		if err != nil {
-			return fmt.Errorf("failed to read vault secret file: %w", err)
-		}
-		if err := kubeClient.ApplyManifest(ctx, o.Namespace, data); err != nil {
-			return fmt.Errorf("failed to apply vault secret: %w", err)
-		}
+	if err := applyNamespaceSecrets(ctx, kubeClient, o); err != nil {
+		return err
 	}
 
 	// Run pre-install hooks (e.g., OIDC credential secret creation).
@@ -146,4 +113,50 @@ func Deploy(ctx context.Context, o types.Options) error {
 	}
 
 	return upgradeInstall(ctx, o)
+}
+
+func applyNamespaceSecrets(ctx context.Context, kubeClient *kube.Client, o types.Options) error {
+	if o.EnsureDockerRegistry {
+		username, password := registry.Harbor.Login.ResolveEnv(o.DockerRegistryUsername, o.DockerRegistryPassword)
+		if err := kubeClient.EnsureDockerRegistrySecret(ctx, o.Namespace, username, password); err != nil {
+			return err
+		}
+	}
+
+	if o.EnsureDockerHub {
+		username, password := registry.DockerHubLogin.ResolveEnv(o.DockerHubUsername, o.DockerHubPassword)
+		if err := kubeClient.EnsureDockerHubSecret(ctx, o.Namespace, username, password); err != nil {
+			return err
+		}
+	}
+
+	if o.ExternalSecretsEnabled {
+		if err := kube.ApplyExternalSecretsAndCerts(ctx, o.Kubeconfig, o.KubeContext, o.Platform, o.RepoRoot, o.ChartPath, o.Namespace, o.ExternalSecretsStore, o.CredentialsManifest); err != nil {
+			return err
+		}
+	}
+
+	if o.ApplyIntegrationCreds {
+		if err := applyIntegrationTestCredentials(ctx, kubeClient, o.Namespace); err != nil {
+			return err
+		}
+	}
+
+	if o.IntegrationCredentialsFile != "" {
+		if err := applyIntegrationCredentialsFile(ctx, kubeClient, o.Namespace, o.IntegrationCredentialsFile); err != nil {
+			return err
+		}
+	}
+
+	if o.VaultSecretPath != "" {
+		data, err := os.ReadFile(o.VaultSecretPath)
+		if err != nil {
+			return fmt.Errorf("failed to read vault secret file: %w", err)
+		}
+		if err := kubeClient.ApplyManifest(ctx, o.Namespace, data); err != nil {
+			return fmt.Errorf("failed to apply vault secret: %w", err)
+		}
+	}
+
+	return nil
 }

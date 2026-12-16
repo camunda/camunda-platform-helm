@@ -1,0 +1,268 @@
+// Copyright 2026 Camunda Services GmbH
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package deploy
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+
+	contract "scripts/camunda-core/pkg/credentials"
+	"scripts/camunda-core/pkg/kube"
+	"scripts/deploy-camunda/config"
+	"scripts/deploy-camunda/pkg/deployer"
+
+	"gopkg.in/yaml.v3"
+)
+
+// integrationCredentialsProbe is the read-only cluster access the
+// integration-test-credentials preflight needs.
+type integrationCredentialsProbe interface {
+	HasCRD(ctx context.Context, group, kind string) (bool, error)
+	GetSecretData(ctx context.Context, namespace, secretName string) (map[string]string, error)
+}
+
+var newIntegrationCredentialsProbe = func(kubeContext string) (integrationCredentialsProbe, error) {
+	return kube.NewClient("", kubeContext)
+}
+
+// IntegrationCredentialsKeys returns the sorted keys of the
+// integration-test-credentials Secret referenced by the effective values:
+// the values files merged in order the way Helm merges them (maps deep,
+// everything else replaced, null deletes), then the key=value --set pairs.
+// References are read through secretKeyRef name/key or an existingSecret
+// (string or {name: ...}) with existingSecretKey, passwordSecretKey or a
+// secretKeys map. Blocks with enabled: false are skipped.
+func IntegrationCredentialsKeys(valuesFiles []string, sets []string) ([]string, error) {
+	merged := map[string]any{}
+	for _, f := range valuesFiles {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, fmt.Errorf("read values file %s: %w", f, err)
+		}
+		dec := yaml.NewDecoder(strings.NewReader(string(data)))
+		for {
+			var doc map[string]any
+			if err := dec.Decode(&doc); err != nil {
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				return nil, fmt.Errorf("parse values file %s: %w", f, err)
+			}
+			mergeHelmValues(merged, doc)
+		}
+	}
+	for _, pair := range sets {
+		applyHelmSet(merged, pair)
+	}
+	seen := map[string]struct{}{}
+	collectCredentialKeys(merged, seen)
+	keys := make([]string, 0, len(seen))
+	for k := range seen {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys, nil
+}
+
+func mergeHelmValues(dst, src map[string]any) {
+	for k, v := range src {
+		if v == nil {
+			delete(dst, k)
+			continue
+		}
+		srcMap, srcIsMap := v.(map[string]any)
+		dstMap, dstIsMap := dst[k].(map[string]any)
+		if srcIsMap && dstIsMap {
+			mergeHelmValues(dstMap, srcMap)
+			continue
+		}
+		dst[k] = v
+	}
+}
+
+func applyHelmSet(values map[string]any, pair string) {
+	path, raw, ok := strings.Cut(pair, "=")
+	if !ok || path == "" {
+		return
+	}
+	parts := strings.Split(path, ".")
+	node := values
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := node[p].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			node[p] = next
+		}
+		node = next
+	}
+	last := parts[len(parts)-1]
+	switch raw {
+	case "null":
+		delete(node, last)
+	case "true":
+		node[last] = true
+	case "false":
+		node[last] = false
+	default:
+		node[last] = raw
+	}
+}
+
+// helmSetArgs returns the key=value pairs deploy-camunda passes to Helm as
+// --set or --set-string, from the extra Helm sets and the extra Helm args.
+func helmSetArgs(flags *config.RuntimeFlags) []string {
+	keys := make([]string, 0, len(flags.Deployment.ExtraHelmSets))
+	for k := range flags.Deployment.ExtraHelmSets {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	sets := make([]string, 0, len(keys))
+	for _, k := range keys {
+		sets = append(sets, k+"="+flags.Deployment.ExtraHelmSets[k])
+	}
+	args := flags.Deployment.ExtraHelmArgs
+	for i := 0; i < len(args); i++ {
+		var value string
+		switch {
+		case (args[i] == "--set" || args[i] == "--set-string") && i+1 < len(args):
+			i++
+			value = args[i]
+		case strings.HasPrefix(args[i], "--set="):
+			value = strings.TrimPrefix(args[i], "--set=")
+		case strings.HasPrefix(args[i], "--set-string="):
+			value = strings.TrimPrefix(args[i], "--set-string=")
+		default:
+			continue
+		}
+		sets = append(sets, strings.Split(value, ",")...)
+	}
+	return sets
+}
+
+func collectCredentialKeys(node any, seen map[string]struct{}) {
+	switch n := node.(type) {
+	case map[string]any:
+		if enabled, ok := n["enabled"].(bool); ok && !enabled {
+			return
+		}
+		collectMapCredentialKeys(n, seen)
+		for _, v := range n {
+			collectCredentialKeys(v, seen)
+		}
+	case []any:
+		for _, v := range n {
+			collectCredentialKeys(v, seen)
+		}
+	}
+}
+
+func collectMapCredentialKeys(n map[string]any, seen map[string]struct{}) {
+	if referencesCredentialsSecret(n["existingSecret"]) {
+		addStringKey(n["existingSecretKey"], seen)
+		addStringKey(n["passwordSecretKey"], seen)
+		if m, ok := n["secretKeys"].(map[string]any); ok {
+			for _, v := range m {
+				addStringKey(v, seen)
+			}
+		}
+	}
+	if s, _ := n["name"].(string); s == contract.SecretName {
+		addStringKey(n["key"], seen)
+	}
+}
+
+func addStringKey(v any, seen map[string]struct{}) {
+	if k, _ := v.(string); k != "" {
+		seen[k] = struct{}{}
+	}
+}
+
+func referencesCredentialsSecret(v any) bool {
+	if m, ok := v.(map[string]any); ok {
+		v = m["name"]
+	}
+	s, _ := v.(string)
+	return s == contract.SecretName
+}
+
+// checkIntegrationCredentials fails before Helm runs when the values chain
+// references integration-test-credentials and nothing will provide it: ESO is
+// absent or disabled, the Secret does not exist in the namespace, and no
+// --integration-test-credentials-file is set. With ESO installed and
+// --external-secrets enabled it returns nil without reading any Secret.
+func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags, namespace string, valuesFiles []string) error {
+	if flags.SkipPreflight || flags.Deployment.RenderTemplates {
+		return nil
+	}
+	keys, err := IntegrationCredentialsKeys(valuesFiles, helmSetArgs(flags))
+	if err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+
+	if file := flags.Secrets.IntegrationCredentialsFile; file != "" {
+		data, err := deployer.ReadCredentialsEnvFile(file)
+		if err != nil {
+			return err
+		}
+		missing := contract.MissingKeys(data, keys)
+		if len(missing) > 0 {
+			return fmt.Errorf("preflight failed before helm: --integration-test-credentials-file %s lacks %d key(s) the values chain reads from Secret %q: %s",
+				file, len(missing), contract.SecretName, strings.Join(missing, ", "))
+		}
+		return nil
+	}
+
+	probe, err := newIntegrationCredentialsProbe(flags.Test.KubeContext)
+	if err != nil {
+		return fmt.Errorf("preflight: cannot reach cluster to check Secret %q: %w", contract.SecretName, err)
+	}
+
+	esoPresent, err := probe.HasCRD(ctx, "external-secrets.io", "ExternalSecret")
+	if err != nil {
+		return fmt.Errorf("preflight: cannot check for the External Secrets Operator: %w", err)
+	}
+	if esoPresent && flags.Secrets.ExternalSecrets {
+		return nil
+	}
+
+	if !flags.Deployment.DeleteNamespaceFirst {
+		data, err := probe.GetSecretData(ctx, namespace, contract.SecretName)
+		if err != nil {
+			return fmt.Errorf("preflight: cannot read Secret %q in namespace %q: %w", contract.SecretName, namespace, err)
+		}
+		if data != nil {
+			return nil
+		}
+	}
+
+	reason := "the External Secrets Operator is not installed (no ExternalSecret CRD)"
+	if esoPresent {
+		reason = "--external-secrets=false"
+	}
+	return fmt.Errorf("preflight failed before helm: Secret %q does not exist in namespace %q and nothing will create it (%s).\n"+
+		"The values chain reads these %d key(s) from it: %s\n"+
+		"Create it first (kubectl -n %s create secret generic %s --from-env-file=<file>), "+
+		"or pass --integration-test-credentials-file <file> with one KEY=value line per key, or --skip-preflight",
+		contract.SecretName, namespace, reason, len(keys), strings.Join(keys, ", "),
+		namespace, contract.SecretName)
+}
