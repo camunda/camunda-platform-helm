@@ -162,25 +162,7 @@ func collectCredentialKeys(node any, seen map[string]struct{}) {
 		if enabled, ok := n["enabled"].(bool); ok && !enabled {
 			return
 		}
-		if referencesCredentialsSecret(n["existingSecret"]) {
-			for _, field := range []string{"existingSecretKey", "passwordSecretKey"} {
-				if k, _ := n[field].(string); k != "" {
-					seen[k] = struct{}{}
-				}
-			}
-			if m, ok := n["secretKeys"].(map[string]any); ok {
-				for _, v := range m {
-					if k, _ := v.(string); k != "" {
-						seen[k] = struct{}{}
-					}
-				}
-			}
-		}
-		if s, _ := n["name"].(string); s == contract.SecretName {
-			if k, _ := n["key"].(string); k != "" {
-				seen[k] = struct{}{}
-			}
-		}
+		collectMapCredentialKeys(n, seen)
 		for _, v := range n {
 			collectCredentialKeys(v, seen)
 		}
@@ -188,6 +170,27 @@ func collectCredentialKeys(node any, seen map[string]struct{}) {
 		for _, v := range n {
 			collectCredentialKeys(v, seen)
 		}
+	}
+}
+
+func collectMapCredentialKeys(n map[string]any, seen map[string]struct{}) {
+	if referencesCredentialsSecret(n["existingSecret"]) {
+		addStringKey(n["existingSecretKey"], seen)
+		addStringKey(n["passwordSecretKey"], seen)
+		if m, ok := n["secretKeys"].(map[string]any); ok {
+			for _, v := range m {
+				addStringKey(v, seen)
+			}
+		}
+	}
+	if s, _ := n["name"].(string); s == contract.SecretName {
+		addStringKey(n["key"], seen)
+	}
+}
+
+func addStringKey(v any, seen map[string]struct{}) {
+	if k, _ := v.(string); k != "" {
+		seen[k] = struct{}{}
 	}
 }
 
