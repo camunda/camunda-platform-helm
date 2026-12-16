@@ -4055,7 +4055,7 @@
                         "tag": {
                             "type": "string",
                             "description": "defines which image tag to use",
-                            "default": "8.10.11"
+                            "default": "8.10.12"
                         },
                         "digest": {
                             "type": "string",
