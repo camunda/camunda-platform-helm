@@ -31,7 +31,7 @@ const (
 	OutputJSON = "json"
 )
 
-// Result is the versioned JSON envelope shared by commands that support --format json.
+// Result is the versioned JSON envelope written by doctor --format json.
 type Result struct {
 	APIVersion string         `json:"apiVersion"`
 	Kind       string         `json:"kind"`
