@@ -44,7 +44,8 @@ var newIntegrationCredentialsProbe = func(kubeContext string) (integrationCreden
 
 // IntegrationCredentialsKeys returns the sorted keys of the
 // integration-test-credentials Secret referenced by the given values files,
-// through either existingSecret/existingSecretKey or secretKeyRef name/key.
+// through existingSecret (a name, or a map with name) with existingSecretKey,
+// passwordSecretKey or secretKeys, or through secretKeyRef name/key.
 func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
 	seen := map[string]struct{}{}
 	for _, f := range valuesFiles {
@@ -75,9 +76,18 @@ func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
 func collectCredentialKeys(node any, seen map[string]struct{}) {
 	switch n := node.(type) {
 	case map[string]any:
-		if s, _ := n["existingSecret"].(string); s == contract.SecretName {
-			if k, _ := n["existingSecretKey"].(string); k != "" {
-				seen[k] = struct{}{}
+		if existingSecretName(n["existingSecret"]) == contract.SecretName {
+			for _, field := range []string{"existingSecretKey", "passwordSecretKey"} {
+				if k, _ := n[field].(string); k != "" {
+					seen[k] = struct{}{}
+				}
+			}
+			if sk, ok := n["secretKeys"].(map[string]any); ok {
+				for _, v := range sk {
+					if k, _ := v.(string); k != "" {
+						seen[k] = struct{}{}
+					}
+				}
 			}
 		}
 		if s, _ := n["name"].(string); s == contract.SecretName {
@@ -93,6 +103,17 @@ func collectCredentialKeys(node any, seen map[string]struct{}) {
 			collectCredentialKeys(v, seen)
 		}
 	}
+}
+
+func existingSecretName(v any) string {
+	switch s := v.(type) {
+	case string:
+		return s
+	case map[string]any:
+		name, _ := s["name"].(string)
+		return name
+	}
+	return ""
 }
 
 // checkIntegrationCredentials fails before Helm runs when the values chain
