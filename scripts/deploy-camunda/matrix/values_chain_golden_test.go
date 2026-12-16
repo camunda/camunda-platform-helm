@@ -131,7 +131,7 @@ func recordEntryValuesChains(t *testing.T, repoRoot string, entry Entry, dummies
 	}
 	scenarioCtx := goldenScenarioContext(entry.Scenario, namespace)
 	if !versionmatrix.IsTwoStepUpgradeFlow(entry.Flow) {
-		return []valuesChainRecord{recordValuesChain(t, key, repoRoot, flags, scenarioCtx, dummies)}
+		return []valuesChainRecord{recordValuesChain(t, key, flags, valuesChainInputs{repoRoot, scenarioCtx, dummies})}
 	}
 	step1Flags, _, err := buildStep1Flags(entry, flags, opts, valuesChainGoldenUpgradeFrom)
 	if err != nil {
@@ -139,8 +139,8 @@ func recordEntryValuesChains(t *testing.T, repoRoot string, entry Entry, dummies
 	}
 	step2Flags := buildStep2Flags(flags)
 	return []valuesChainRecord{
-		recordValuesChain(t, key+"/step-1", repoRoot, &step1Flags, scenarioCtx, dummies),
-		recordValuesChain(t, key+"/step-2", repoRoot, &step2Flags, scenarioCtx, dummies),
+		recordValuesChain(t, key+"/step-1", &step1Flags, valuesChainInputs{repoRoot, scenarioCtx, dummies}),
+		recordValuesChain(t, key+"/step-2", &step2Flags, valuesChainInputs{repoRoot, scenarioCtx, dummies}),
 	}
 }
 
@@ -164,7 +164,7 @@ func recordTopologyValuesChains(t *testing.T, key string, entry Entry, opts RunO
 		}
 		run.removers = append(run.removers, remove)
 		scenarioCtx := *run.contexts[i]
-		records = append(records, recordValuesChain(t, releaseKey, opts.RepoRoot, release.flags, &scenarioCtx, dummies))
+		records = append(records, recordValuesChain(t, releaseKey, release.flags, valuesChainInputs{opts.RepoRoot, &scenarioCtx, dummies}))
 	}
 	return records
 }
@@ -182,8 +182,15 @@ func goldenScenarioContext(scenario, namespace string) *deploy.ScenarioContext {
 	}
 }
 
-func recordValuesChain(t *testing.T, key, repoRoot string, flags *config.RuntimeFlags, scenarioCtx *deploy.ScenarioContext, dummies map[string]string) valuesChainRecord {
+type valuesChainInputs struct {
+	repoRoot    string
+	scenarioCtx *deploy.ScenarioContext
+	dummies     map[string]string
+}
+
+func recordValuesChain(t *testing.T, key string, flags *config.RuntimeFlags, in valuesChainInputs) valuesChainRecord {
 	t.Helper()
+	repoRoot, scenarioCtx, dummies := in.repoRoot, in.scenarioCtx, in.dummies
 	flags.SkipPreflight = true
 	flags.Secrets.AutoGenerateSecrets = false
 	flags.Secrets.VaultSecretMapping = ""
