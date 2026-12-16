@@ -87,6 +87,19 @@ func TestDoctorJSONStdoutIsOnlyEnvelopeWithDotEnv(t *testing.T) {
 	assert.Contains(t, stderr, "Loaded .env file")
 }
 
+func TestDoctorJSONFailingPreflightReturnsError(t *testing.T) {
+	for _, name := range []string{"HARBOR_USERNAME", "HARBOR_PASSWORD", "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD", "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD", "NEXUS_USERNAME", "NEXUS_PASSWORD"} {
+		t.Setenv(name, "")
+	}
+	stdout, _, err := runDoctorCapturingStdio(t, nil, "--format", "json", "--skip-kube-check", "--ensure-docker-registry")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "preflight failed")
+
+	res := decodeDoctorEnvelope(t, stdout)
+	assert.Equal(t, format.StatusFail, res.Status)
+	assert.NotEmpty(t, res.Errors)
+}
+
 func TestDoctorJSONSetupErrorsWriteEnvelope(t *testing.T) {
 	cases := []struct {
 		name  string
