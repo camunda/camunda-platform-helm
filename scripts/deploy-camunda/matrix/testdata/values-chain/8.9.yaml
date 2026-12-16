@@ -12,9 +12,23 @@
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
   mergedValuesSha256: d5fb0d804bada0bffa58af5ba7665139e31b261a521fbfb83f1fc3e512b97d09
-- entry: eske/elasticsearch/upgrade-minor/gke
+- entry: eske/elasticsearch/upgrade-minor/gke/step-1
   layers:
     - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: 1792069b5ca256473e938ee51108ad4db435d2089a03f8159decc0b2ba8f3715
+  mergedValuesSha256: f5c70353bb23edf24d91f874cd7cb6bf0781c20e98139aa7998aaa3086af0643
+- entry: eske/elasticsearch/upgrade-minor/gke/step-2
+  layers:
+    - values/base.yaml
+    - values/base-upgrade.yaml
     - values/identity/keycloak.yaml
     - values/persistence/elasticsearch.yaml
     - values/platform/gke.yaml
@@ -25,7 +39,7 @@
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
-  mergedValuesSha256: df6e77b2e1dfee88b32a9a6439b3f77c18c949d9138a402b2eab917bb61044ad
+  mergedValuesSha256: c1d31e60f119c8fbee641d3f04e37018e93508daf55d9557f8168e1e887e39b3
 - entry: estls/orchestration-tls/install/gke
   layers:
     - values/base.yaml
@@ -84,9 +98,20 @@
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: e49365e955dcbb8a4f0ee8464c3edab25221668fd7f7435ddddf1d81c382ce0b
   mergedValuesSha256: 4544cf99a73b6320c84d1c62ffc7d1ebe77946cb4dd59a6c4802e748ad3f1ab8
-- entry: esoi/oidc/upgrade-minor/gke
+- entry: esoi/oidc/upgrade-minor/gke/step-1
   layers:
     - values/base.yaml
+    - values/identity/oidc.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+  chain:
+    - $TMP/merged-scenario-values.yaml
+  mergedValuesSha256: 2925420e2ee8c1881d80bd321497498f9d1de12fa7dd2a78596f56292c056419
+- entry: esoi/oidc/upgrade-minor/gke/step-2
+  layers:
+    - values/base.yaml
+    - values/base-upgrade.yaml
     - values/identity/oidc.yaml
     - values/persistence/elasticsearch.yaml
     - values/platform/gke.yaml
@@ -98,9 +123,24 @@
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: e49365e955dcbb8a4f0ee8464c3edab25221668fd7f7435ddddf1d81c382ce0b
   mergedValuesSha256: 8a7591ad619f5b81665073a3f701aeaf40a589dee42faafc4f36ac20584b2b6c
-- entry: kemt/keycloak-mt/upgrade-minor/gke
+- entry: kemt/keycloak-mt/upgrade-minor/gke/step-1
   layers:
     - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/multitenancy.yaml
+  chain:
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: 1792069b5ca256473e938ee51108ad4db435d2089a03f8159decc0b2ba8f3715
+  mergedValuesSha256: 7b5c9829dcc789c3b28a30aae3f1c3ccfdcbaf1ed72e25ef9bf391ac148e3ba0
+- entry: kemt/keycloak-mt/upgrade-minor/gke/step-2
+  layers:
+    - values/base.yaml
+    - values/base-upgrade.yaml
     - values/identity/keycloak.yaml
     - values/persistence/elasticsearch.yaml
     - values/platform/gke.yaml
@@ -112,10 +152,25 @@
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
-  mergedValuesSha256: ebf0f1bea32a282b00d0da7972f818327a973d8f70da835000ae4739ecd9d930
-- entry: kerba/keycloak-rba/upgrade-minor/gke
+  mergedValuesSha256: ea8d1c176af453717fb7ceeef905b009a6cf71d88a7a82079e3c55a4851aff21
+- entry: kerba/keycloak-rba/upgrade-minor/gke/step-1
   layers:
     - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/rba.yaml
+  chain:
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: 1792069b5ca256473e938ee51108ad4db435d2089a03f8159decc0b2ba8f3715
+  mergedValuesSha256: 8f723413099603a2dfedc3984cc082f33e279c18974defb14a157b1b9baa4378
+- entry: kerba/keycloak-rba/upgrade-minor/gke/step-2
+  layers:
+    - values/base.yaml
+    - values/base-upgrade.yaml
     - values/identity/keycloak.yaml
     - values/persistence/elasticsearch.yaml
     - values/platform/gke.yaml
@@ -127,7 +182,7 @@
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
-  mergedValuesSha256: 089cbd3758a21a97bef4dfd60131e5f0398c1f921b51daaaaa85d00ee4dd47a6
+  mergedValuesSha256: c12cc18a78383794eb6e3d178330c276a51d1e61c3c9ddfcfb753c692a4db60c
 - entry: esot/elasticsearch-self-signed-os-trust/install/gke
   layers:
     - values/base.yaml
@@ -231,9 +286,24 @@
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
   mergedValuesSha256: c55378588ae8369801c5c2dab9ffee7a8f8415f097f01a156dfdb4935e9d2a2a
-- entry: cprst/component-persistence/upgrade-minor/gke
+- entry: cprst/component-persistence/upgrade-minor/gke/step-1
   layers:
     - values/base.yaml
+    - values/identity/keycloak.yaml
+    - values/persistence/elasticsearch.yaml
+    - values/platform/gke.yaml
+    - ../infra/values-infra-distroci.yaml
+    - values/features/persistence.yaml
+  chain:
+    - $TMP/merged-scenario-values.yaml
+    - $TMP/values-resolved-images.yaml
+  resolvedImages: $TMP/values-resolved-images.yaml
+  resolvedImagesSha256: 1792069b5ca256473e938ee51108ad4db435d2089a03f8159decc0b2ba8f3715
+  mergedValuesSha256: db28949c164b0d15f96e04a351ec63dd80882d6403624275289f9518bbc5052a
+- entry: cprst/component-persistence/upgrade-minor/gke/step-2
+  layers:
+    - values/base.yaml
+    - values/base-upgrade.yaml
     - values/identity/keycloak.yaml
     - values/persistence/elasticsearch.yaml
     - values/platform/gke.yaml
@@ -245,7 +315,7 @@
     - $TMP/values-resolved-images.yaml
   resolvedImages: $TMP/values-resolved-images.yaml
   resolvedImagesSha256: ddce40351b355d5642b20a5e38f7a9a66e9a777df9d7f6ae5b9445cc5383408a
-  mergedValuesSha256: 2ba954e370dbecfeed9590597e98dc8ba78c7a33eb3440ddbc48f0abeaf59c25
+  mergedValuesSha256: d1e271a7ec5eb725aecf7f7174d0867d52041ada2a1cbedee89f32464d6ac8eb
 - entry: lgexp/legacy-exporter-args/install/gke
   layers:
     - values/base.yaml
