@@ -542,6 +542,9 @@
       - slot: platform
         oneOf:
           - eks
+      - slot: flow
+        oneOf:
+          - install
     providers:
       infra.eks: preemptible
 - apiVersion: deploy-camunda/v1
@@ -2075,6 +2078,9 @@
       - slot: platform
         oneOf:
           - eks
+      - slot: flow
+        oneOf:
+          - install
     providers:
       infra.eks: preemptible
 - apiVersion: deploy-camunda/v1
@@ -3085,7 +3091,8 @@
           - eks
       - slot: flow
         oneOf:
-          - install,upgrade-patch
+          - install
+          - upgrade-patch
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -3204,7 +3211,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-patch
+          - install
+          - upgrade-patch
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -3250,7 +3258,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-patch
+          - install
+          - upgrade-patch
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -3274,7 +3283,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-patch
+          - install
+          - upgrade-patch
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -3654,7 +3664,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-minor
+          - install
+          - upgrade-minor
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -3868,6 +3879,9 @@
       - slot: platform
         oneOf:
           - eks
+      - slot: flow
+        oneOf:
+          - install
     providers:
       infra.eks: preemptible
 - apiVersion: deploy-camunda/v1
@@ -4535,7 +4549,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-minor
+          - install
+          - upgrade-minor
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -4651,7 +4666,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-minor
+          - install
+          - upgrade-minor
     providers:
       infra.eks: preemptible
       infra.gke: distroci
@@ -4866,6 +4882,9 @@
       - slot: platform
         oneOf:
           - eks
+      - slot: flow
+        oneOf:
+          - install
     providers:
       infra.eks: preemptible
 - apiVersion: deploy-camunda/v1
@@ -4935,7 +4954,8 @@
           - gke
       - slot: flow
         oneOf:
-          - install,upgrade-minor
+          - install
+          - upgrade-minor
     providers:
       infra.gke: distroci
 - apiVersion: deploy-camunda/v1
@@ -5579,7 +5599,8 @@
           - eks
       - slot: flow
         oneOf:
-          - install,modular-upgrade-minor
+          - install
+          - modular-upgrade-minor
     providers:
       infra.eks: preemptible
       infra.gke: qa-workloads
