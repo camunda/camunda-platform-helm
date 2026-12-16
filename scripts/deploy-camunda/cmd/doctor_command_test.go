@@ -94,6 +94,9 @@ func TestDoctorJSONFailingPreflightReturnsError(t *testing.T) {
 	stdout, _, err := runDoctorCapturingStdio(t, nil, "--format", "json", "--skip-kube-check", "--ensure-docker-registry")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "preflight failed")
+	assert.Contains(t, err.Error(), "errors[].remediation")
+	assert.NotContains(t, err.Error(), "✗")
+	assert.NotContains(t, err.Error(), "doctor --fix")
 
 	res := decodeDoctorEnvelope(t, stdout)
 	assert.Equal(t, format.StatusFail, res.Status)
