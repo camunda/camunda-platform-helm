@@ -137,3 +137,51 @@ func TestRequiresFlowSlot(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadBuiltinVersionCollapsesMultiFlowRows(t *testing.T) {
+	root := t.TempDir()
+	chartDir := filepath.Join(root, "charts", "camunda-platform-99.99")
+	regDir := filepath.Join(chartDir, "test", matrix.RegistryDirName)
+	require.NoError(t, os.MkdirAll(filepath.Join(regDir, "scenarios"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, ".github", "config"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".github", "config", "permitted-flows.yaml"), []byte("defaults:\n  flows: []\nrules: []\n"), 0o644))
+	write := func(rel, body string) {
+		require.NoError(t, os.WriteFile(filepath.Join(regDir, rel), []byte(body), 0o644))
+	}
+	write("manifest.yaml", `integration:
+  vars:
+    tasksBaseDir: x
+    valuesBaseDir: x
+    chartsBaseDir: x
+  scenarios:
+    - {id: multi, shortname: mlt, tier: 1, enabled: true}
+    - {id: noflow, shortname: nof, tier: 2, enabled: true}
+    - {id: single, shortname: sgl, tier: 1, enabled: false}
+`)
+	write("scenarios/multi.yaml", `name: multi
+flows: [install, "upgrade-patch, upgrade-minor"]
+platforms: [gke]
+`)
+	write("scenarios/noflow.yaml", "name: noflow\nplatforms: [gke]\n")
+	write("scenarios/single.yaml", "name: single\nflows: [upgrade-minor]\nplatforms: [eks]\n")
+
+	recipes, err := LoadBuiltinVersion(chartDir, "99.99", "charts/camunda-platform-99.99")
+	require.NoError(t, err)
+	require.Len(t, recipes, 3)
+
+	flows := map[string][]string{}
+	for _, r := range recipes {
+		for _, c := range r.Spec.Requires {
+			if c.Slot == "flow" {
+				flows[r.Metadata.Name] = c.OneOf
+			}
+		}
+	}
+	assert.Equal(t, []string{"multi", "noflow", "single"}, []string{recipes[0].Metadata.Name, recipes[1].Metadata.Name, recipes[2].Metadata.Name})
+	assert.Equal(t, map[string][]string{
+		"multi":  {"install", "upgrade-patch", "upgrade-minor"},
+		"noflow": {"install"},
+		"single": {"upgrade-minor"},
+	}, flows)
+	assert.Contains(t, recipes[2].Metadata.Description, "shortname sgl, tier 1, enabled false")
+}
