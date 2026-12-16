@@ -167,3 +167,48 @@ func TestClusterPrereqsCIRunUnchanged(t *testing.T) {
 		require.True(t, strings.HasPrefix(c.Name, clusterCheckPrefix))
 	}
 }
+
+func TestPreflightWiresServiceMonitorCheck(t *testing.T) {
+	const sm = clusterCheckPrefix + "CRD ServiceMonitor"
+	extra := writeTempYAML(t, t.TempDir(), "sm.yaml", "prometheusServiceMonitor: {enabled: true}\n")
+	run := func(t *testing.T, opts PreflightOptions, mutate func(*config.RuntimeFlags)) *Report {
+		t.Helper()
+		flags := &config.RuntimeFlags{}
+		flags.Test.KubeContext = "test-ctx"
+		flags.Deployment.ExtraValues = []string{extra}
+		if mutate != nil {
+			mutate(flags)
+		}
+		opts.SkipKubeReachability = true
+		opts.SkipImageManifests = true
+		return Preflight(context.Background(), flags, opts)
+	}
+
+	t.Run("missing CRD fails the report", func(t *testing.T) {
+		useClusterProbe(t, fakeClusterProbe{}, nil)
+		r := run(t, PreflightOptions{}, nil)
+		require.Equal(t, StatusFail, checkByName(t, r.Checks, sm).Status)
+		require.False(t, r.OK())
+	})
+
+	t.Run("present CRD passes", func(t *testing.T) {
+		useClusterProbe(t, fakeClusterProbe{crds: allCRDs}, nil)
+		r := run(t, PreflightOptions{}, nil)
+		require.Equal(t, StatusOK, checkByName(t, r.Checks, sm).Status)
+		require.True(t, r.OK())
+	})
+
+	t.Run("--set disables the check", func(t *testing.T) {
+		useClusterProbe(t, nil, errors.New("must not be called"))
+		r := run(t, PreflightOptions{}, func(f *config.RuntimeFlags) {
+			f.Deployment.ExtraHelmSets = map[string]string{"prometheusServiceMonitor.enabled": "false"}
+		})
+		require.True(t, r.OK())
+	})
+
+	t.Run("SkipClusterPrereqs and render-only skip the cluster", func(t *testing.T) {
+		useClusterProbe(t, nil, errors.New("must not be called"))
+		require.True(t, run(t, PreflightOptions{SkipClusterPrereqs: true}, nil).OK())
+		require.True(t, run(t, PreflightOptions{}, func(f *config.RuntimeFlags) { f.Deployment.RenderTemplates = true }).OK())
+	})
+}

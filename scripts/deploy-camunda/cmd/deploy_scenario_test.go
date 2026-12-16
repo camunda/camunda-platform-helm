@@ -94,6 +94,40 @@ func TestDeployScenarioUnknownNameFailsBeforePrepareDeploy(t *testing.T) {
 	assert.True(t, os.IsNotExist(statErr), "nothing may be written before the lookup fails")
 }
 
+func runDeployScenario(t *testing.T, args ...string) error {
+	t.Helper()
+	resetRootState(t)
+	repoRoot := repoRootForTest(t)
+	t.Setenv("KUBECONFIG", filepath.Join(t.TempDir(), "absent"))
+	t.Chdir(t.TempDir())
+	root := NewRootCommand()
+	root.AddCommand(newDeployCommand(root))
+	root.SetArgs(append([]string{"deploy", "scenario"}, append(args, "--repo-root", repoRoot)...))
+	return root.Execute()
+}
+
+func TestDeployScenarioRefusesKeycloakOriginal(t *testing.T) {
+	err := runDeployScenario(t, "8.11/keycloak-original-install-tier1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "legacy alias")
+	assert.Contains(t, err.Error(), "deploy-camunda matrix run")
+	assert.Nil(t, flags.ChangedFlags, "prepareDeploy must not have run")
+}
+
+func TestDeployScenarioRejectsRecipeOwnedFlags(t *testing.T) {
+	for _, tc := range []struct{ flag, value string }{
+		{"scenario", "elasticsearch"},
+		{"chart-path", "charts/camunda-platform-8.11"},
+	} {
+		t.Run("--"+tc.flag, func(t *testing.T) {
+			err := runDeployScenario(t, "8.11/elasticsearch", "--"+tc.flag, tc.value)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "--"+tc.flag+" is set by the recipe and cannot be combined with 'deploy scenario'")
+			assert.Nil(t, flags.ChangedFlags, "prepareDeploy must not have run")
+		})
+	}
+}
+
 const fakeHelm = `#!/bin/sh
 prev=""
 i=0
