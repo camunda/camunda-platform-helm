@@ -900,9 +900,8 @@ Two commands cover most first-pass debugging:
   missing vars and writes them to `.env`. Exits non-zero on any ✗.
   `--format json` (default `text`) prints one `deploy-camunda/v1`
   `Result` envelope instead: every check in `outputs.checks`, unset
-  variable names in `outputs.missingEnv`, each ✗ in `errors`, and
-  `slots: []`. Values of secrets are never included. Not combinable
-  with `--fix`.
+  variable names in `outputs.missingEnv`, and each ✗ in `errors`.
+  Values of secrets are never included. Not combinable with `--fix`.
 - `deploy-camunda config env --show-origin` — effective env table
   with source per key; secrets masked unless `--unmask`.
 
