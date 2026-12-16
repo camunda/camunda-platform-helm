@@ -103,7 +103,7 @@ on:
       VAULT_JWT_PATH:
         required: true
       VAULT_JWT_ROLE:
-        required: true
+        required: false
       VAULT_JWT_AUDIENCE:
         required: true
 
@@ -145,10 +145,10 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK_GH;
           exportEnv: false
 
       - name: Send Slack notification

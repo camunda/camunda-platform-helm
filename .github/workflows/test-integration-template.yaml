@@ -46,9 +46,12 @@ on:
         default: main
         type: string
       deployment-ttl:
-        description: Define a TTL for the lifespan of the deployment.
+        description: |
+          TTL for the deployment's namespace. Leave empty so a multi-leg e2e or
+          topology chain picks up the runner's E2E_CHAIN_MIN_TTL floor; a value
+          below that floor reaps the shared namespace mid-chain.
         required: false
-        default: 1h
+        default: ""
         type: string
       platforms:
         default: gke

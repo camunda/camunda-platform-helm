@@ -43,11 +43,11 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME | TEST_DOCKER_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_USERNAME | TEST_DOCKER_USERNAME;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD;
           exportEnv: false
       - name: Install common software tooling
         uses: camunda/infra-global-github-actions/common-tooling@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
@@ -62,7 +62,7 @@ jobs:
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential gawk make
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Docker Hub login
         env:
           TEST_DOCKER_USERNAME: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_USERNAME }}

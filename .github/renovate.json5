@@ -525,8 +525,8 @@
     {
       hostType: 'docker',
       matchHost: 'https://registry.camunda.cloud',
-      username: 'ci-distribution',
-      password: '{{ secrets.DISTRO_CAMUNDA_DOCKER_REGISTRY_PASSWORD }}',
+      authType: 'Basic',
+      token: '{{ secrets.INFRA_CAMUNDA_PUBLIC_HARBOR_TOKEN }}',
     },
   ],
 }

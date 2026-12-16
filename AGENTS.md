@@ -81,7 +81,7 @@ make helm.dry-run chartPath=charts/camunda-platform-8.10            # Dry-run in
 
 ## Toolchain
 
-Tool versions are pinned in `.tool-versions` (the ground truth — do not trust prose copies), managed via `asdf`. Install all: `make tools.asdf-install`.
+Tool versions are pinned in `.tool-versions` (the ground truth — do not trust prose copies), installed without asdf. Install all: `make tools.install`.
 
 ## Generated Artifacts
 

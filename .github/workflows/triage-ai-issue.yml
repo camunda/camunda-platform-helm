@@ -50,7 +50,7 @@ on:
       VAULT_JWT_PATH:
         required: true
       VAULT_JWT_ROLE:
-        required: true
+        required: false
       VAULT_JWT_AUDIENCE:
         required: true
 
@@ -80,7 +80,7 @@ jobs:
           repository: camunda/camunda-platform-helm
           ref: ${{ github.repository == 'camunda/camunda-platform-helm' && github.sha || 'main' }}
           persist-credentials: false
-      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+      - uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Import Vault secrets
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
         id: vault-secrets
@@ -88,13 +88,13 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci GLEAN_API_TOKEN;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK_GH;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/smx/ci/glean GLEAN_API_TOKEN;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK_GH;
           exportEnv: false
 
       - name: Generate GitHub token

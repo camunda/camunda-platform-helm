@@ -33,7 +33,7 @@ jobs:
       - name: CI Setup - Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: CI Setup - Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Import Vault secrets
         id: test-credentials-secret
         uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
@@ -41,13 +41,13 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_ID;
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_SECRET;
-            secret/data/products/distribution/ci ENTRA_APP_DIRECTORY_ID;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_ID;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
+            secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
           exportEnv: false
       - name: Sweep Entra login app registrations
         id: sweep
