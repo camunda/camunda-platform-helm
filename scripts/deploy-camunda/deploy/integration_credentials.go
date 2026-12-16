@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -47,30 +48,144 @@ var newIntegrationCredentialsProbe = func(kubeContext string) (integrationCreden
 // through existingSecret (a name, or a map with name) with existingSecretKey,
 // passwordSecretKey or secretKeys, or through secretKeyRef name/key.
 func IntegrationCredentialsKeys(valuesFiles []string) ([]string, error) {
+	values, err := effectiveValues("", valuesFiles, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return credentialKeys(values), nil
+}
+
+func credentialKeys(values map[string]any) []string {
 	seen := map[string]struct{}{}
-	for _, f := range valuesFiles {
+	collectCredentialKeys(values, seen)
+	keys := make([]string, 0, len(seen))
+	for k := range seen {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// effectiveValues coalesces values the way helm install does: the chart's
+// values.yaml, then each values file in order, then --set pairs. Maps merge
+// deeply, other values (arrays included) replace, and null removes a key.
+func effectiveValues(chartDir string, valuesFiles []string, setPairs map[string]string, extraArgs []string) (map[string]any, error) {
+	files := append([]string{}, valuesFiles...)
+	if chartDir != "" {
+		if _, err := os.Stat(filepath.Join(chartDir, "values.yaml")); err == nil {
+			files = append([]string{filepath.Join(chartDir, "values.yaml")}, files...)
+		}
+	}
+	argFiles, argSets := parseHelmValueArgs(extraArgs)
+	files = append(files, argFiles...)
+
+	values := map[string]any{}
+	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			return nil, fmt.Errorf("read values file %s: %w", f, err)
 		}
 		dec := yaml.NewDecoder(strings.NewReader(string(data)))
 		for {
-			var doc any
+			var doc map[string]any
 			if err := dec.Decode(&doc); err != nil {
 				if errors.Is(err, io.EOF) {
 					break
 				}
 				return nil, fmt.Errorf("parse values file %s: %w", f, err)
 			}
-			collectCredentialKeys(doc, seen)
+			coalesceValues(values, doc)
 		}
 	}
-	keys := make([]string, 0, len(seen))
-	for k := range seen {
-		keys = append(keys, k)
+
+	setKeys := make([]string, 0, len(setPairs))
+	for k := range setPairs {
+		setKeys = append(setKeys, k)
 	}
-	sort.Strings(keys)
-	return keys, nil
+	sort.Strings(setKeys)
+	for _, k := range setKeys {
+		applySetPair(values, k, setPairs[k])
+	}
+	for _, pair := range argSets {
+		k, v, _ := strings.Cut(pair, "=")
+		applySetPair(values, k, v)
+	}
+	return values, nil
+}
+
+func coalesceValues(dst, src map[string]any) {
+	for k, v := range src {
+		if v == nil {
+			delete(dst, k)
+			continue
+		}
+		srcMap, srcIsMap := v.(map[string]any)
+		dstMap, dstIsMap := dst[k].(map[string]any)
+		if srcIsMap && dstIsMap {
+			coalesceValues(dstMap, srcMap)
+			continue
+		}
+		dst[k] = v
+	}
+}
+
+// parseHelmValueArgs returns the -f/--values files and the --set/--set-string
+// pairs found in extra helm arguments, in order.
+func parseHelmValueArgs(args []string) (files, sets []string) {
+	for i := 0; i < len(args); i++ {
+		name, val, hasVal := strings.Cut(args[i], "=")
+		switch name {
+		case "-f", "--values", "--set", "--set-string":
+		default:
+			continue
+		}
+		if !hasVal {
+			if i+1 >= len(args) {
+				break
+			}
+			i++
+			val = args[i]
+		}
+		if name == "-f" || name == "--values" {
+			files = append(files, strings.Split(val, ",")...)
+			continue
+		}
+		for pair := range strings.SplitSeq(val, ",") {
+			if strings.Contains(pair, "=") {
+				sets = append(sets, pair)
+			}
+		}
+	}
+	return files, sets
+}
+
+// applySetPair applies a dotted --set key. Keys with list indexes are left
+// alone; the value is typed the way helm types null, true and false.
+func applySetPair(values map[string]any, key, raw string) {
+	if key == "" || strings.ContainsAny(key, "[]") {
+		return
+	}
+	parts := strings.Split(key, ".")
+	node := values
+	for _, p := range parts[:len(parts)-1] {
+		next, ok := node[p].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			node[p] = next
+		}
+		node = next
+	}
+	last := parts[len(parts)-1]
+	switch raw {
+	case "null":
+		delete(node, last)
+	case "true":
+		node[last] = true
+	case "false":
+		node[last] = false
+	default:
+		node[last] = raw
+	}
 }
 
 func collectCredentialKeys(node any, seen map[string]struct{}) {
@@ -125,10 +240,11 @@ func checkIntegrationCredentials(ctx context.Context, flags *config.RuntimeFlags
 	if flags.SkipPreflight || flags.Deployment.RenderTemplates {
 		return nil
 	}
-	keys, err := IntegrationCredentialsKeys(valuesFiles)
+	values, err := effectiveValues(flags.Chart.ChartPath, valuesFiles, flags.Deployment.ExtraHelmSets, flags.Deployment.ExtraHelmArgs)
 	if err != nil {
 		return err
 	}
+	keys := credentialKeys(values)
 	if len(keys) == 0 {
 		return nil
 	}
