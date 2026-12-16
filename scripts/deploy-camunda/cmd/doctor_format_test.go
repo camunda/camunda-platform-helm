@@ -78,7 +78,6 @@ func TestWriteDoctorReportJSONGolden(t *testing.T) {
 	assert.Equal(t, "deploy-camunda/v1", res.APIVersion)
 	assert.Equal(t, "Result", res.Kind)
 	assert.Equal(t, format.StatusFail, res.Status)
-	assert.Empty(t, res.Slots)
 	require.Len(t, res.Errors, 2)
 	assert.Equal(t, "docker-creds-harbor", res.Errors[0].Code)
 }
@@ -87,7 +86,6 @@ func TestDoctorResultEmptyReportIsOK(t *testing.T) {
 	var got bytes.Buffer
 	require.NoError(t, writeDoctorReport(&got, &deploy.Report{}, format.OutputJSON))
 	assert.Contains(t, got.String(), `"status": "ok"`)
-	assert.Contains(t, got.String(), `"slots": []`)
 	assert.Contains(t, got.String(), `"errors": []`)
 }
 

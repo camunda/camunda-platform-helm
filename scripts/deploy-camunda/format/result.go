@@ -36,24 +36,8 @@ type Result struct {
 	APIVersion string         `json:"apiVersion"`
 	Kind       string         `json:"kind"`
 	Status     string         `json:"status"`
-	Slots      []Slot         `json:"slots"`
 	Outputs    map[string]any `json:"outputs"`
 	Errors     []Error        `json:"errors"`
-}
-
-// Slot reports the preflight state of one provider-backed slot.
-type Slot struct {
-	Slot      string    `json:"slot"`
-	Provider  string    `json:"provider"`
-	Preflight Preflight `json:"preflight"`
-}
-
-// Preflight is the outcome of a slot provider's preflight.
-type Preflight struct {
-	OK          bool   `json:"ok"`
-	Code        string `json:"code"`
-	Message     string `json:"message"`
-	Remediation string `json:"remediation"`
 }
 
 // Error is one failure reported in a Result.
@@ -69,7 +53,6 @@ func NewResult() Result {
 		APIVersion: ResultAPIVersion,
 		Kind:       ResultKind,
 		Status:     StatusOK,
-		Slots:      []Slot{},
 		Outputs:    map[string]any{},
 		Errors:     []Error{},
 	}

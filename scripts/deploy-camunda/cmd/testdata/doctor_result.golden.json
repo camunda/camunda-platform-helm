@@ -2,7 +2,6 @@
   "apiVersion": "deploy-camunda/v1",
   "kind": "Result",
   "status": "fail",
-  "slots": [],
   "outputs": {
     "checks": [
       {
