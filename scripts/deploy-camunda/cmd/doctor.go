@@ -17,6 +17,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -117,6 +118,9 @@ Exits non-zero if any required check fails.`,
 				}
 			}
 
+			if !report.OK() && outputFormat == format.OutputJSON {
+				return errors.New("preflight failed: see errors[].remediation in the Result envelope; re-run without --format json to use --fix")
+			}
 			if !report.OK() {
 				return fmt.Errorf("preflight failed: fix the ✗ checks above (run `deploy-camunda doctor --fix` to be prompted, or `deploy-camunda config init`)")
 			}
