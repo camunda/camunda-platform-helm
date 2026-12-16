@@ -155,3 +155,10 @@ func TestDoctorTextSetupErrorWritesNothingToStdout(t *testing.T) {
 	require.Error(t, err)
 	assert.Empty(t, stdout)
 }
+
+func TestDoctorJSONRejectsFix(t *testing.T) {
+	stdout, _, err := runDoctorCapturingStdio(t, nil, "--format", "json", "--fix", "--skip-kube-check")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--fix is interactive and cannot be combined with --format json")
+	assert.Empty(t, stdout)
+}
