@@ -127,3 +127,29 @@ func TestValidateOutput(t *testing.T) {
 	assert.NoError(t, format.ValidateOutput("json"))
 	assert.Error(t, format.ValidateOutput("yaml"))
 }
+
+func TestValidateDoctorFlags(t *testing.T) {
+	cases := []struct {
+		name    string
+		format  string
+		fix     bool
+		wantErr string
+	}{
+		{name: "text", format: format.OutputText},
+		{name: "text with fix", format: format.OutputText, fix: true},
+		{name: "json", format: format.OutputJSON},
+		{name: "json with fix", format: format.OutputJSON, fix: true, wantErr: "--fix is interactive and cannot be combined with --format json"},
+		{name: "unknown format", format: "yaml", wantErr: "yaml"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateDoctorFlags(tc.format, tc.fix)
+			if tc.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
+		})
+	}
+}
