@@ -179,3 +179,33 @@ func TestDeployScenarioRenderChainMatchesFlagInvocation(t *testing.T) {
 		})
 	}
 }
+
+func TestDeployScenarioRejectsChartAndVersionFlags(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	for _, extra := range [][]string{{"--chart", "camunda/camunda-platform"}, {"--version", "13.0.0"}} {
+		t.Run(extra[0], func(t *testing.T) {
+			resetRootState(t)
+			t.Chdir(t.TempDir())
+			root := NewRootCommand()
+			root.AddCommand(newDeployCommand(root))
+			root.SetArgs(append([]string{"deploy", "scenario", "8.11/elasticsearch", "--repo-root", repoRoot}, extra...))
+			err := root.Execute()
+			require.ErrorContains(t, err, extra[0]+" is set by the recipe")
+		})
+	}
+}
+
+func TestDeployScenarioIgnoresChartAndVersionFromConfig(t *testing.T) {
+	repoRoot := repoRootForTest(t)
+	t.Setenv("RDBMS_POSTGRESQL_USERNAME", "u")
+	t.Setenv("RDBMS_POSTGRESQL_PASSWORD", "p")
+	workdir := t.TempDir()
+	cfg := filepath.Join(workdir, "deploy.yaml")
+	require.NoError(t, os.WriteFile(cfg, []byte("chart: camunda/camunda-platform\nversion: 13.0.0\n"), 0o644))
+	byFlags := renderChain(t, repoRoot, workdir, []string{
+		"--chart-path", filepath.Join(repoRoot, "charts", "camunda-platform-8.11"),
+		"--scenario", "elasticsearch",
+	})
+	byRecipe := renderChain(t, repoRoot, workdir, []string{"deploy", "scenario", "8.11/elasticsearch", "--config", cfg})
+	assert.Equal(t, byFlags.args, byRecipe.args)
+}

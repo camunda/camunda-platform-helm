@@ -94,7 +94,7 @@ func applyRecipeFlags(cmd *cobra.Command, name, chartVersion string) error {
 	if registryName == "keycloak-original" {
 		return fmt.Errorf("recipe %q is a legacy alias that the single-deploy path does not apply registry values for; use 'deploy-camunda matrix run'", name)
 	}
-	for _, f := range []string{"scenario", "chart-path"} {
+	for _, f := range []string{"scenario", "chart-path", "chart", "version"} {
 		if cmd.Flags().Changed(f) {
 			return fmt.Errorf("--%s is set by the recipe and cannot be combined with 'deploy scenario'", f)
 		}
@@ -104,7 +104,8 @@ func applyRecipeFlags(cmd *cobra.Command, name, chartVersion string) error {
 	if err != nil {
 		return err
 	}
-	for _, flag := range []string{"chart-path", "scenario", "flow", "platform"} {
+	values["chart"], values["version"] = "", ""
+	for _, flag := range []string{"chart-path", "scenario", "chart", "version", "flow", "platform"} {
 		if v, ok := values[flag]; ok {
 			if err := cmd.Flags().Set(flag, v); err != nil {
 				return err
