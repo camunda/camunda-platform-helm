@@ -55,12 +55,12 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           exportEnv: false
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_USERNAME;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_PASSWORD;
 
       - name: Install Argo CD
         if: matrix.controller == 'argocd'

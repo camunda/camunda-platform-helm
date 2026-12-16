@@ -175,8 +175,9 @@ All secrets come from Vault. Use `hashicorp/vault-action` **before** any step th
 Always set `exportEnv: false` so the values are **not** written to the job-wide `$GITHUB_ENV`.
 Give the step an `id:` and pass each secret only into the specific step that consumes it, via
 `${{ steps.<id>.outputs.<NAME> }}`. Log in with GitHub OIDC (`method: jwt`) and grant the job
-`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). A
-reusable workflow receives `VAULT_JWT_PATH`, `VAULT_JWT_ROLE` and `VAULT_JWT_AUDIENCE` as
+`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). Read the
+SMX secrets under `secret/data/products/smx/ci/` with the role `github-actions-smx-ci`, named
+inline. A reusable workflow receives `VAULT_ADDR`, `VAULT_JWT_PATH` and `VAULT_JWT_AUDIENCE` as
 secrets, and its caller job must grant `id-token: write` as well:
 
 ```yaml
@@ -187,11 +188,11 @@ secrets, and its caller job must grant `id-token: write` as well:
     url: ${{ secrets.VAULT_ADDR }}
     method: jwt
     path: ${{ secrets.VAULT_JWT_PATH }}
-    role: ${{ secrets.VAULT_JWT_ROLE }}
+    role: github-actions-smx-ci
     jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
     secrets: |
-      secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-      secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
+      secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+      secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
     exportEnv: false
 
 # Consume in a GitHub Action via its `with:` inputs — no env var needed:
