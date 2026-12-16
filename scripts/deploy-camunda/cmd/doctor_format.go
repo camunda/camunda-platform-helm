@@ -114,15 +114,13 @@ func doctorLogOptions(outputFormat string) logging.Options {
 	return opts
 }
 
-// doctorConfigLoadError drops the parser text from err under --format json, since YAML errors can quote config values.
-func doctorConfigLoadError(outputFormat string, res *config.ConfigResolution, err error) error {
-	if outputFormat != format.OutputJSON {
+// doctorConfigLoadError drops the parser text from a YAML parse error under --format json, since it can quote config values.
+func doctorConfigLoadError(outputFormat string, err error) error {
+	var parseErr *config.ParseError
+	if outputFormat != format.OutputJSON || !errors.As(err, &parseErr) {
 		return err
 	}
-	if res == nil {
-		return errors.New("failed to resolve config path")
-	}
-	return fmt.Errorf("config %q: failed to parse", res.Path)
+	return fmt.Errorf("config %q: failed to parse", parseErr.Path)
 }
 
 // writeDoctorSetupError writes err as a failed envelope to w under --format json and returns err in both modes.
