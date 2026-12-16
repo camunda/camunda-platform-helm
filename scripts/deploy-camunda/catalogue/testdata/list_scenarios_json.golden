@@ -4,7 +4,7 @@
     "chartVersion": "8.9",
     "identity": "keycloak",
     "auth": "keycloak",
-    "dependencies": [
+    "persistenceAndFeatures": [
       "elasticsearch",
       "multitenancy"
     ],
@@ -15,7 +15,7 @@
     "chartVersion": "8.10",
     "identity": "",
     "auth": "",
-    "dependencies": [
+    "persistenceAndFeatures": [
       "opensearch"
     ],
     "description": "first line"
