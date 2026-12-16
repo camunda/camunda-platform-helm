@@ -183,7 +183,7 @@ func splitFlows(flows []string) []string {
 		if f == "" {
 			f = "install"
 		}
-		for _, part := range strings.Split(f, ",") {
+		for part := range strings.SplitSeq(f, ",") {
 			if part = strings.TrimSpace(part); part != "" && !slices.Contains(out, part) {
 				out = append(out, part)
 			}
