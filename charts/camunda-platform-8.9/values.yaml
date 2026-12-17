@@ -1744,7 +1744,7 @@ webModeler:
       database: "web-modeler"
       ## @param webModeler.restapi.externalDatabase.username defines the database user. Supports Helm template expressions
       username: ""
-      ## @param webModeler.restapi.externalDatabase.user (DEPRECATED - use webModeler.restapi.externalDatabase.username instead) defines the database user
+      ## @param webModeler.restapi.externalDatabase.user (DEPRECATED - use webModeler.restapi.externalDatabase.username instead) defines the database user. Supports Helm template expressions
       user: ""
       ## @extra webModeler.restapi.externalDatabase.secret configuration to provide the database password secret.
       secret:

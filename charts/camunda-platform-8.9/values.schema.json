@@ -3446,7 +3446,7 @@
                                 },
                                 "user": {
                                     "type": "string",
-                                    "description": "(DEPRECATED - use webModeler.restapi.externalDatabase.username instead) defines the database user",
+                                    "description": "(DEPRECATED - use webModeler.restapi.externalDatabase.username instead) defines the database user. Supports Helm template expressions",
                                     "default": ""
                                 },
                                 "secret": {
