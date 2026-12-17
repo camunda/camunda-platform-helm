@@ -96,15 +96,7 @@ spec:
                 "config" (include "orchestration.hubPingClientSecretConfig" . | fromYaml)
             ) | nindent 12 }}
             {{- end }}
-            {{- if eq (include "camundaPlatform.hasSecretConfig" (dict "config" $tlsConfig)) "true" }}
-            {{- include "common.java_tool_options_tls_env" (dict "Values" .Values "component" "orchestration" "tlsConfig" $tlsConfig) | nindent 12 }}
-            {{- else if eq (include "camundaPlatform.hasCaBundle" .) "true" }}
-            - name: JAVA_TOOL_OPTIONS
-              value: {{ printf "%s %s" .Values.orchestration.javaOpts (include "camundaPlatform.caBundleJavaOpts" .) | trim | quote }}
-            {{- else }}
-            - name: JAVA_TOOL_OPTIONS
-              value: {{ .Values.orchestration.javaOpts | quote }}
-            {{- end }}
+            {{- include "orchestration.javaToolOptionsEnv" (dict "context" . "tlsConfig" $tlsConfig) | nindent 12 }}
             - name: K8S_POD_NAME
               valueFrom:
                 fieldRef:
