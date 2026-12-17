@@ -311,7 +311,7 @@ func TestPlanNonDeployScriptsNoTrigger(t *testing.T) {
 	result, err := Plan(findRepoRoot(t), PlanOptions{
 		ActiveVersions: planActiveVersions,
 		ManualTrigger:  "none",
-		ChangedFiles:   "scripts/notify-pr-activity/main.go scripts/release-tools/pkg/harbor/client.go",
+		ChangedFiles:   "scripts/issue-author/main.go scripts/release-tools/pkg/harbor/client.go",
 	})
 	if err != nil {
 		t.Fatal(err)
