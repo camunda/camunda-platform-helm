@@ -59,11 +59,11 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
           exportEnv: false
 
       - name: Generate GitHub token
@@ -95,5 +95,5 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: github-actions-smx-ci
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}

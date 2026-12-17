@@ -42,7 +42,7 @@ jobs:
           ref: ${{ inputs.camunda-helm-git-ref || github.sha }}
 
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@d57504c51af81010020034b762d14e5cd37e3a8a # 3.0.18
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 
       - name: Create KIND cluster
         run: kind create cluster --name camunda-hub-gitops-${{ matrix.controller }}
@@ -55,12 +55,12 @@ jobs:
           url: ${{ secrets.VAULT_ADDR }}
           method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           exportEnv: false
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_USERNAME;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_PASSWORD;
 
       - name: Install Argo CD
         if: matrix.controller == 'argocd'
@@ -140,5 +140,5 @@ jobs:
           job_name: "reconcile/${{ matrix.controller }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: github-actions-smx-ci
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}

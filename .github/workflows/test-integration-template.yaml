@@ -46,9 +46,12 @@ on:
         default: main
         type: string
       deployment-ttl:
-        description: Define a TTL for the lifespan of the deployment.
+        description: |
+          TTL for the deployment's namespace. Leave empty so a multi-leg e2e or
+          topology chain picks up the runner's E2E_CHAIN_MIN_TTL floor; a value
+          below that floor reaps the shared namespace mid-chain.
         required: false
-        default: 1h
+        default: ""
         type: string
       platforms:
         default: gke
@@ -85,6 +88,10 @@ on:
         type: string
       vault-secret-mapping:
         description: (optional) defines how to map Vault secrets to distro CI environment variables
+        required: false
+        type: string
+      vault-jwt-role:
+        description: (optional) Vault role for the caller's own secrets, used for vault-secret-mapping and the QA GitHub App token. Default is the caller's VAULT_JWT_ROLE secret
         required: false
         type: string
       auth-data:
@@ -398,6 +405,7 @@ jobs:
       ingress-ready-timeout: ${{ inputs.ingress-ready-timeout }}
       extra-values: ${{ inputs.extra-values }}
       vault-secret-mapping: ${{ inputs.vault-secret-mapping }}
+      vault-jwt-role: ${{ inputs.vault-jwt-role }}
       auth-data: ${{ inputs.auth-data }}
       cluster-type: ${{ matrix.distro.type }}
       cluster-name: ${{ matrix.distro.secret.cluster-name }}
