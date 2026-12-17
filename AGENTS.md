@@ -191,6 +191,10 @@ Procedures live as on-demand skills under `.claude/skills/<name>/SKILL.md` (Agen
   `charts/camunda-platform-X.Y/` directories (see
   `docs/policies/backporting.md`). Open one PR per chart version, link it to
   the original PR, and review it in the same context as the original.
+  Target versions follow the [Camunda 8 release policy](https://docs.camunda.io/docs/reference/announcements-release-notes/release-policy/):
+  by default the three supported minors (today 8.10, 8.9, 8.8). Include 8.7
+  and 8.6 only while they are under extended support (ESUP). Check that page
+  before each backport: it is the source of truth.
 - **Docs:** when a PR changes user-visible behavior, configuration, values, or
   procedures, also open the matching PR in
   [camunda/camunda-docs](https://github.com/camunda/camunda-docs) (correct
