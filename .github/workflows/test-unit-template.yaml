@@ -105,6 +105,11 @@ jobs:
     - name: Get Helm dependency
       run: |
         make helm.dependency-update
+    - name: Install promtool
+      run: |
+        set -euo pipefail
+        make tools.promtool-install
+        echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
     - name: ⭐️ Test ⭐️
       run: |
         cd "charts/${INPUTS_CAMUNDA_HELM_DIR}/test/unit"
