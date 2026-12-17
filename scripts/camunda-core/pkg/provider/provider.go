@@ -72,20 +72,11 @@ type Finding struct {
 	Remediation string
 }
 
-// Env is the minimal input shared with providers. Settings carries
-// provider-specific options keyed by name.
-type Env struct {
-	Namespace   string
-	KubeContext string
-	Settings    map[string]string
-}
+// Env is the minimal input shared with providers.
+type Env struct{}
 
-// ValuesLayer is a provider's contribution to the Helm values. Files are
-// applied in order, followed by Values.
-type ValuesLayer struct {
-	Files  []string
-	Values map[string]any
-}
+// ValuesLayer is a provider's contribution to the Helm values.
+type ValuesLayer struct{}
 
 // Provider fills a single Slot. See the package documentation for the
 // semantics of each method.
