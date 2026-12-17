@@ -1,0 +1,13 @@
+global:
+  networkPolicy:
+    enabled: true
+    egress:
+      enabled: true
+webModeler:
+  restapi:
+    networkPolicy:
+      egress:
+        allowedNamespaces:
+          - name: monitoring
+            ports:
+              - protocol: TCP
