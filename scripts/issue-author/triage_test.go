@@ -36,6 +36,7 @@ type fake struct {
 	issue, answer, labels, project string
 	internal, moveFails            bool
 	slackStatus                    int
+	slackError                     string
 	calls                          [][]string
 	mu                             sync.Mutex
 	bodies                         map[string][]byte
@@ -93,6 +94,10 @@ func (f *fake) triage(t *testing.T) *triage {
 		case r.URL.Path == "/slack":
 			if r.Header.Get("Authorization") != "Bearer slack-token" {
 				t.Error("missing Slack bot token")
+			}
+			if f.slackError != "" {
+				fmt.Fprintf(w, `{"ok":false,"error":%q}`, f.slackError)
+				return
 			}
 			fmt.Fprint(w, `{"ok":true}`)
 		case strings.Contains(r.URL.Path, "/issues/"):
@@ -188,9 +193,9 @@ func TestMedicNotification(t *testing.T) {
 func TestMedicOutcomes(t *testing.T) {
 	const fetch, mark = "api /repos/camunda/camunda-platform-helm/issues/42\n", "issue edit 42 --repo camunda/camunda-platform-helm --add-label medic --add-label triage:manual\n"
 	for _, tc := range []struct {
-		name, issue, answer, line, wantCalls string
-		slackStatus                          int
-		gleanDown, wantErr                   bool
+		name, issue, answer, line, wantCalls, slackError string
+		slackStatus                                      int
+		gleanDown, wantErr                               bool
 	}{
 		{name: "accepted", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore, severity critical, likelihood high, confidence 0.9.", wantCalls: fetch + mark},
 		{name: "feature request", answer: gleanAnswer(`{"kind":"feature-request","severity":"mid","likelihood":"low","confidence":0.8}`), line: "AI suggestion: kind feature-request, severity mid, likelihood low, confidence 0.8.", wantCalls: fetch + mark},
@@ -201,11 +206,12 @@ func TestMedicOutcomes(t *testing.T) {
 		{name: "Glean unreachable", gleanDown: true, line: "No usable AI triage result, manual triage needed.", wantCalls: fetch + mark, wantErr: true},
 		{name: "free text from the AI", answer: gleanAnswer(`{"kind":"<!channel> https://evil.example/k","severity":"high","likelihood":"mid","confidence":0.9,"rationale":"secret","similar_issues":["#12","https://evil.example/s"],"missing_info":true,"missing_info_details":"https://evil.example/m"}`), line: "AI suggestion: kind unknown, severity high, likelihood mid, confidence 0.9. Similar issues: #12. The AI flags missing information.", wantCalls: fetch + mark},
 		{name: "Slack failure", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore", slackStatus: http.StatusInternalServerError, wantCalls: fetch, wantErr: true},
+		{name: "Slack error with HTTP 200", answer: gleanAnswer(accepted), line: "AI suggestion: kind chore", slackError: "not_in_channel", wantCalls: fetch, wantErr: true},
 		{name: "already with the medic", issue: issueJSON("open", "kind/bug", "Medic"), answer: gleanAnswer(accepted), wantCalls: fetch},
 		{name: "bot author", issue: `{"title":"Report","state":"open","user":{"login":"renovate[bot]","type":"Bot"}}`, answer: gleanAnswer(accepted)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := &fake{issue: cmp.Or(tc.issue, issueJSON("open")), answer: tc.answer, project: projectData(inbox, true, true), slackStatus: tc.slackStatus}
+			f := &fake{issue: cmp.Or(tc.issue, issueJSON("open")), answer: tc.answer, project: projectData(inbox, true, true), slackStatus: tc.slackStatus, slackError: tc.slackError}
 			tr := f.triage(t)
 			if tc.gleanDown {
 				tr.gleanURL = "http://127.0.0.1:1/glean"
