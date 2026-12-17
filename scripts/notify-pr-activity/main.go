@@ -27,6 +27,8 @@ import (
 
 const timeLayout = time.RFC3339
 
+var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 type slackBlock struct {
 	Type string    `json:"type"`
 	Text slackText `json:"text"`
@@ -99,7 +101,7 @@ func slackMention(login string, userMap map[string]string) string {
 	if uid, ok := userMap[login]; ok && uid != "" {
 		return "<@" + uid + ">"
 	}
-	return "@" + login
+	return "@" + slackEscaper.Replace(login)
 }
 
 // parseReviewers decodes a JSON array of GitHub user objects and returns a
@@ -140,7 +142,7 @@ func buildMessage() string {
 	repo := shortRepo(mustEnv("PR_REPO"))
 	prURL := mustEnv("PR_URL")
 	prNum := "#" + mustEnv("PR_NUMBER")
-	prTitle := mustEnv("PR_TITLE")
+	prTitle := slackEscaper.Replace(mustEnv("PR_TITLE"))
 
 	link := fmt.Sprintf("<%s|%s %s>", prURL, prNum, prTitle)
 
@@ -165,8 +167,7 @@ func buildMessage() string {
 		if err1 == nil && err2 == nil {
 			duration = formatDuration(createdAt, mergedAt)
 		}
-		numLink := fmt.Sprintf("<%s|%s %s>", prURL, prNum, prTitle)
-		return fmt.Sprintf("✅ [%s] %s merged after %s", repo, numLink, duration)
+		return fmt.Sprintf("✅ [%s] %s merged after %s", repo, link, duration)
 
 	default:
 		fmt.Fprintf(os.Stderr, "error: unhandled action %q\n", action)

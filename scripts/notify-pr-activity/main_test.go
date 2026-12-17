@@ -46,6 +46,33 @@ func TestBuildMessage_Opened(t *testing.T) {
 	}
 }
 
+func TestBuildMessage_EscapesTitle(t *testing.T) {
+	cases := []struct {
+		name   string
+		action string
+		title  string
+		want   string
+	}{
+		{"opened", "opened", "<!channel> & <@U123>", "↗ [helm] <https://github.com/camunda/camunda-platform-helm/pull/1|#1 &lt;!channel&gt; &amp; &lt;@U123&gt;>"},
+		{"ready", "ready_for_review", "Already &lt;encoded&gt;", "↗ [helm] <https://github.com/camunda/camunda-platform-helm/pull/1|#1 Already &amp;lt;encoded&amp;gt;>"},
+		{"merged", "closed", `Quote " & >`, `✅ [helm] <https://github.com/camunda/camunda-platform-helm/pull/1|#1 Quote " &amp; &gt;> merged after 4h`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env := baseEnv(c.action)
+			env["PR_TITLE"] = c.title
+			env["PR_MERGED"] = "true"
+			env["PR_CREATED_AT"] = "2025-01-01T10:00:00Z"
+			env["PR_MERGED_AT"] = "2025-01-01T14:00:00Z"
+			env["PR_REVIEWERS_JSON"] = "[]"
+			setEnv(t, env)
+			if got := buildMessage(); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // TestBuildMessage_ClosedMerged checks that merged PRs produce a non-empty message.
 func TestBuildMessage_ClosedMerged(t *testing.T) {
 	env := baseEnv("closed")
@@ -123,6 +150,7 @@ func TestParseReviewers(t *testing.T) {
 		want string
 	}{
 		{"mapped and fallback", `[{"login":"alice"},{"login":"bob"}]`, "<@U123>, @bob"},
+		{"escaped fallback", `[{"login":"alice"},{"login":"<!channel>&"}]`, "<@U123>, @&lt;!channel&gt;&amp;"},
 		{"all fallback", `[{"login":"bob"}]`, "@bob"},
 		{"empty", `[]`, ""},
 	}
@@ -143,6 +171,7 @@ func TestSlackMention(t *testing.T) {
 		{"alice", "<@U123>"},
 		{"bob", "@bob"},
 		{"empty", "@empty"},
+		{"<!channel>&", "@&lt;!channel&gt;&amp;"},
 	}
 	for _, c := range cases {
 		if got := slackMention(c.login, userMap); got != c.want {
