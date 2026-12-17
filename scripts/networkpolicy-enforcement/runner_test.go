@@ -40,6 +40,7 @@ type state struct {
 	egressAllowed bool
 	derivedES     bool
 	component     bool
+	callers       bool
 }
 
 type splitState struct {
@@ -66,6 +67,7 @@ type fakeCluster struct {
 	componentLeak    bool
 	componentClosed  bool
 	componentEgress  bool
+	callersLeak      bool
 	split            splitState
 	splitRevisions   []splitState
 	labeled          map[string]bool
@@ -95,7 +97,7 @@ func (f *fakeCluster) helm(args []string) {
 	case "install", "upgrade":
 		f.current = state{
 			installed:     true,
-			policies:      strings.Contains(joined, "global.networkPolicy.enabled=true") || strings.Contains(joined, "values-extrarules.yaml") || strings.Contains(joined, "values-egress") || strings.Contains(joined, "values-allowed-") || strings.Contains(joined, "values-release-namespace-component.yaml"),
+			policies:      strings.Contains(joined, "global.networkPolicy.enabled=true") || strings.Contains(joined, "values-extrarules.yaml") || strings.Contains(joined, "values-egress") || strings.Contains(joined, "values-allowed-") || strings.Contains(joined, "values-release-namespace-"),
 			egress:        strings.Contains(joined, "values-egress.yaml") || strings.Contains(joined, "values-egress-allowed-namespaces.yaml") || strings.Contains(joined, "values-release-namespace-component.yaml"),
 			egressAllowed: strings.Contains(joined, "values-egress-allowed-namespaces.yaml") && !f.egressNsIgnored,
 			egressExtra:   strings.Contains(joined, "values-egress-extrarules.yaml"),
@@ -106,6 +108,7 @@ func (f *fakeCluster) helm(args []string) {
 			derivedES:     strings.Contains(joined, "values-egress-derived.yaml") && strings.Contains(joined, "elasticsearch.netpol-allowed.svc:9200") && !f.derivedIgnored,
 			connectorsNs:  !strings.Contains(joined, "values-allowed-component-override.yaml") || f.ignoreReplace,
 			component:     strings.Contains(joined, "values-release-namespace-component.yaml"),
+			callers:       strings.Contains(joined, "values-release-namespace-callers.yaml"),
 		}
 		f.revisions = append(f.revisions, f.current)
 	case "rollback":
@@ -166,6 +169,11 @@ func (f *fakeCluster) kubectl(args []string) (string, error) {
 			return "netpol-split-connectors-0", nil
 		}
 		return "10.2.0.2", nil
+	case args[0] == "get" && args[1] == "pod" && callerPod(args) != "":
+		if strings.Contains(args[len(args)-1], "metadata.name") {
+			return callerPod(args), nil
+		}
+		return callerIPs[callerPod(args)], nil
 	case args[0] == "get" && args[1] == "pod" && strings.Contains(args[len(args)-1], "metadata.name"):
 		if strings.Contains(strings.Join(args, " "), "component=connectors") {
 			return "netpol-connectors-0", nil
@@ -176,6 +184,8 @@ func (f *fakeCluster) kubectl(args []string) (string, error) {
 			return "10.0.0.2", nil
 		}
 		return "10.0.0.1", nil
+	case args[0] == "exec" && f.current.callers && args[1] != "netpol-probe":
+		return "", f.callersExec(args)
 	case args[0] == "exec" && args[1] == "netpol-split-connectors-0":
 		return "", f.splitExec(args)
 	case args[0] == "exec" && args[1] == "netpol-connectors-0":
@@ -209,7 +219,40 @@ func (f *fakeCluster) policyNames() []string {
 	if !f.current.connectorsOff {
 		names = append(names, "netpol-connectors")
 	}
+	if f.current.callers {
+		names = append(names, "netpol-identity")
+	}
 	return append(names, "netpol-zeebe")
+}
+
+var callerIPs = map[string]string{
+	"netpol-identity-0":        "10.0.0.3",
+	"netpol-optimize-caller":   "10.0.0.4",
+	"netpol-websockets-caller": "10.0.0.5",
+}
+
+func callerPod(args []string) string {
+	joined := strings.Join(args, " ")
+	for component, pod := range map[string]string{"identity": "netpol-identity-0", "optimize": "netpol-optimize-caller", "websockets": "netpol-websockets-caller"} {
+		if strings.Contains(joined, "component="+component) {
+			return pod
+		}
+	}
+	return ""
+}
+
+func (f *fakeCluster) callersExec(args []string) error {
+	from, ip, port := args[1], args[len(args)-2], args[len(args)-1]
+	open := !f.enforcing || f.callersLeak
+	switch {
+	case ip == "10.1.0.0":
+		return nil
+	case ip == "10.0.0.3" && port == "8084" && (open || from == "netpol-connectors-0"):
+		return nil
+	case ip == "10.0.0.2" && port == "8080" && open:
+		return nil
+	}
+	return errors.New("blocked")
 }
 
 func (f *fakeCluster) exec(args []string) error {
@@ -595,5 +638,27 @@ func TestRunFailsWhenComponentEgressStaysNamespaceWide(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, componentEgress: true}).run(context.Background())
 	if err == nil || !strings.HasPrefix(err.Error(), "S18") || !strings.Contains(err.Error(), "-> connectors") {
 		t.Fatalf("expected S18 egress failure, got %v", err)
+	}
+}
+
+func TestRunFailsWhenNonCallersReachAClientPort(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, callersLeak: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S19") || !strings.Contains(err.Error(), "netpol/netpol-websockets -> netpol/netpol-identity:8084") {
+		t.Fatalf("expected S19 failure on websockets -> identity 8084, got %v", err)
+	}
+}
+
+func TestRunImpersonatesTheCallers(t *testing.T) {
+	f := &fakeCluster{enforcing: true}
+	if err := testRunner(f).run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	for _, want := range []string{
+		"kubectl run netpol-optimize-caller --namespace netpol --image busybox:1.36 --restart Never --labels app=camunda-platform,app.kubernetes.io/name=camunda-platform,app.kubernetes.io/instance=netpol,app.kubernetes.io/managed-by=Helm,app.kubernetes.io/part-of=camunda-platform,app.kubernetes.io/component=optimize --command -- sleep 86400",
+		"kubectl run netpol-websockets-caller --namespace netpol --image busybox:1.36 --restart Never --labels app=camunda-platform,app.kubernetes.io/name=web-modeler,app.kubernetes.io/instance=netpol,app.kubernetes.io/managed-by=Helm,app.kubernetes.io/part-of=camunda-platform,app.kubernetes.io/component=websockets --command -- sleep 86400",
+	} {
+		if !slices.Contains(f.calls, want) {
+			t.Fatalf("missing call %q", want)
+		}
 	}
 }

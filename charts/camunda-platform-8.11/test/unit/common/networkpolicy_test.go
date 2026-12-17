@@ -64,12 +64,20 @@ var networkPolicyAllComponents = map[string]string{
 }
 
 var networkPolicyReleaseRules = map[string]int{
-	"camunda-platform-test-connectors":             1,
+	"camunda-platform-test-connectors":             0,
 	"camunda-platform-test-identity":               1,
-	"camunda-platform-test-optimize":               1,
+	"camunda-platform-test-optimize":               0,
 	"camunda-platform-test-web-modeler-restapi":    1,
 	"camunda-platform-test-web-modeler-websockets": 1,
 	"camunda-platform-test-zeebe":                  2,
+}
+
+func networkPolicyReleaseRuleCount() int {
+	count := 0
+	for _, rules := range networkPolicyReleaseRules {
+		count += rules
+	}
+	return count
 }
 
 var networkPolicyNamePattern = regexp.MustCompile(`(?m)^kind: NetworkPolicy\nmetadata:\n  name: (\S+)`)
@@ -234,9 +242,12 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 				require.NotEmpty(t, policies)
 				for name, policy := range policies {
 					require.Lenf(t, policy.Spec.Ingress, networkPolicyReleaseRules[name]+1, "policy %s", name)
-					require.Len(t, policy.Spec.Ingress[0].From, 1)
-					require.NotNil(t, policy.Spec.Ingress[0].From[0].PodSelector)
-					require.Nil(t, policy.Spec.Ingress[0].From[0].NamespaceSelector)
+					for _, rule := range policy.Spec.Ingress[:networkPolicyReleaseRules[name]] {
+						for _, peer := range rule.From {
+							require.NotNil(t, peer.PodSelector)
+							require.Nil(t, peer.NamespaceSelector)
+						}
+					}
 					extra := policy.Spec.Ingress[len(policy.Spec.Ingress)-1]
 					require.Len(t, extra.From, 1)
 					require.NotNil(t, extra.From[0].NamespaceSelector)
@@ -400,7 +411,7 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 				require.NoError(t, err)
 				require.Equal(t, allPolicies, networkPolicyNames(output))
 				require.NotContains(t, output, "namespaceSelector")
-				require.Equal(t, len(allPolicies)+1, strings.Count(output, "    - from:\n"))
+				require.Equal(t, networkPolicyReleaseRuleCount(), strings.Count(output, "    - from:\n"))
 			},
 		},
 		{
@@ -485,7 +496,8 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 				require.NoError(t, err)
 				connectors := networkPolicyDoc(t, output, "camunda-platform-test-connectors")
 				require.NotContains(t, connectors, "namespaceSelector")
-				require.Len(t, networkPoliciesByName(t, output)["camunda-platform-test-connectors"].Spec.Ingress, 1)
+				require.Empty(t, networkPoliciesByName(t, output)["camunda-platform-test-connectors"].Spec.Ingress)
+				require.Contains(t, connectors, "  ingress: []\n")
 				require.Contains(t, networkPolicyDoc(t, output, "camunda-platform-test-zeebe"), "-allowed")
 			},
 		},
@@ -649,7 +661,7 @@ func (s *NetworkPolicyTemplateTest) TestDifferentValuesInputs() {
 			Verifier: func(t *testing.T, output string, err error) {
 				require.NoError(t, err)
 				require.Equal(t, len(allPolicies), strings.Count(output, "-allowed\""))
-				require.Equal(t, len(allPolicies)+1, strings.Count(output, "    - from:\n"))
+				require.Equal(t, networkPolicyReleaseRuleCount(), strings.Count(output, "    - from:\n"))
 			},
 		},
 		{
