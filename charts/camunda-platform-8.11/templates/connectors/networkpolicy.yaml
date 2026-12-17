@@ -1,11 +1,13 @@
-{{- if and (eq (include "camundaPlatform.connectorsEnabled" .) "true") (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.connectors.networkPolicy "context" .)) "true") -}}
+{{- $component := get (include "camundaPlatform.networkPolicyComponents" . | fromJson) "connectors" -}}
+{{- if and $component (eq (include "camundaPlatform.networkPolicyEnabled" (dict "networkPolicy" .Values.connectors.networkPolicy "context" .)) "true") -}}
 {{- include "camundaPlatform.networkPolicy" (dict
       "name" (include "connectors.fullname" .)
       "peer" "connectors"
       "labels" (include "connectors.labels" .)
       "matchLabels" (include "connectors.matchLabels" .)
-      "ports" (list .Values.connectors.service.serverPort)
-      "publicPorts" (list .Values.connectors.service.serverPort)
+      "ports" $component.ports
+      "clusterPorts" $component.clusterPorts
+      "publicPorts" $component.clientPorts
       "networkPolicy" .Values.connectors.networkPolicy
       "component" "connectors"
       "context" .) }}
