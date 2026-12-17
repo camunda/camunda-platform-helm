@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // nodeIP is the InternalIP the fake cluster reports for its single node; it is
@@ -52,6 +53,7 @@ type fakeCluster struct {
 	insideBlocked    bool
 	egressIgnored    bool
 	dnsBlocked       bool
+	externalDown     bool
 	leakyAllowed     bool
 	stickyLabel      bool
 	ignoreReplace    bool
@@ -76,6 +78,9 @@ func (f *fakeCluster) run(_ context.Context, name string, args ...string) (strin
 		return "", nil
 	}
 	if name == "helm" {
+		if slices.Contains(args, "--repo") {
+			return "", nil
+		}
 		f.helm(args)
 		return "", nil
 	}
@@ -207,6 +212,9 @@ func (f *fakeCluster) exec(args []string) error {
 	if ip == "10.2.0.2" {
 		return f.splitIngress(from)
 	}
+	if ip == nodeIP && f.externalDown && f.current.egress {
+		return errors.New("down")
+	}
 	component := "zeebe"
 	if ip == "10.0.0.2" {
 		component = "connectors"
@@ -242,6 +250,9 @@ func (f *fakeCluster) egressExec(args []string) error {
 	target := targets[args[len(args)-2]]
 	if args[5] == "nslookup" {
 		target = "dns"
+	}
+	if f.externalDown && target == "external" && f.current.egress {
+		return errors.New("down")
 	}
 	if f.dnsBlocked && target == "dns" && f.current.egress {
 		return errors.New("blocked")
@@ -313,6 +324,13 @@ func TestRunFailsWhenEgressBlocksDNS(t *testing.T) {
 	err := testRunner(&fakeCluster{enforcing: true, dnsBlocked: true}).run(context.Background())
 	if err == nil || !strings.HasPrefix(err.Error(), "S7") || !strings.Contains(err.Error(), "dns") {
 		t.Fatalf("expected S7 DNS failure, got %v", err)
+	}
+}
+
+func TestRunFailsWhenBlockedEgressTargetIsDown(t *testing.T) {
+	err := testRunner(&fakeCluster{enforcing: true, externalDown: true}).run(context.Background())
+	if err == nil || !strings.HasPrefix(err.Error(), "S7") || !strings.Contains(err.Error(), "precondition") {
+		t.Fatalf("expected S7 precondition failure, got %v", err)
 	}
 }
 
@@ -391,7 +409,8 @@ func TestRunRefusesExistingNamespace(t *testing.T) {
 func TestRunInstallsCalico(t *testing.T) {
 	f := &fakeCluster{enforcing: true}
 	r := testRunner(f)
-	r.cfg.installCalico = true
+	r.cfg.installCNI = true
+	r.cfg.cni = cniCalico
 	r.cfg.calicoManifest = "calico.yaml"
 	if err := r.run(context.Background()); err != nil {
 		t.Fatalf("run: %v", err)
@@ -401,13 +420,84 @@ func TestRunInstallsCalico(t *testing.T) {
 	}
 }
 
+func TestRunInstallsCilium(t *testing.T) {
+	f := &fakeCluster{enforcing: true}
+	r := testRunner(f)
+	r.cfg.installCNI = true
+	r.cfg.cni = cniCilium
+	r.cfg.ciliumVersion = "1.0.0"
+	r.cfg.ciliumPodCIDR = "10.244.0.0/16"
+	if err := r.run(context.Background()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	install := slices.IndexFunc(f.calls, func(c string) bool { return strings.HasPrefix(c, "helm install cilium cilium --repo") })
+	if install < 0 {
+		t.Fatalf("Cilium not installed: %v", f.calls[:5])
+	}
+	for _, want := range []string{"--version 1.0.0", "kubeProxyReplacement=true", "k8sServiceHost=1", "clusterPoolIPv4PodCIDRList={10.244.0.0/16}"} {
+		if !strings.Contains(f.calls[install], want) {
+			t.Fatalf("Cilium install %q lacks %q", f.calls[install], want)
+		}
+	}
+	if slices.ContainsFunc(f.calls, func(c string) bool { return strings.Contains(c, "calico") }) {
+		t.Fatalf("Calico touched on a Cilium run: %v", f.calls)
+	}
+}
+
+func TestParseConfigCNI(t *testing.T) {
+	none := func(string) string { return "" }
+	for _, tc := range []struct {
+		args    []string
+		cni     string
+		install bool
+		wantErr bool
+	}{
+		{args: nil, cni: cniCalico},
+		{args: []string{"-install-calico"}, cni: cniCalico, install: true},
+		{args: []string{"-cni", "cilium", "-install-cni"}, cni: cniCilium, install: true},
+		{args: []string{"-cni", "cilium"}, cni: cniCilium},
+		{args: []string{"-cni", "cilium", "-install-calico"}, wantErr: true},
+		{args: []string{"-cni", "flannel"}, wantErr: true},
+	} {
+		cfg, err := parseConfig(tc.args, none, nil)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("%v: expected error", tc.args)
+			}
+			continue
+		}
+		if err != nil || cfg.cni != tc.cni || cfg.installCNI != tc.install {
+			t.Fatalf("%v: got cni=%s install=%t err=%v", tc.args, cfg.cni, cfg.installCNI, err)
+		}
+	}
+}
+
+func TestParseConfigEnforcementBudget(t *testing.T) {
+	none := func(string) string { return "" }
+	calico, err := parseConfig(nil, none, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calico.retries != 10 || calico.retryInterval != 3*time.Second {
+		t.Fatalf("calico budget changed: retries=%d interval=%s", calico.retries, calico.retryInterval)
+	}
+	cilium, err := parseConfig([]string{"-cni", "cilium"}, none, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	budget := func(c config) time.Duration { return time.Duration(c.retries-1) * c.retryInterval }
+	if cilium.retryInterval != calico.retryInterval || budget(cilium) <= budget(calico) || budget(cilium) < 33*time.Second {
+		t.Fatalf("cilium budget %s not longer than calico %s and 33s", budget(cilium), budget(calico))
+	}
+}
+
 func TestParseConfig(t *testing.T) {
 	env := map[string]string{"CHART_DIR": "/c", "RELEASE": "r", "EXTERNAL_TARGET": "203.0.113.10:8443"}
 	cfg, err := parseConfig([]string{"-install-calico", "ns"}, func(k string) string { return env[k] }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.installCalico || cfg.namespace != "ns" || cfg.release != "r" || cfg.namespace2 != "ns-allowed" || cfg.release2 != "netpol-split" || cfg.scenarioDir != "/c/test/integration/scenarios/networkpolicy" || !strings.Contains(cfg.calicoManifest, calicoVersion) || cfg.externalHost != "203.0.113.10" || cfg.externalPort != 8443 {
+	if !cfg.installCNI || cfg.cni != cniCalico || cfg.namespace != "ns" || cfg.release != "r" || cfg.namespace2 != "ns-allowed" || cfg.release2 != "netpol-split" || cfg.scenarioDir != "/c/test/integration/scenarios/networkpolicy" || !strings.Contains(cfg.calicoManifest, calicoVersion) || cfg.externalHost != "203.0.113.10" || cfg.externalPort != 8443 {
 		t.Fatalf("unexpected config %+v", cfg)
 	}
 	if _, err := parseConfig([]string{"a", "b"}, func(string) string { return "" }, nil); err == nil {
