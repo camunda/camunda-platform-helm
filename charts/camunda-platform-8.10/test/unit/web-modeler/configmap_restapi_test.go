@@ -1510,6 +1510,24 @@ func (s *configmapRestAPITemplateTest) TestContainerShouldRenderTemplatedExterna
 			expectedUsername: "user-%%s",
 		},
 		{
+			name: "null username renders empty",
+			values: map[string]string{
+				"webModeler.restapi.externalDatabase.url":      "jdbc:postgresql://postgres.example.com:5432/modeler",
+				"webModeler.restapi.externalDatabase.username": "null",
+			},
+			expectedUrl:      "jdbc:postgresql://postgres.example.com:5432/modeler",
+			expectedUsername: "",
+		},
+		{
+			name: "null database renders empty",
+			values: map[string]string{
+				"webModeler.restapi.externalDatabase.host":     "pg.{{ .Release.Namespace }}.svc",
+				"webModeler.restapi.externalDatabase.port":     "5432",
+				"webModeler.restapi.externalDatabase.database": "null",
+			},
+			expectedUrl: "jdbc:postgresql://pg.%%s.svc:5432/",
+		},
+		{
 			name: "camundaHub override renders release namespace",
 			values: map[string]string{
 				"camundaHub.enabled":                           "true",
