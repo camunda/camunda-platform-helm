@@ -19,7 +19,7 @@ spec:
           expr: zeebe_health{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} < 1
           for: 5m
           labels:
-            severity: critical
+            severity: "critical"
             camunda_release: "camunda-platform-test"
           annotations:
             summary: Partition {{ $labels.partition }} is unhealthy on {{ $labels.pod }}
@@ -28,7 +28,7 @@ spec:
           expr: zeebe_exporter_state{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"} != 0
           for: 15m
           labels:
-            severity: warning
+            severity: "warning"
             camunda_release: "camunda-platform-test"
           annotations:
             summary: An exporter on partition {{ $labels.partition }} is not exporting on {{ $labels.pod }}
@@ -37,7 +37,7 @@ spec:
           expr: histogram_quantile(0.99, sum by (le, namespace, pod, physicalTenant, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}[5m]))) > 5
           for: 10m
           labels:
-            severity: warning
+            severity: "warning"
             camunda_release: "camunda-platform-test"
           annotations:
             summary: Exporting lag is high on partition {{ $labels.partition }} of {{ $labels.pod }}
