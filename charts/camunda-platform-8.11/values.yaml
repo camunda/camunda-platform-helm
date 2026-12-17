@@ -3353,7 +3353,7 @@ prometheusServiceMonitor:
   # otherwise it isn't able to show any metrics which is aggregated over 1 min.
   scrapeInterval: 10s
 
-## @extra PrometheusRule configuration to deploy opt-in alerting rules for the Orchestration Cluster. Requires the Prometheus Operator CRDs.
+## @extra PrometheusRule configuration to deploy opt-in alerting rules for the Orchestration Cluster. Requires the Prometheus Operator CRDs. Experimental: the alert queries have not yet been checked against a live Prometheus, so metric names, labels and thresholds may change in a later release.
 prometheusRule:
   ## @param prometheusRule.enabled if true then a PrometheusRule with alerting rules for the Orchestration Cluster will be deployed, which allows an installed prometheus controller to evaluate them
   enabled: false
