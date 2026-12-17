@@ -90,6 +90,11 @@ func (f *fake) triage(t *testing.T) *triage {
 			fmt.Fprint(w, f.answer)
 		case r.URL.Path == "/slack" && f.slackStatus != 0:
 			w.WriteHeader(f.slackStatus)
+		case r.URL.Path == "/slack":
+			if r.Header.Get("Authorization") != "Bearer slack-token" {
+				t.Error("missing Slack bot token")
+			}
+			fmt.Fprint(w, `{"ok":true}`)
 		case strings.Contains(r.URL.Path, "/issues/"):
 			fmt.Fprint(w, `{"user":{"login":"author","type":"User"}}`)
 		case strings.Contains(r.URL.Path, "/teams/smx/") && f.internal:
@@ -106,6 +111,7 @@ func (f *fake) triage(t *testing.T) *triage {
 		gleanURL:   server.URL + "/glean",
 		gleanToken: "glean-token",
 		slackURL:   server.URL + "/slack",
+		slackToken: "slack-token",
 		owner:      "camunda",
 		repo:       "camunda-platform-helm",
 		serverURL:  "https://github.com",
