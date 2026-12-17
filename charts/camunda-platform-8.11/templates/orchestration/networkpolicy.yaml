@@ -7,5 +7,6 @@
       "ports" (list $svc.httpPort $svc.commandPort $svc.internalPort $svc.managementPort $svc.grpcPort)
       "publicPorts" (list $svc.httpPort $svc.grpcPort)
       "networkPolicy" .Values.orchestration.networkPolicy
+      "component" "orchestration"
       "context" .) }}
 {{- end -}}
