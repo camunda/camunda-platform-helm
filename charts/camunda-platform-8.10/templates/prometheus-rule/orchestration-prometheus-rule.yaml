@@ -1,0 +1,74 @@
+{{- if and .Values.prometheusRule.enabled (eq (include "camundaPlatform.orchestrationEnabled" .) "true") -}}
+{{- /* NOTE: the alerts select the broker pods of this release by StatefulSet name. With the zone-aware
+scheme the StatefulSet carries the zone in its name, and the unzoned one is kept next to it while
+keepUnzonedBrokers retains it, so the selector lists the names of the generations that exist. */ -}}
+{{- $names := list (include "orchestration.fullname" .) -}}
+{{- if eq (include "orchestration.zoneAware" .) "true" -}}
+{{- $partitioning := include "camundaPlatform.partitioning" . | fromJson -}}
+{{- $names = list (include "orchestration.zoneFullname" (dict "context" . "zone" $partitioning.zone)) -}}
+{{- if $partitioning.keepUnzonedBrokers -}}
+{{- $names = append $names (include "orchestration.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+{{- $pods := ternary (printf "(%s)" (join "|" $names)) (index $names 0) (gt (len $names) 1) -}}
+{{- $selector := printf `{namespace="%s", pod=~"%s-[0-9]+"}` .Release.Namespace $pods -}}
+{{- $alerts := .Values.prometheusRule.alerts -}}
+{{- /* NOTE: every alert carries camunda_release, because the pending incidents alert is summed per
+namespace and two releases in one namespace would otherwise raise identical alerts that
+Alertmanager merges. The latency quantile keeps physicalTenant so that a fast tenant cannot mask
+a slow one that shares its pod and partition number. */ -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "orchestration.fullname" . }}
+  labels: {{- include "camundaPlatform.labels" . | nindent 4 }}
+    {{- tpl (toYaml .Values.prometheusRule.labels) . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ include "orchestration.fullname" . }}.rules
+      rules:
+        {{- if $alerts.partitionHealth.enabled }}
+        - alert: CamundaPartitionUnhealthy
+          expr: zeebe_health{{ $selector }} < 1
+          for: {{ $alerts.partitionHealth.for }}
+          labels:
+            severity: {{ $alerts.partitionHealth.severity | quote }}
+            camunda_release: {{ .Release.Name | quote }}
+          annotations:
+            summary: Partition {{ `{{ $labels.partition }}` }} is unhealthy on {{ `{{ $labels.pod }}` }}
+            description: The health of partition {{ `{{ $labels.partition }}` }} on {{ `{{ $labels.pod }}` }} has not been healthy for {{ $alerts.partitionHealth.for }}.
+        {{- end }}
+        {{- if $alerts.exporterState.enabled }}
+        - alert: CamundaExporterNotExporting
+          expr: zeebe_exporter_state{{ $selector }} != 0
+          for: {{ $alerts.exporterState.for }}
+          labels:
+            severity: {{ $alerts.exporterState.severity | quote }}
+            camunda_release: {{ .Release.Name | quote }}
+          annotations:
+            summary: An exporter on partition {{ `{{ $labels.partition }}` }} is not exporting on {{ `{{ $labels.pod }}` }}
+            description: An exporter on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }} has not been in the exporting state for {{ $alerts.exporterState.for }}.
+        {{- end }}
+        {{- if $alerts.exporterLag.enabled }}
+        - alert: CamundaExporterLagHigh
+          expr: histogram_quantile(0.99, sum by (le, namespace, pod, physicalTenant, partition) (rate(zeebe_exporting_latency_seconds_bucket{{ $selector }}[5m]))) > {{ $alerts.exporterLag.thresholdSeconds }}
+          for: {{ $alerts.exporterLag.for }}
+          labels:
+            severity: {{ $alerts.exporterLag.severity | quote }}
+            camunda_release: {{ .Release.Name | quote }}
+          annotations:
+            summary: Exporting lag is high on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }}
+            description: The P99 time between writing a record and exporting it on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }} has been above {{ $alerts.exporterLag.thresholdSeconds }}s for {{ $alerts.exporterLag.for }}.
+        {{- end }}
+        {{- if $alerts.pendingIncidents.enabled }}
+        - alert: CamundaPendingIncidents
+          expr: sum by (namespace) (zeebe_pending_incidents{{ $selector }}) > {{ $alerts.pendingIncidents.threshold }}
+          for: {{ $alerts.pendingIncidents.for }}
+          labels:
+            severity: {{ $alerts.pendingIncidents.severity | quote }}
+            camunda_release: {{ .Release.Name | quote }}
+          annotations:
+            summary: Process instances have unresolved incidents in {{ `{{ $labels.namespace }}` }}
+            description: More than {{ $alerts.pendingIncidents.threshold }} incidents have been pending for {{ $alerts.pendingIncidents.for }}.
+        {{- end }}
+{{- end }}
