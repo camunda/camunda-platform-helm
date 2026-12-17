@@ -60,3 +60,17 @@ func TestHarborRegistryDescribe(t *testing.T) {
 		t.Fatalf("Prepare: %v", err)
 	}
 }
+
+func TestHarborRegistryPreflightOSEnv(t *testing.T) {
+	for _, n := range []string{"HARBOR_USERNAME", "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD", "NEXUS_USERNAME", "HARBOR_PASSWORD", "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD", "NEXUS_PASSWORD"} {
+		t.Setenv(n, "")
+	}
+	if f := (HarborRegistry{}).Preflight(context.Background(), Env{}); len(f) != 1 || f[0].OK {
+		t.Fatalf("Preflight without env = %+v, want one failing finding", f)
+	}
+	t.Setenv("HARBOR_USERNAME", "u")
+	t.Setenv("HARBOR_PASSWORD", "p")
+	if f := (HarborRegistry{}).Preflight(context.Background(), Env{}); len(f) != 1 || !f[0].OK {
+		t.Fatalf("Preflight with env = %+v, want one OK finding", f)
+	}
+}
