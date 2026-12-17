@@ -1792,11 +1792,6 @@
                 "labels": {"additionalProperties": true}
             }
         },
-        "prometheusRule": {
-            "properties": {
-                "labels": {"additionalProperties": true}
-            }
-        },
         "camundaHub": {
             "type": "object",
             "description": "override values for Camunda Hub; takes precedence over the legacy top-level webModeler.* values.",
