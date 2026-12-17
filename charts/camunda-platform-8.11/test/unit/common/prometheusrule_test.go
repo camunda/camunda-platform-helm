@@ -164,6 +164,39 @@ func TestPrometheusRuleRendering(t *testing.T) {
 			},
 		},
 		{
+			Name: "TestDurationsAndThresholdFollowTheValues",
+			Values: map[string]string{
+				"prometheusRule.enabled":                           "true",
+				"prometheusRule.alerts.partitionHealth.for":        "1h",
+				"prometheusRule.alerts.exporterState.for":          "2h",
+				"prometheusRule.alerts.exporterLag.for":            "3h",
+				"prometheusRule.alerts.pendingIncidents.enabled":   "true",
+				"prometheusRule.alerts.pendingIncidents.for":       "4h",
+				"prometheusRule.alerts.pendingIncidents.threshold": "7",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				for _, d := range []string{"for: 1h", "for: 2h", "for: 3h", "for: 4h"} {
+					require.Contains(t, output, d)
+				}
+				require.Contains(t, output, `[0-9]+"}) > 7`)
+			},
+		},
+		{
+			Name: "TestPartitionHealthAndExporterStateCanBeTurnedOff",
+			Values: map[string]string{
+				"prometheusRule.enabled":                        "true",
+				"prometheusRule.alerts.partitionHealth.enabled": "false",
+				"prometheusRule.alerts.exporterState.enabled":   "false",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.NotContains(t, output, "alert: CamundaPartitionUnhealthy")
+				require.NotContains(t, output, "alert: CamundaExporterNotExporting")
+				require.Contains(t, output, "alert: CamundaExporterLagHigh")
+			},
+		},
+		{
 			Name:   "TestSelectorStaysPlainWithRoundRobin",
 			Values: map[string]string{"prometheusRule.enabled": "true"},
 			Verifier: func(t *testing.T, output string, err error) {
@@ -209,6 +242,8 @@ tests:
         values: '1 1 1 1 1 1 1 1 1'
       - series: 'zeebe_health{namespace="other", pod="camunda-platform-test-zeebe-0", partition="1"}'
         values: '0 0 0 0 0 0 0 0 0'
+      - series: 'zeebe_health{namespace="NS", pod="camunda-platform-test-zeebe-2", partition="1"}'
+        values: '2 2 2 2 2 2 2 2 2'
     alert_rule_test:
       - eval_time: 3m
         alertname: CamundaPartitionUnhealthy
@@ -227,7 +262,7 @@ tests:
               description: The health of partition 1 on camunda-platform-test-zeebe-0 has not been healthy for 5m.
   - interval: 1m
     input_series:
-      - series: 'zeebe_exporter_state{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", exporter="camundaexporter"}'
+      - series: 'zeebe_exporter_state{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
         values: '0+0x5 1+0x20'
     alert_rule_test:
       - eval_time: 5m
@@ -242,10 +277,9 @@ tests:
               namespace: NS
               pod: camunda-platform-test-zeebe-0
               partition: "1"
-              exporter: camundaexporter
             exp_annotations:
               summary: An exporter on partition 1 is not exporting on camunda-platform-test-zeebe-0
-              description: Exporter camundaexporter on partition 1 of camunda-platform-test-zeebe-0 has not been in the exporting state for 15m.
+              description: An exporter on partition 1 of camunda-platform-test-zeebe-0 has not been in the exporting state for 15m.
   - interval: 1m
     input_series:
       - series: 'zeebe_exporting_latency_seconds_bucket{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1", le="0.005"}'
@@ -296,7 +330,7 @@ tests:
               description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 5s for 10m.
   - interval: 1m
     input_series:
-      - series: 'zeebe_pending_incidents{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
+      - series: 'zeebe_pending_incidents_total{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
         values: '0+0x10 3+0x60'
     alert_rule_test:
       - eval_time: 20m

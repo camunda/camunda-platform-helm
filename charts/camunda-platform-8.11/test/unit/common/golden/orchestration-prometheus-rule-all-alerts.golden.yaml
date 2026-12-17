@@ -32,7 +32,7 @@ spec:
             camunda_release: "camunda-platform-test"
           annotations:
             summary: An exporter on partition {{ $labels.partition }} is not exporting on {{ $labels.pod }}
-            description: Exporter {{ $labels.exporter }} on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
+            description: An exporter on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
         - alert: CamundaExporterLagHigh
           expr: histogram_quantile(0.99, sum by (le, namespace, pod, physicalTenant, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}[5m]))) > 8
           for: 10m
@@ -43,7 +43,7 @@ spec:
             summary: Exporting lag is high on partition {{ $labels.partition }} of {{ $labels.pod }}
             description: The P99 time between writing a record and exporting it on partition {{ $labels.partition }} of {{ $labels.pod }} has been above 8s for 10m.
         - alert: CamundaPendingIncidents
-          expr: sum by (namespace) (zeebe_pending_incidents{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}) > 0
+          expr: sum by (namespace) (zeebe_pending_incidents_total{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}) > 0
           for: 30m
           labels:
             severity: info

@@ -7648,7 +7648,7 @@
                             "properties": {
                                 "enabled": {
                                     "type": "boolean",
-                                    "description": "if true then the alert for unhealthy partitions is rendered",
+                                    "description": "if true then the alert for unhealthy (0) or dead (-1) partitions is rendered. A recovering partition (2) does not alert, so restarts and long replays do not page",
                                     "default": true
                                 },
                                 "for": {

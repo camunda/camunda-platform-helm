@@ -47,7 +47,7 @@ spec:
             camunda_release: {{ .Release.Name | quote }}
           annotations:
             summary: An exporter on partition {{ `{{ $labels.partition }}` }} is not exporting on {{ `{{ $labels.pod }}` }}
-            description: Exporter {{ `{{ $labels.exporter }}` }} on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }} has not been in the exporting state for {{ $alerts.exporterState.for }}.
+            description: An exporter on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }} has not been in the exporting state for {{ $alerts.exporterState.for }}.
         {{- end }}
         {{- if $alerts.exporterLag.enabled }}
         - alert: CamundaExporterLagHigh
@@ -62,7 +62,7 @@ spec:
         {{- end }}
         {{- if $alerts.pendingIncidents.enabled }}
         - alert: CamundaPendingIncidents
-          expr: sum by (namespace) (zeebe_pending_incidents{{ $selector }}) > {{ $alerts.pendingIncidents.threshold }}
+          expr: sum by (namespace) (zeebe_pending_incidents_total{{ $selector }}) > {{ $alerts.pendingIncidents.threshold }}
           for: {{ $alerts.pendingIncidents.for }}
           labels:
             severity: {{ $alerts.pendingIncidents.severity }}

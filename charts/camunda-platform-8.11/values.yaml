@@ -3361,8 +3361,9 @@ prometheusRule:
   labels:
     ## @param prometheusRule.labels.release
     release: metrics
+  ## @extra prometheusRule.alerts configures the baseline Orchestration Cluster alerts; each can be turned off, and its duration, severity and threshold changed
   alerts:
-    ## @param prometheusRule.alerts.partitionHealth.enabled if true then the alert for unhealthy partitions is rendered
+    ## @param prometheusRule.alerts.partitionHealth.enabled if true then the alert for unhealthy (0) or dead (-1) partitions is rendered. A recovering partition (2) does not alert, so restarts and long replays do not page
     ## @param prometheusRule.alerts.partitionHealth.for defines how long a partition must be unhealthy before the alert fires
     ## @param prometheusRule.alerts.partitionHealth.severity defines the value of the severity label of the alert
     partitionHealth:

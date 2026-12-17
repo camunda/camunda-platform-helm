@@ -32,7 +32,7 @@ spec:
             camunda_release: "camunda-platform-test"
           annotations:
             summary: An exporter on partition {{ $labels.partition }} is not exporting on {{ $labels.pod }}
-            description: Exporter {{ $labels.exporter }} on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
+            description: An exporter on partition {{ $labels.partition }} of {{ $labels.pod }} has not been in the exporting state for 15m.
         - alert: CamundaExporterLagHigh
           expr: histogram_quantile(0.99, sum by (le, namespace, pod, physicalTenant, partition) (rate(zeebe_exporting_latency_seconds_bucket{namespace="camunda-platform-test", pod=~"camunda-platform-test-zeebe-[0-9]+"}[5m]))) > 5
           for: 10m
