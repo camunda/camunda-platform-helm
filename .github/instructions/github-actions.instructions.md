@@ -182,8 +182,9 @@ All secrets come from Vault. Use the `camunda/infraex-common-config/.github/acti
 Always set `export_env: false` so the values are **not** written to the job-wide `$GITHUB_ENV`.
 Give the step an `id:` and pass each secret only into the specific step that consumes it, via
 `${{ fromJSON(steps.<id>.outputs.secrets || '{}').<NAME> }}`. Log in with GitHub OIDC (the composite only supports it) and grant the job
-`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). A
-reusable workflow receives `VAULT_JWT_PATH`, `VAULT_JWT_ROLE` and `VAULT_JWT_AUDIENCE` as
+`id-token: write`; do not add AppRole logins (`VAULT_ROLE_ID`, `VAULT_SECRET_ID`). Read the
+SMX secrets under `secret/data/products/smx/ci/` with the role `github-actions-smx-ci`, named
+inline. A reusable workflow receives `VAULT_ADDR`, `VAULT_JWT_PATH` and `VAULT_JWT_AUDIENCE` as
 secrets, and its caller job must grant `id-token: write` as well:
 
 ```yaml
@@ -193,11 +194,11 @@ secrets, and its caller job must grant `id-token: write` as well:
   with:
     url: ${{ secrets.VAULT_ADDR }}
     path: ${{ secrets.VAULT_JWT_PATH }}
-    role: ${{ secrets.VAULT_JWT_ROLE }}
+    role: github-actions-smx-ci
     jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
     secrets: |
-      secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
-      secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+      secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+      secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
     export_env: false
 
 # Consume in a GitHub Action via its `with:` inputs — no env var needed:
@@ -330,13 +331,12 @@ Other valid CI commit types: `chore(release):`, `chore(deps):`, `docs:`.
   uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
 ```
 
-After installing Go tools, reshim asdf if using custom Go binaries:
+Install Go-based tools with their make target:
 
 ```yaml
 - name: Install license tool
   run: |
     make go.addlicense-install
-    asdf reshim golang
 ```
 
 ### 7. Concurrency for PR Workflows
@@ -381,4 +381,4 @@ For SHA pinning, Vault-only secrets, `export_env: false` (and its one exception)
 - Vault composite: <https://github.com/camunda/infraex-common-config/tree/main/.github/actions/vault-secrets>
 - Reusable workflows: <https://docs.github.com/en/actions/using-workflows/reusing-workflows>
 - `.github/AGENTS.md` — CI architecture and integration test patterns
-- `.tool-versions` — pinned tool versions for `asdf`
+- `.tool-versions` — pinned tool versions, installed by the tooling installer

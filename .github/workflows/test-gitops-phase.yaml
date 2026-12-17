@@ -54,12 +54,12 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           export_env: false
           secrets: |
-            secret/data/products/distribution/ci DOCKERHUB_USERNAME | DOCKERHUB_USERNAME;
-            secret/data/products/distribution/ci DOCKERHUB_PASSWORD | DOCKERHUB_PASSWORD;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_USERNAME;
+            secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_PASSWORD;
 
       - name: Install Argo CD
         if: matrix.controller == 'argocd'
@@ -139,5 +139,5 @@ jobs:
           job_name: "reconcile/${{ matrix.controller }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: github-actions-smx-ci
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}

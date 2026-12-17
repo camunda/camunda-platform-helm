@@ -37,12 +37,12 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
           export_env: false
 
       - name: Shepherd release-please PR through merge queue
@@ -106,11 +106,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           export_env: false
           secrets: |
-            secret/data/products/distribution/ci/ci-analytics gcloud_sa_key | gcloud_sa_key;
+            secret/data/products/smx/ci/ci-analytics gcloud_sa_key;
 
       - uses: camunda/infra-global-github-actions/submit-build-status@ead99f6c9c536f5c47e443929d47e8fcfdb05a81 # submit-build-status-1.3.3
         if: ${{ always() && fromJSON(steps.build-status-secrets.outputs.secrets || '{}').gcloud_sa_key != '' }}

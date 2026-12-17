@@ -21,7 +21,7 @@ on:
       VAULT_JWT_PATH:
         required: true
       VAULT_JWT_ROLE:
-        required: true
+        required: false
       VAULT_JWT_AUDIENCE:
         required: true
 
@@ -75,11 +75,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci GH_APP_ID_DISTRO_CI | GH_APP_ID_DISTRO_CI;
-            secret/data/products/distribution/ci GH_APP_PRIVATE_KEY_DISTRO_CI | GH_APP_PRIVATE_KEY_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
+            secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
           export_env: false
       - name: Generate repository-scoped token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0

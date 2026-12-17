@@ -103,6 +103,10 @@ on:
         description: (optional) defines how to map Vault secrets to distro CI environment variables
         required: false
         type: string
+      vault-jwt-role:
+        description: (optional) Vault role for the caller's own secrets, used for vault-secret-mapping and the QA GitHub App token. Default is the caller's VAULT_JWT_ROLE secret
+        required: false
+        type: string
       auth-data:
         required: false
         type: string
@@ -459,11 +463,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: CI Setup - Shared integration test setup
@@ -486,7 +490,7 @@ jobs:
         env:
           VAULT_ADDR:       ${{ secrets.VAULT_ADDR }}
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
-          VAULT_JWT_ROLE:   ${{ secrets.VAULT_JWT_ROLE }}
+          VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
           GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
           GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
@@ -892,7 +896,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   upgrade:
@@ -1006,11 +1010,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: CI Setup - Shared integration test setup
@@ -1034,7 +1038,7 @@ jobs:
         env:
           VAULT_ADDR:       ${{ secrets.VAULT_ADDR }}
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
-          VAULT_JWT_ROLE:   ${{ secrets.VAULT_JWT_ROLE }}
+          VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
           GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
           GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
@@ -1269,7 +1273,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   playwright-e2e-tests-after-install:
@@ -1315,13 +1319,13 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
           export_env: false
 
       - name: Import GitHub App credentials from Vault
@@ -1330,11 +1334,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: Run Playwright E2E Tests
@@ -1395,7 +1399,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.suite }}/${{ matrix.shard_index }}-of-${{ matrix.shard_total }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   # Shadow job: runs the full E2E suite for the dedicated 'shadow-e2e' scenario.
@@ -1436,13 +1440,13 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
           export_env: false
 
       - name: Import GitHub App credentials from Vault
@@ -1451,11 +1455,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: Run full E2E suite (shadow)
@@ -1500,7 +1504,7 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   # Multi-namespace topology job: runs the smoke suite against each
@@ -1582,13 +1586,13 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
           export_env: false
 
       - name: Generate E2E repository token
@@ -1601,7 +1605,7 @@ jobs:
           github-app-private-key-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
           vault-auth-method: jwt
           vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-          vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+          vault-auth-jwt-role: ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           vault-url: ${{ secrets.VAULT_ADDR }}
           owner: camunda
@@ -1613,11 +1617,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: Run Playwright E2E Tests (multi-namespace topology)
@@ -1667,7 +1671,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.orchestration_suffix }}/${{ matrix.shard_index }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   playwright-e2e-tests-after-upgrade:
@@ -1711,13 +1715,13 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
           export_env: false
 
       - name: Import GitHub App credentials from Vault
@@ -1726,11 +1730,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: Run Playwright E2E Tests
@@ -1773,7 +1777,7 @@ jobs:
           job_name: "${{ github.job }}/${{ matrix.shardIndex }}-of-${{ matrix.shardTotal }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   merge-e2e-reports:
@@ -2043,20 +2047,20 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_NAME | DISTRO_CI_GCP_GKE_CLUSTER_NAME;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_GKE_CLUSTER_LOCATION | DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER | DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
-            secret/data/products/distribution/ci DISTRO_CI_GCP_SERVICE_ACCOUNT | DISTRO_CI_GCP_SERVICE_ACCOUNT;
-            secret/data/products/distribution/ci AUTH0_DOMAIN | AUTH0_DOMAIN;
-            secret/data/products/distribution/ci AUTH0_MGMT_CLIENT_ID | AUTH0_MGMT_CLIENT_ID;
-            secret/data/products/distribution/ci AUTH0_MGMT_CLIENT_SECRET | AUTH0_MGMT_CLIENT_SECRET;
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_ID | ENTRA_APP_CLIENT_ID;
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_SECRET | ENTRA_APP_CLIENT_SECRET;
-            secret/data/products/distribution/ci ENTRA_APP_OBJECT_ID | ENTRA_APP_OBJECT_ID;
-            secret/data/products/distribution/ci ENTRA_APP_DIRECTORY_ID | ENTRA_APP_DIRECTORY_ID;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
+            secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
+            secret/data/products/smx/ci/auth0 AUTH0_DOMAIN;
+            secret/data/products/smx/ci/auth0 AUTH0_MGMT_CLIENT_ID;
+            secret/data/products/smx/ci/auth0 AUTH0_MGMT_CLIENT_SECRET;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_ID;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
+            secret/data/products/smx/ci/entra ENTRA_APP_OBJECT_ID;
+            secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
           export_env: false
 
       - name: Import GitHub App credentials from Vault
@@ -2065,11 +2069,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: smx-gha-helm-integration
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_ID | APP_ID;
-            secret/data/products/distribution/ci/github-app-manage-gh-envs APP_KEY | APP_KEY;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
+            secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
           export_env: false
 
       - name: CI Setup - Authenticate to cluster
@@ -2232,5 +2236,5 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: smx-gha-helm-integration
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}

@@ -49,7 +49,7 @@ runs:
       jwt_audience: ${{ inputs.secret_vault_jwt_audience }}
       export_env: false  # we rely on step outputs, no need for environment variables
       secrets: |
-        secret/data/products/distribution/ci/ci-analytics gcloud_sa_key | gcloud_sa_key;
+        secret/data/products/smx/ci/ci-analytics gcloud_sa_key;
 
   - name: Check secrets availability
     if: ${{ always() && fromJSON(steps.secrets.outputs.secrets || '{}').gcloud_sa_key == '' }}

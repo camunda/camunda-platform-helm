@@ -21,7 +21,7 @@ permissions:
   id-token: write
 
 env:
-  VAULT_DISTRO_CI_PATH: secret/data/products/distribution/ci
+  VAULT_DISTRO_CI_PATH: secret/data/products/smx/ci/github-app-distro-ci
 
 jobs:
   dispatch:
@@ -89,7 +89,7 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           export_env: false
           secrets: |

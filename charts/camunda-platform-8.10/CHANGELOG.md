@@ -1,5 +1,19 @@
 # Changelog
 
+## [15.4.8](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.4.7...camunda-platform-8.10-15.4.8) (2026-12-16)
+
+
+### Bug Fixes
+
+* render Optimize client-id-claim on 8.10 so the public API accepts API clients ([#8085](https://github.com/camunda/camunda-platform-helm/issues/8085)) ([3bbb1cc](https://github.com/camunda/camunda-platform-helm/commit/3bbb1cc18fbf4f96b7c19a6fba3009c74e3d00fa))
+* warn on unrecognized Hub cluster versions in 8.10 and 8.11 ([#8198](https://github.com/camunda/camunda-platform-helm/issues/8198)) ([b3a9c7a](https://github.com/camunda/camunda-platform-helm/commit/b3a9c7ac66dd091a8e0efd835e46aa0a4161c34f))
+
+
+### Dependencies
+
+* update camunda-platform-8.10 images (patch) ([#8069](https://github.com/camunda/camunda-platform-helm/issues/8069)) ([a1041b6](https://github.com/camunda/camunda-platform-helm/commit/a1041b60428e30f2101885f41c5a10fbd331e77f))
+* update golang to v1.27.5 ([#8145](https://github.com/camunda/camunda-platform-helm/issues/8145)) ([01ebf1e](https://github.com/camunda/camunda-platform-helm/commit/01ebf1eade0bb9b386a6bf11c5dce8e692ef86e5))
+
 ## [15.4.7](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.4.6...camunda-platform-8.10-15.4.7) (2026-12-01)
 
 

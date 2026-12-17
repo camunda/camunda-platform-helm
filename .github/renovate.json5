@@ -117,6 +117,13 @@
       schedule: ['every weekend'],
     },
     {
+      matchFileNames: ['.tool-versions'],
+      matchDepNames: ['go', 'golang', 'node', 'python'],
+      matchDatasources: ['docker', 'github-tags', 'golang-version', 'node-version'],
+      matchUpdateTypes: ['patch'],
+      schedule: ['at any time'],
+    },
+    {
       matchManagers: ['custom.regex'],
       matchDepNames: ['helm/helm'],
       allowedVersions: '<4.0.0',
@@ -525,8 +532,8 @@
     {
       hostType: 'docker',
       matchHost: 'https://registry.camunda.cloud',
-      username: 'ci-distribution',
-      password: '{{ secrets.DISTRO_CAMUNDA_DOCKER_REGISTRY_PASSWORD }}',
+      authType: 'Basic',
+      token: '{{ secrets.INFRA_CAMUNDA_PUBLIC_HARBOR_TOKEN }}',
     },
   ],
 }

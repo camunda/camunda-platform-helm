@@ -40,13 +40,13 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_ID | ENTRA_APP_CLIENT_ID;
-            secret/data/products/distribution/ci ENTRA_APP_CLIENT_SECRET | ENTRA_APP_CLIENT_SECRET;
-            secret/data/products/distribution/ci ENTRA_APP_DIRECTORY_ID | ENTRA_APP_DIRECTORY_ID;
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_ID;
+            secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
+            secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
           export_env: false
       - name: Sweep Entra login app registrations
         id: sweep
@@ -117,5 +117,5 @@ jobs:
           build_status: ${{ job.status }}
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: github-actions-smx-ci
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}

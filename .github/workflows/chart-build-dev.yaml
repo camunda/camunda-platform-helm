@@ -170,11 +170,11 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci HARBOR_REGISTRY_USER | HARBOR_REGISTRY_USER;
-            secret/data/products/distribution/ci HARBOR_REGISTRY_PASSWORD | HARBOR_REGISTRY_PASSWORD;
+            secret/data/products/smx/ci/harbor HARBOR_REGISTRY_USER;
+            secret/data/products/smx/ci/harbor HARBOR_REGISTRY_PASSWORD;
           export_env: false
 
       - name: Install tools
@@ -717,7 +717,7 @@ jobs:
           job_name: "build/${{ matrix.chart.version }}"
           secret_vault_address: ${{ secrets.VAULT_ADDR }}
           secret_vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
-          secret_vault_jwt_role: ${{ secrets.VAULT_JWT_ROLE }}
+          secret_vault_jwt_role: github-actions-smx-ci
           secret_vault_jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
   notify-on-failure:
@@ -734,10 +734,10 @@ jobs:
         with:
           url: ${{ secrets.VAULT_ADDR }}
           path: ${{ secrets.VAULT_JWT_PATH }}
-          role: ${{ secrets.VAULT_JWT_ROLE }}
+          role: github-actions-smx-ci
           jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/distribution/ci SLACK_DISTRO_BOT_WEBHOOK | SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
           export_env: false
       - name: Send Slack notification
         continue-on-error: true
