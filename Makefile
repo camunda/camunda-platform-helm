@@ -11,29 +11,6 @@ readmeGeneratorVersion = 2.7.2
 install.readme-generator:
 	npm install -g @bitnami/readme-generator-for-helm@$(readmeGeneratorVersion)
 
-promtoolVersion = 3.5.0
-promtoolSha256Amd64 = e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a
-promtoolSha256Arm64 = 173389cc42bf09c4e6e54cb53fa07a5a835d7c261e14775d2183181d6e385d1c
-promtoolInstallDir ?= $(HOME)/.local/bin
-
-# tools.promtool-install: install the pinned promtool, which the PrometheusRule unit tests run
-.PHONY: tools.promtool-install
-tools.promtool-install:
-	set -euo pipefail; \
-	case "$$(uname -m)" in \
-		x86_64) arch=amd64; sha="$(promtoolSha256Amd64)";; \
-		aarch64|arm64) arch=arm64; sha="$(promtoolSha256Arm64)";; \
-		*) echo "unsupported architecture $$(uname -m)" >&2; exit 1;; \
-	esac; \
-	name="prometheus-$(promtoolVersion).linux-$${arch}"; \
-	tmp="$$(mktemp -d)"; trap 'rm -rf "$${tmp}"' EXIT; \
-	wget -q -O "$${tmp}/prom.tgz" "https://github.com/prometheus/prometheus/releases/download/v$(promtoolVersion)/$${name}.tar.gz"; \
-	echo "$${sha}  $${tmp}/prom.tgz" | sha256sum -c -; \
-	tar -xzf "$${tmp}/prom.tgz" -C "$${tmp}" "$${name}/promtool"; \
-	mkdir -p "$(promtoolInstallDir)"; \
-	install -m 0755 "$${tmp}/$${name}/promtool" "$(promtoolInstallDir)/promtool"; \
-	"$(promtoolInstallDir)/promtool" --version | head -n 1
-
 #########################################################
 ######### Go.
 #########################################################

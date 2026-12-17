@@ -62,7 +62,6 @@ func (s *UnknownValuesTest) TestWarningsWhenKeysAreUnknown() {
 				"global.annotations.custom":                "value",
 				"global.strictValues":                      "true",
 				"prometheusServiceMonitor.labels.custom":   "value",
-				"prometheusRule.labels.custom":             "value",
 			},
 			Verifier: s.verifyWarningsAbsent,
 		},
