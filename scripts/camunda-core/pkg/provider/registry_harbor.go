@@ -19,17 +19,12 @@ import (
 	"os"
 	"strings"
 
-	"scripts/camunda-core/pkg/utils"
+	"scripts/camunda-core/pkg/docker"
 )
 
 const (
 	harborHost     = "registry.camunda.cloud"
 	harborPullName = "registry-camunda-cloud"
-)
-
-var (
-	harborUsernameEnv = []string{"HARBOR_USERNAME", "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD", "NEXUS_USERNAME"}
-	harborPasswordEnv = []string{"HARBOR_PASSWORD", "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD", "NEXUS_PASSWORD"}
 )
 
 // HarborRegistry is the registry slot provider for the Camunda Harbor registry.
@@ -46,18 +41,11 @@ func (h HarborRegistry) Preflight(_ context.Context, _ Env) []Finding {
 	if lookup == nil {
 		lookup = os.Getenv
 	}
-	first := func(names []string) string {
-		vals := make([]string, len(names))
-		for i, n := range names {
-			vals[i] = lookup(n)
-		}
-		return utils.FirstNonEmpty(vals...)
-	}
-	if first(harborUsernameEnv) == "" || first(harborPasswordEnv) == "" {
+	if docker.FirstHarborEnv(lookup, docker.HarborUsernameEnv) == "" || docker.FirstHarborEnv(lookup, docker.HarborPasswordEnv) == "" {
 		return []Finding{{
 			Code:        "registry.harbor.credentials",
 			Message:     "Harbor credentials not provided",
-			Remediation: "set one of " + strings.Join(harborUsernameEnv, ", ") + " and one of " + strings.Join(harborPasswordEnv, ", "),
+			Remediation: "set one of " + strings.Join(docker.HarborUsernameEnv, ", ") + " and one of " + strings.Join(docker.HarborPasswordEnv, ", "),
 		}}
 	}
 	return []Finding{{OK: true, Code: "registry.harbor.credentials", Message: "Harbor credentials found"}}
@@ -71,7 +59,7 @@ func (HarborRegistry) Describe() map[string]any {
 		"name":        "harbor",
 		"host":        harborHost,
 		"pullSecret":  harborPullName,
-		"usernameEnv": harborUsernameEnv,
-		"passwordEnv": harborPasswordEnv,
+		"usernameEnv": docker.HarborUsernameEnv,
+		"passwordEnv": docker.HarborPasswordEnv,
 	}
 }

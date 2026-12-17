@@ -42,15 +42,31 @@ func EnsureDockerHubLogin(ctx context.Context, username, password string) error 
 	return executil.RunCommandWithStdin(ctx, "docker", args, nil, "", []byte(password))
 }
 
+// HarborUsernameEnv and HarborPasswordEnv list the environment variables read,
+// in order, for Harbor credentials.
+var (
+	HarborUsernameEnv = []string{"HARBOR_USERNAME", "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD", "NEXUS_USERNAME"}
+	HarborPasswordEnv = []string{"HARBOR_PASSWORD", "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD", "NEXUS_PASSWORD"}
+)
+
+// FirstHarborEnv returns the first non-empty value of names read with lookup.
+func FirstHarborEnv(lookup func(string) string, names []string) string {
+	vals := make([]string, len(names))
+	for i, n := range names {
+		vals[i] = lookup(n)
+	}
+	return utils.FirstNonEmpty(vals...)
+}
+
 // EnsureHarborLogin logs into the Camunda Harbor registry (registry.camunda.cloud).
 // Falls back to HARBOR_USERNAME/HARBOR_PASSWORD, then TEST_DOCKER_USERNAME_CAMUNDA_CLOUD/TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD,
 // then NEXUS_USERNAME/NEXUS_PASSWORD env vars.
 func EnsureHarborLogin(ctx context.Context, username, password string) error {
 	if username == "" {
-		username = utils.FirstNonEmpty(os.Getenv("HARBOR_USERNAME"), os.Getenv("TEST_DOCKER_USERNAME_CAMUNDA_CLOUD"), os.Getenv("NEXUS_USERNAME"))
+		username = FirstHarborEnv(os.Getenv, HarborUsernameEnv)
 	}
 	if password == "" {
-		password = utils.FirstNonEmpty(os.Getenv("HARBOR_PASSWORD"), os.Getenv("TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD"), os.Getenv("NEXUS_PASSWORD"))
+		password = FirstHarborEnv(os.Getenv, HarborPasswordEnv)
 	}
 	if username == "" || password == "" {
 		return fmt.Errorf("login to Harbor failed: credentials not provided (set HARBOR_USERNAME/HARBOR_PASSWORD, TEST_DOCKER_USERNAME_CAMUNDA_CLOUD/TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD, or NEXUS_USERNAME/NEXUS_PASSWORD environment variables, or pass --docker-username/--docker-password flags)")
