@@ -20,7 +20,7 @@ spec:
           expr: zeebe_health{{ $selector }} < 1
           for: {{ $alerts.partitionHealth.for }}
           labels:
-            severity: {{ $alerts.partitionHealth.severity }}
+            severity: {{ $alerts.partitionHealth.severity | quote }}
             camunda_release: {{ .Release.Name | quote }}
           annotations:
             summary: Partition {{ `{{ $labels.partition }}` }} is unhealthy on {{ `{{ $labels.pod }}` }}
@@ -31,7 +31,7 @@ spec:
           expr: zeebe_exporter_state{{ $selector }} != 0
           for: {{ $alerts.exporterState.for }}
           labels:
-            severity: {{ $alerts.exporterState.severity }}
+            severity: {{ $alerts.exporterState.severity | quote }}
             camunda_release: {{ .Release.Name | quote }}
           annotations:
             summary: An exporter on partition {{ `{{ $labels.partition }}` }} is not exporting on {{ `{{ $labels.pod }}` }}
@@ -42,7 +42,7 @@ spec:
           expr: histogram_quantile(0.99, sum by (le, namespace, pod, physicalTenant, partition) (rate(zeebe_exporting_latency_seconds_bucket{{ $selector }}[5m]))) > {{ $alerts.exporterLag.thresholdSeconds }}
           for: {{ $alerts.exporterLag.for }}
           labels:
-            severity: {{ $alerts.exporterLag.severity }}
+            severity: {{ $alerts.exporterLag.severity | quote }}
             camunda_release: {{ .Release.Name | quote }}
           annotations:
             summary: Exporting lag is high on partition {{ `{{ $labels.partition }}` }} of {{ `{{ $labels.pod }}` }}
@@ -50,10 +50,10 @@ spec:
         {{- end }}
         {{- if $alerts.pendingIncidents.enabled }}
         - alert: CamundaPendingIncidents
-          expr: sum by (namespace) (zeebe_pending_incidents_total{{ $selector }}) > {{ $alerts.pendingIncidents.threshold }}
+          expr: sum by (namespace) (zeebe_pending_incidents{{ $selector }}) > {{ $alerts.pendingIncidents.threshold }}
           for: {{ $alerts.pendingIncidents.for }}
           labels:
-            severity: {{ $alerts.pendingIncidents.severity }}
+            severity: {{ $alerts.pendingIncidents.severity | quote }}
             camunda_release: {{ .Release.Name | quote }}
           annotations:
             summary: Process instances have unresolved incidents in {{ `{{ $labels.namespace }}` }}

@@ -104,6 +104,30 @@ func TestPrometheusRuleRendering(t *testing.T) {
 			},
 		},
 		{
+			Name: "TestPendingIncidentsQueriesTheExposedGaugeName",
+			Values: map[string]string{
+				"prometheusRule.enabled":                         "true",
+				"prometheusRule.alerts.pendingIncidents.enabled": "true",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				// The broker registers the gauge zeebe.pending.incidents.total, and the Prometheus
+				// registry strips the reserved _total suffix, so the exposed series has no suffix.
+				require.Contains(t, output, "(zeebe_pending_incidents{")
+				require.NotContains(t, output, "zeebe_pending_incidents_total")
+			},
+		},
+		{
+			Name:   "TestSeverityIsAlwaysAString",
+			Values: map[string]string{"prometheusRule.enabled": "true"},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				// PrometheusRule labels must be strings; quoting keeps a value such as "1" a string.
+				require.Contains(t, output, `severity: "critical"`)
+				require.NotContains(t, output, "severity: critical")
+			},
+		},
+		{
 			Name: "TestSingleAlertDisabled",
 			Values: map[string]string{
 				"prometheusRule.enabled":                    "true",
@@ -291,7 +315,7 @@ tests:
               description: The P99 time between writing a record and exporting it on partition 1 of camunda-platform-test-zeebe-0 has been above 5s for 10m.
   - interval: 1m
     input_series:
-      - series: 'zeebe_pending_incidents_total{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
+      - series: 'zeebe_pending_incidents{namespace="NS", pod="camunda-platform-test-zeebe-0", partition="1"}'
         values: '0+0x10 3+0x60'
     alert_rule_test:
       - eval_time: 20m
