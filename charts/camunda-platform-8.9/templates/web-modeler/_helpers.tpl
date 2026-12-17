@@ -136,7 +136,7 @@ app.kubernetes.io/component: {{ .componentName }}
     {{- printf "jdbc:postgresql://%s:%s/%s"
         (tpl (toString .Values.webModeler.restapi.externalDatabase.host) .)
         (toString (.Values.webModeler.restapi.externalDatabase.port))
-        (tpl (toString .Values.webModeler.restapi.externalDatabase.database) .)
+        (tpl (toString (.Values.webModeler.restapi.externalDatabase.database | default "")) .)
       -}}
   {{- end -}}
 {{- end -}}
