@@ -44,7 +44,7 @@ annotations:
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
   artifacthub.io/changes: |
+    - kind: added
+      description: "Add opt-in PrometheusRule alerts, backport of #8210"
     - kind: fixed
-      description: "Render Optimize client-id-claim on 8.10 so the public API accepts API clients"
-    - kind: fixed
-      description: "Warn on unrecognized Hub cluster versions in 8.10 and 8.11"
+      description: "Allow 8.10 and 8.11 topology audiences to equal their own client ID for non-Keycloak issuers"
