@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -64,6 +63,8 @@ type DeploymentFlags struct {
 	ImageOverrides []string
 	// AllowDigestShadow keeps a pinned digest when a later layer changes only registry/repository.
 	AllowDigestShadow bool
+	// MirrorRegistry is a registry host written to global.image.registry and prefixed to busybox init container images.
+	MirrorRegistry string
 	// Extra helm arguments for advanced use cases (e.g., upgrade flows).
 	// These are appended to the helm command after all other arguments.
 	ExtraHelmArgs []string
@@ -376,6 +377,7 @@ func ApplyActiveDeployment(rc *RootConfig, flags *RuntimeFlags) error {
 	MergeStringField(&flags.Docker.DockerHubPassword, infra.DockerHubPassword, "", changed, "dockerhub-password")
 	MergeStringField(&flags.Deployment.RenderOutputDir, dep.RenderOutputDir, rc.RenderOutputDir, changed, "render-output-dir")
 	MergeStringField(&flags.Chart.RepoRoot, infra.RepoRoot, "", changed, "repo-root")
+	MergeStringField(&flags.Deployment.MirrorRegistry, dep.MirrorRegistry, rc.MirrorRegistry, changed, "mirror-registry")
 	// ChartRootOverlays: merge from config's ValuesPreset (comma-separated string → []string).
 	// CLI --values-preset sets ChartRootOverlays directly; config files provide ValuesPreset as a string.
 	if (changed == nil || !changed["values-preset"]) && len(flags.Chart.ChartRootOverlays) == 0 {
@@ -490,11 +492,14 @@ func Validate(flags *RuntimeFlags, cfgRes ...*ConfigResolution) error {
 		return fmt.Errorf("--ingress-hostname cannot be used with --ingress-subdomain or --ingress-base-domain; use either --ingress-hostname OR --ingress-subdomain with --ingress-base-domain")
 	}
 	if flags.Ingress.IngressSubdomain != "" && flags.Ingress.IngressBaseDomain == "" {
-		return fmt.Errorf("--ingress-base-domain is required when using --ingress-subdomain; valid values: %s", strings.Join(ValidIngressBaseDomains, ", "))
+		return DefaultDomainPolicy().RequiredError()
+	}
+	if err := ValidateMirrorRegistry(flags.Deployment.MirrorRegistry); err != nil {
+		return err
 	}
 	if flags.Ingress.IngressBaseDomain != "" {
-		if !IsValidIngressBaseDomain(flags.Ingress.IngressBaseDomain) {
-			return fmt.Errorf("--ingress-base-domain must be one of: %s", strings.Join(ValidIngressBaseDomains, ", "))
+		if err := DefaultDomainPolicy().Validate("ingress-base-domain", flags.Ingress.IngressBaseDomain); err != nil {
+			return err
 		}
 	}
 
@@ -515,7 +520,7 @@ func parseScenarios(scenario string) []string {
 
 // IsValidIngressBaseDomain checks if the given domain is in the allowed list.
 func IsValidIngressBaseDomain(domain string) bool {
-	return slices.Contains(ValidIngressBaseDomains, domain)
+	return DefaultDomainPolicy().Allows(domain)
 }
 
 // HasExplicitSelectionConfig returns true if any selection + composition flags were explicitly set.
