@@ -44,7 +44,7 @@ orchestration:
   image:
     repository: camunda/camunda
     tag: 8.11-SNAPSHOT
-    digest: "sha256:b086524a9306eeb2d79cc048d08d8e2b404647339ed3ab09fa79e44b9e55d68d"
+    digest: "sha256:86e2cb4493b373c9e70dc02985dad59c3ca7124c975c2c550d3f044f76cc3c6f"
 
 #
 # Identity
