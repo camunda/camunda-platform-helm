@@ -887,6 +887,23 @@ func (s *ConfigmapTemplateTest) TestOIDCEndSessionEndpointUriRendering() {
 			},
 		},
 		{
+			Name: "TestEndSessionEndpointUriDerivedInOrchestrationTopologyMode",
+			Values: map[string]string{
+				"global.topology.mode":                         "orchestration",
+				"identity.enabled":                             "false",
+				"global.identity.service.url":                  "http://identity.hub.svc.cluster.local:80/identity",
+				"global.identity.auth.enabled":                 "true",
+				"global.identity.auth.publicIssuerUrl":         "https://hub.example.com/auth/realms/camunda-platform",
+				"orchestration.security.authentication.method": "oidc",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				oidc := renderedOIDCSettings(t, output)
+				require.Equal(t, "https://hub.example.com/auth/realms/camunda-platform/protocol/openid-connect/auth", oidc["authorization-uri"])
+				require.Equal(t, "https://hub.example.com/auth/realms/camunda-platform/protocol/openid-connect/logout", oidc["end-session-endpoint-uri"])
+			},
+		},
+		{
 			Name: "TestEndSessionEndpointUriOmittedWithoutManagementIdentity",
 			Values: map[string]string{
 				"identity.enabled":                             "false",
