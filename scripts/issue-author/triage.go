@@ -33,6 +33,8 @@ import (
 
 const (
 	gleanChatURL = "https://camunda-be.glean.com/rest/api/v1/chat"
+	slackPostURL = "https://slack.com/api/chat.postMessage"
+	slackChannel = "C03T7E7769K" // #team-smx-github
 	medicGroup   = "<!subteam^S0CBB7Y72SV>"
 	inbox        = "📥 Inbox"
 	backlog      = "📋 Backlog"
@@ -98,6 +100,7 @@ type triage struct {
 	author                          client
 	http                            *http.Client
 	gleanURL, gleanToken, slackURL  string
+	slackToken                      string
 	owner, repo, serverURL, summary string
 	project                         int
 	threshold                       float64
@@ -133,7 +136,8 @@ func runTriage() error {
 		http:               &http.Client{CheckRedirect: noRedirect, Timeout: 2 * time.Minute},
 		gleanURL:           gleanChatURL,
 		gleanToken:         os.Getenv("GLEAN_API_TOKEN"),
-		slackURL:           os.Getenv("SLACK_DISTRO_BOT_WEBHOOK_GH"),
+		slackURL:           slackPostURL,
+		slackToken:         os.Getenv("SLACK_BOT_TOKEN"),
 		owner:              owner,
 		repo:               repo,
 		serverURL:          os.Getenv("GITHUB_SERVER_URL"),
@@ -509,17 +513,27 @@ func (tr *triage) notify(number string, data issue, line string) error {
 	fmt.Println("📣 Sending Slack notification...")
 	title := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(data.Title)
 	text := medicGroup + " 🎫 [" + strings.Replace(tr.repo, "camunda-platform-", "", 1) + "] <" + tr.serverURL + "/" + tr.slug() + "/issues/" + number + "|#" + number + " " + title + "> by " + data.User.Login + "\n" + line
-	payload, err := json.Marshal(map[string]any{"text": text, "unfurl_links": false, "unfurl_media": false})
+	payload, err := json.Marshal(map[string]any{"channel": slackChannel, "text": text, "unfurl_links": false, "unfurl_media": false})
 	if err != nil {
 		return err
 	}
-	resp, err := tr.http.Post(tr.slackURL, "application/json", bytes.NewReader(payload))
+	req, err := http.NewRequest(http.MethodPost, tr.slackURL, bytes.NewReader(payload))
 	if err != nil {
-		return errors.New("slack webhook request failed")
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	req.Header.Set("Authorization", "Bearer "+tr.slackToken)
+	resp, err := tr.http.Do(req)
+	if err != nil {
+		return errors.New("slack request failed")
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("slack webhook: HTTP %d", resp.StatusCode)
+	var result struct {
+		OK    bool
+		Error string
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&result) != nil || !result.OK {
+		return fmt.Errorf("slack chat.postMessage: HTTP %d %s", resp.StatusCode, result.Error)
 	}
 	return nil
 }
