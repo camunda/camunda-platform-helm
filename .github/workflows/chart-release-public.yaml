@@ -692,7 +692,7 @@ jobs:
           role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
           exportEnv: false
 
       - name: Notify Slack of release completion
@@ -700,9 +700,10 @@ jobs:
         continue-on-error: true
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.vault-notification.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C03RPUX701W # #team-smx-reports
             blocks:
               - type: section
                 text:
@@ -723,9 +724,10 @@ jobs:
         continue-on-error: true
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.vault-notification.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C076N4G1162 # #team-smx-alerts
             blocks:
               - type: section
                 text:
@@ -740,9 +742,10 @@ jobs:
         continue-on-error: true
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.vault-notification.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C076N4G1162 # #team-smx-alerts
             blocks:
               - type: section
                 text:
@@ -770,15 +773,16 @@ jobs:
           role: github-actions-smx-ci
           jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
-            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
           exportEnv: false
       - name: Send Slack notification
         continue-on-error: true
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.secrets.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C076N4G1162 # #team-smx-alerts
             blocks:
               - type: header
                 text:
