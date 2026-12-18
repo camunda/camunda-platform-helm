@@ -326,10 +326,14 @@ To add a scenario for a shape you frequently deploy:
 4. Re-run `make go.update-catalogue-golden` (or
    `cd scripts/deploy-camunda && go test ./catalogue/ -run TestBuiltinCatalogueGolden -update-golden`)
    to refresh `catalogue/testdata/builtin_catalogue.golden`, the builtin
-   Recipe view of every chart version's registry. Adding, removing or
-   reordering a `manifest.yaml` row changes it, and so does editing a
-   scenario's flows, platforms, auth, identity, persistence, features,
-   extra values or infra type. `TestBuiltinCatalogueGolden` in
+   Recipe view of every chart version's registry. Any edit to a field the
+   adapter reads changes it: adding, removing or reordering a
+   `manifest.yaml` row, or editing a row's `id`, `shortname`, `tier` or
+   `enabled`, or a scenario file's `name`, `flows`, `platforms`, `auth`,
+   `identity`, `persistence`, `features`, `extra-values` or `infra-type`
+   (`toRecipe` in `catalogue/builtin.go`, fed by `LoadRegistry` in
+   `matrix/registry.go`). Adding or removing a chart version changes it
+   too. `TestBuiltinCatalogueGolden` in
    `catalogue/builtin_test.go` fails until it is refreshed.
 
 `deploy-camunda matrix run --shortname-filter my-scenario` now picks it
