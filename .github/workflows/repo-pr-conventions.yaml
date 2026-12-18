@@ -44,14 +44,7 @@ jobs:
             exit 0
           fi
           scripts/check-pr-title.sh "$(jq -r .title <<<"$pr")"
-          # GitHub uses the commit message instead of the PR title when a squash merge has a single non-merge commit.
-          commits="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" --jq '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]')"
-          if [ "$(grep -c . <<<"$commits")" -eq 1 ]; then
-            scripts/check-pr-title.sh "$commits" || {
-              echo "::error::Pull request has only one commit and it is not semantic. Amend the commit message to match the PR title, or add another commit."
-              exit 1
-            }
-          fi
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" | scripts/check-pr-single-commit.sh
       - name: Enforce feat/fix/refactor/docs/revert reserved for user-facing chart changes
         if: ${{ github.event_name == 'pull_request' }}
         env:

@@ -78,7 +78,9 @@ jobs:
           GH_PAGES_TOKEN: ${{ steps.generate-github-token.outputs.token }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
+          # shellcheck disable=SC2016 # the shell that git starts for the helper expands ${GH_PAGES_TOKEN}, so the token stays out of the arguments and .git/config
+          git_auth() { git -c credential.helper= -c credential.helper='!f() { echo username=x-access-token; echo "password=${GH_PAGES_TOKEN}"; }; f' "$@"; }
+          git_auth clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/gh-pages"
           cd "$RUNNER_TEMP/gh-pages"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -91,8 +93,8 @@ jobs:
           fi
           git commit -m "deploy: ${GITHUB_SHA}"
           for _ in 1 2 3; do
-            git push origin HEAD:gh-pages && exit 0
-            git pull --rebase origin gh-pages
+            git_auth push origin HEAD:gh-pages && exit 0
+            git_auth pull --rebase origin gh-pages
           done
           exit 1
 
