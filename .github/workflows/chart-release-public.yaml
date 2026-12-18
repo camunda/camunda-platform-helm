@@ -695,14 +695,31 @@ jobs:
             secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
           exportEnv: false
 
+      - name: Import Vault secrets for the release report
+        id: vault-report
+        if: steps.auto-merge.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        with:
+          url: ${{ secrets.VAULT_ADDR }}
+          method: jwt
+          path: ${{ secrets.VAULT_JWT_PATH }}
+          role: ${{ secrets.VAULT_JWT_ROLE }}
+          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          secrets: |
+            secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
+          exportEnv: false
+
       - name: Notify Slack of release completion
         if: steps.auto-merge.outputs.enabled == 'true'
         continue-on-error: true
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.vault-notification.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.vault-report.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C03RPUX701W
+            text: "Helm Chart ${{ needs.release.outputs.version }} released and auto-merge enabled for the release-please PR."
             blocks:
               - type: section
                 text:
