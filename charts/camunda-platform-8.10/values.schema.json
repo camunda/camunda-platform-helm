@@ -1612,7 +1612,7 @@
                         "tag": {
                             "type": "string",
                             "description": "defines which image tag to use",
-                            "default": "8.10.8"
+                            "default": "8.10.9"
                         },
                         "digest": {
                             "type": "string",
