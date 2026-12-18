@@ -448,6 +448,7 @@ func Execute() error {
 	rootCmd.AddCommand(newCheckEnterpriseImagesCommand())
 	rootCmd.AddCommand(newVersionCommand())
 	rootCmd.AddCommand(newAcceptanceCommand())
+	rootCmd.AddCommand(newCatalogueListCommand())
 
 	err := rootCmd.Execute()
 	if err != nil {
