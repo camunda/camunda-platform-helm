@@ -1,5 +1,23 @@
 # Changelog
 
+## [15.5.0](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.4.8...camunda-platform-8.10-15.5.0) (2026-12-18)
+
+
+### Features
+
+* **camunda-platform-8.10:** add opt-in PrometheusRule alerts, backport of [#8210](https://github.com/camunda/camunda-platform-helm/issues/8210) ([#8262](https://github.com/camunda/camunda-platform-helm/issues/8262)) ([2c4f02d](https://github.com/camunda/camunda-platform-helm/commit/2c4f02d4f6b199034b1ae238938c8d6f810179ed))
+
+
+### Bug Fixes
+
+* allow 8.10 and 8.11 topology audiences to equal their own client ID for non-Keycloak issuers ([#8158](https://github.com/camunda/camunda-platform-helm/issues/8158)) ([1d31851](https://github.com/camunda/camunda-platform-helm/commit/1d31851fc2db09f4717272ec25be7ee2efefe777))
+
+
+### Dependencies
+
+* update camunda/connectors-bundle docker tag to v8.10.12 ([#8247](https://github.com/camunda/camunda-platform-helm/issues/8247)) ([00a79f0](https://github.com/camunda/camunda-platform-helm/commit/00a79f04b894e31bfc1a23152b55709f283c1c93))
+* update camunda/identity docker tag to v8.10.8 ([#8249](https://github.com/camunda/camunda-platform-helm/issues/8249)) ([a507c70](https://github.com/camunda/camunda-platform-helm/commit/a507c70e7816a14332b75ce2447c32cfd4f73623))
+
 ## [15.4.8](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.4.7...camunda-platform-8.10-15.4.8) (2026-12-16)
 
 
