@@ -45,6 +45,9 @@ var (
 	// interval rule out a snapshot taken mid-reconciliation, at a cost of one
 	// extra interval.
 	imagePullGuardThreshold = 2
+	// unschedulablePolls is how many consecutive polls must report the same
+	// Unschedulable pod before --fail-on-unschedulable aborts the wait.
+	unschedulablePolls = 4
 )
 
 // newPodLister builds the pod source used by the guard. It is a package-level
@@ -185,6 +188,9 @@ func startImagePullGuard(ctx context.Context, o types.Options, release string) (
 		interval:  imagePullGuardInterval,
 		threshold: imagePullGuardThreshold,
 	}
+	if o.FailOnUnschedulable {
+		deps.unschedulableThreshold = unschedulablePolls
+	}
 	go func() {
 		defer close(g.done)
 		failure := watchTerminalImagePull(guardCtx, deps, o.Namespace)
@@ -254,6 +260,9 @@ type imagePullWatchDeps struct {
 	sleep     func(ctx context.Context, d time.Duration) error
 	interval  time.Duration
 	threshold int
+	// unschedulableThreshold > 0 makes an Unschedulable pod terminal after that
+	// many consecutive polls, without an autoscaler refusal.
+	unschedulableThreshold int
 }
 
 // timedEvidence is implemented by failures whose confirmation needs evidence
@@ -294,6 +303,11 @@ func watchTerminalImagePull(ctx context.Context, deps imagePullWatchDeps, namesp
 		}
 
 		failure := firstTerminalFailure(pods, verdicts)
+		required := threshold
+		if failure == nil && deps.unschedulableThreshold > 0 {
+			failure = firstStuckUnschedulable(pods, verdicts)
+			required = deps.unschedulableThreshold
+		}
 		if failure == nil {
 			lastKey, lastEvidence, streak = "", time.Time{}, 0
 			continue
@@ -312,7 +326,7 @@ func watchTerminalImagePull(ctx context.Context, deps imagePullWatchDeps, namesp
 			}
 		}
 		streak++
-		if streak >= threshold {
+		if streak >= required {
 			return failure
 		}
 	}
