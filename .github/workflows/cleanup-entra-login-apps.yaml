@@ -47,7 +47,7 @@ jobs:
             secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_ID;
             secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
             secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
-            secret/data/products/smx/ci/slack-webhooks SLACK_DISTRO_BOT_WEBHOOK;
+            secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
           exportEnv: false
       - name: Sweep Entra login app registrations
         id: sweep
@@ -88,9 +88,10 @@ jobs:
         if: failure()
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
-          webhook: ${{ steps.test-credentials-secret.outputs.SLACK_DISTRO_BOT_WEBHOOK }}
-          webhook-type: incoming-webhook
+          method: chat.postMessage
+          token: ${{ steps.test-credentials-secret.outputs.SLACK_BOT_TOKEN }}
           payload: |
+            channel: C076N4G1162 # #team-smx-alerts
             blocks:
               - type: header
                 text:
