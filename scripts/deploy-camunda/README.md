@@ -148,6 +148,79 @@ deploy-camunda matrix run \
 
 (Note the plural `--versions` — accepts a comma-separated list.)
 
+## Local kind
+
+`--local-preset kind` (config key `localPreset: kind`) adds a built-in values
+file that turns off the Prometheus ServiceMonitor, the ingresses and Optimize,
+and sets a default hostname (see below). It is opt-in: without it the values
+chain and the environment are unchanged.
+
+> **Not deployed on kind yet.** Everything below about kind is inferred from
+> the code and from rendered values. Nobody has run this command on a kind
+> cluster. The context name `kind-kind` is kind's usual default for a cluster
+> named `kind`; it has not been checked here. Use `kubectl config get-contexts`
+> to find yours.
+
+```bash
+deploy-camunda config init
+deploy-camunda --chart-path charts/camunda-platform-8.10 \
+  --scenario elasticsearch-basic \
+  --kube-context kind-kind --namespace camunda --release integration \
+  --local-preset kind
+```
+
+How the pieces fit, checked against the code:
+
+- The preset is `deploy/data/local-preset-kind.yaml`. It goes in front of
+  `--extra-values` (`deploy/local_preset.go:58`, `deploy/values.go:722`), and
+  extra values come after the scenario layers (`deploy/chain.go:36`). Your own
+  `--extra-values` still win over the preset.
+- Hostname: the scenario base layer needs `$CAMUNDA_HOSTNAME`
+  (`charts/camunda-platform-8.10/test/integration/scenarios/chart-full-setup/values/base.yaml:11`).
+  If nothing sets it, the values step stops with `missing required environment
+  variables: CAMUNDA_HOSTNAME` (`prepare-helm-values/pkg/values/processor.go:261`).
+  With `--local-preset kind` it defaults to `camunda.localtest.me`
+  (`deploy/local_preset.go:36`, `deploy/values.go:422`). It is the lowest
+  source: `CAMUNDA_HOSTNAME` from your shell or `.env` (`deploy/values.go:427`,
+  `deploy/values.go:440`) and a resolved ingress hostname
+  (`deploy/values.go:457`) still win. With the ingresses off, the name only
+  ends up in values such as Console's URL list; nothing has to resolve it.
+  You do not need `--ingress-hostname`. If your profile has an
+  `ingressBaseDomain` (`config init` asks for one), `--ingress-hostname` is
+  refused (`config/merge.go:493`).
+- Keep the default `--platform gke` (`cmd/root.go:97`). `kind` is not a
+  platform: platforms come from `values/platform/*.yaml` in the chart
+  (`camunda-core/pkg/scenarios/scenarios.go:102`), and the 8.10 `gke.yaml` is `{}`.
+- No node label is needed while `--infra-type` is unset: the infra layer that
+  sets `nodeSelector` is added only when an infra type is given
+  (`camunda-core/pkg/scenarios/scenarios.go:192`).
+- `--node-pools` picks the provider of the `nodePools` slot. It is opt-in;
+  empty keeps the infra layer exactly as before.
+
+  | Flag | Default | Notes |
+  |------|---------|-------|
+  | `--node-pools` | `""` | Config key `nodePools`. `infra`: the slot returns the same `values-infra-<type>.yaml` the `--infra-type` path picks (`camunda-core/pkg/nodepools/nodepools.go:85`, `camunda-core/pkg/scenarios/scenarios.go:238`); `none`: no `nodeSelector`/tolerations, so no node label is needed, for example on kind (`camunda-core/pkg/nodepools/nodepools.go:109`). Applied before the layers resolve, for the deploy and the preflight (`deploy/nodepools.go:28`, `deploy/values.go:821`, `deploy/preflight.go:546`); the preflight node-label check reads the result (`deploy/preflight.go:770`). Not wired into `matrix run` or `prepare-values`. |
+
+- Without the ExternalSecret CRD, the deploy logs a warning and skips
+  ExternalSecrets (`camunda-core/pkg/kube/kube.go:855`).
+- The preflight reads the preset too, so it does not ask for the ServiceMonitor
+  CRD (`deploy/preflight.go:150`).
+- `-r/--release` is optional: without it the deploy warns and names the
+  release `integration`. A single-scenario deploy always uses the release name
+  `integration` (`deploy/scenario.go:153`).
+
+What has been seen and what is only inferred:
+
+- Seen: an earlier kind run of 8.10 `elasticsearch-basic` needed the three
+  overrides in the preset. Unit tests (`deploy/local_preset_test.go`) show the
+  values files in order for that scenario with and without the preset, and the
+  hostname order. The command above with `--render-templates` (no cluster)
+  renders 8.10 with no Ingress, no ServiceMonitor and no Optimize, and needs
+  no `--ingress-hostname`.
+- Inferred, not deployed: that the deploy succeeds and the pods become ready
+  on kind, and that other chart versions or scenarios work. Scenarios with
+  Keycloak, OIDC, TLS or companion charts may need more than this preset.
+
 ## Scenario catalog
 
 Scenarios live under
@@ -323,6 +396,13 @@ To add a scenario for a shape you frequently deploy:
    and orphan resources. Topology releases use the same values-layer checks;
    `TestTopologyValidate*` in `matrix/topology_test.go` covers their local
    requirements and cross-release references.
+4. Re-run
+   `cd scripts/deploy-camunda && go test ./catalogue/ -run TestBuiltinCatalogueGolden -update-golden`
+   to refresh `catalogue/testdata/builtin_catalogue.golden`, the builtin
+   Recipe view of every chart version's registry. Adding, removing or
+   reordering a `manifest.yaml` row changes it. The file has no `.yaml`
+   suffix because `make go.update-golden-only-cleanup` deletes
+   `*golden*.yaml`.
 
 `deploy-camunda matrix run --shortname-filter my-scenario` now picks it
 up. When you're done iterating, if it's useful to more than one person,
@@ -898,6 +978,11 @@ Two commands cover most first-pass debugging:
   kube-context reachability, docker creds, vault-mapping vars,
   scenario `$PLACEHOLDER`s, companion vars. `--fix` prompts for
   missing vars and writes them to `.env`. Exits non-zero on any ✗.
+  `--format json` (default `text`) prints one `deploy-camunda/v1`
+  `Result` envelope instead: every check in `outputs.checks`, unset
+  variable names in `outputs.missingEnv`, each ✗ in `errors`, and
+  `slots: []`. Values of secrets are never included. Not combinable
+  with `--fix`.
 - `deploy-camunda config env --show-origin` — effective env table
   with source per key; secrets masked unless `--unmask`.
 
@@ -915,7 +1000,7 @@ For a full command reference and operational patterns, see
 | `deploy-camunda config init --from-example <name>` | Non-interactively drop an embedded starter file into place. |
 | `deploy-camunda config init --non-interactive` | Verify an existing config file + run `doctor` without any prompting. Suitable for CI. |
 | `deploy-camunda config init --list-examples` | List the embedded starter templates. |
-| `deploy-camunda doctor [--fix]` | Preflight checklist. |
+| `deploy-camunda doctor [--fix] [--format text\|json]` | Preflight checklist. |
 | `deploy-camunda config env [--show-origin] [--unmask]` | Show effective env variables with provenance. |
 | `deploy-camunda config set/get/list/use/create/show` | Manage deployment profiles. |
 | `deploy-camunda watch --namespace <ns> --kube-context <ctx>` | Poll a running deploy and diagnose CrashLoopBackOff / ImagePullBackOff live. Use the same explicit context as the deploy. |

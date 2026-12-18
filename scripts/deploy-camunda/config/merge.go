@@ -21,7 +21,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"scripts/camunda-core/pkg/logging"
 )
+
+// DefaultRelease is the Helm release name a deploy uses when -r/--release is not set.
+const DefaultRelease = "integration"
 
 // DebugConfig holds debug configuration for a component.
 type DebugConfig struct {
@@ -60,6 +65,10 @@ type DeploymentFlags struct {
 	RenderTemplates      bool
 	RenderOutputDir      string
 	ExtraValues          []string
+	// LocalPreset names a built-in values file applied before ExtraValues (e.g. "kind").
+	LocalPreset string
+	// NodePools names the nodePools slot provider (infra, none); empty keeps the InfraType layer.
+	NodePools string
 	// ImageOverrides are component=[registry/]repository(:tag|@digest) pins ranked above every values file.
 	ImageOverrides []string
 	// AllowDigestShadow keeps a pinned digest when a later layer changes only registry/repository.
@@ -365,6 +374,8 @@ func ApplyActiveDeployment(rc *RootConfig, flags *RuntimeFlags) error {
 	MergeStringField(&flags.Deployment.Release, dep.Release, rc.Release, changed, "release")
 	MergeStringField(&flags.Deployment.Scenario, dep.Scenario, rc.Scenario, changed, "scenario")
 	MergeStringField(&flags.Auth.Auth, dep.Auth, rc.Auth, changed, "auth")
+	MergeStringField(&flags.Deployment.LocalPreset, dep.LocalPreset, rc.LocalPreset, changed, "local-preset")
+	MergeStringField(&flags.Deployment.NodePools, dep.NodePools, rc.NodePools, changed, "node-pools")
 	MergeStringField(&flags.Deployment.Platform, infra.Platform, "", changed, "platform")
 	MergeStringField(&flags.LogLevel, infra.LogLevel, "", changed, "log-level")
 	MergeStringField(&flags.Deployment.Flow, dep.Flow, rc.Flow, changed, "flow")
@@ -462,7 +473,8 @@ func Validate(flags *RuntimeFlags, cfgRes ...*ConfigResolution) error {
 		return missingFieldError("namespace not set", "namespace", "-n/--namespace", res)
 	}
 	if strings.TrimSpace(flags.Deployment.Release) == "" {
-		return missingFieldError("release not set", "release", "-r/--release", res)
+		flags.Deployment.Release = DefaultRelease
+		logging.Logger.Warn().Str("release", DefaultRelease).Msg("-r/--release not set; the release is named " + DefaultRelease)
 	}
 
 	if strings.TrimSpace(flags.Deployment.Scenario) == "" {
