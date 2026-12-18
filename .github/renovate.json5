@@ -66,6 +66,13 @@
       rangeStrategy: 'auto',
     },
     {
+      // A lock-only update runs `npm install <pkg>@<version>`, which npm rejects with
+      // EOVERRIDE for a package that is only in `overrides`. Bump the range instead.
+      description: 'Bump npm override ranges instead of lock-only updates.',
+      matchDepTypes: ['overrides'],
+      rangeStrategy: 'bump',
+    },
+    {
       description: 'Bitnami Premium os-shell tags are <major>-debian-<n>-rN; rN maps to build, as in the shared rule.',
       matchDatasources: ['custom.bitnami-os-shell-camunda'],
       versioning: 'regex:^(?<major>\\d+)-(?<compatibility>debian-\\d+)-r(?<build>\\d+)$',
