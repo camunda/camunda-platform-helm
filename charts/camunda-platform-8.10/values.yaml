@@ -744,7 +744,7 @@ global:
       camundaHub:
         ## @param global.identity.auth.camundaHub.clientId can be used to override global.identity.auth.webModeler.clientId for Camunda Hub authentication flows. When Management Identity registers clients in Keycloak, also set the CAMUNDA_WEBMODELER_CLIENT_ID environment variable in identity.env to the same value.
         clientId: ""
-        ## @param global.identity.auth.camundaHub.clientApiAudience can be used to override global.identity.auth.webModeler.clientApiAudience for Camunda Hub's client API.
+        ## @param global.identity.auth.camundaHub.clientApiAudience can be used to override global.identity.auth.webModeler.clientApiAudience for Camunda Hub's client API. In `global.topology.mode: orchestration`, setting it also makes the Orchestration Cluster accept this audience, in addition to its default audiences, so it accepts tokens that Camunda Hub forwards from a separate Hub release.
         clientApiAudience: ""
         ## @param global.identity.auth.camundaHub.publicApiAudience can be used to override global.identity.auth.webModeler.publicApiAudience for Camunda Hub's public API.
         publicApiAudience: ""

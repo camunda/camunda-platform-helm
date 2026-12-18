@@ -269,13 +269,19 @@ camunda:
         client-id: {{ include "orchestration.authClientId" . | quote }}
         client-secret: ${VALUES_ORCHESTRATION_CLIENT_SECRET:}
         audiences:
+          {{- $audiences := list }}
           {{- range .Values.orchestration.security.authentication.oidc.backwardsCompatibleAudiences }}
-          - {{ . | quote }}
+            {{- $audiences = append $audiences . }}
           {{- end }}
-          - {{ include "orchestration.authClientId" . | quote }}
-          - {{ include "orchestration.authAudience" . | quote }}
+          {{- $audiences = append $audiences (include "orchestration.authClientId" .) }}
+          {{- $audiences = append $audiences (include "orchestration.authAudience" .) }}
           {{- if eq (include "camundaHub.webModelerEnabled" .) "true" }}
-          - {{ (or .Values.global.identity.auth.camundaHub.clientApiAudience .Values.global.identity.auth.webModeler.clientApiAudience) | quote }}
+            {{- $audiences = append $audiences (or .Values.global.identity.auth.camundaHub.clientApiAudience .Values.global.identity.auth.webModeler.clientApiAudience) }}
+          {{- else if and (eq (include "camundaPlatform.topologyMode" .) "orchestration") .Values.global.identity.auth.camundaHub.clientApiAudience }}
+            {{- $audiences = append $audiences .Values.global.identity.auth.camundaHub.clientApiAudience }}
+          {{- end }}
+          {{- range $audiences | uniq }}
+          - {{ . | quote }}
           {{- end }}
         {{- if (include "orchestration.authIssuerUrl" .) }}
         issuer-uri: {{ include "orchestration.authIssuerUrl" . | quote }}

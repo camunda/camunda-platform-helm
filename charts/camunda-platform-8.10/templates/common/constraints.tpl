@@ -1930,7 +1930,7 @@ The following values inside your values.yaml need to be set but were not:
       "oldName" "orchestration.security.authentication.oidc.scope" "migration" $orchestrationExtra) }}
     {{ include "camundaPlatform.keyDeprecated" (dict
       "condition" (not (empty .Values.orchestration.security.authentication.oidc.backwardsCompatibleAudiences))
-      "oldName" "orchestration.security.authentication.oidc.backwardsCompatibleAudiences" "migration" $orchestrationExtra) }}
+      "oldName" "orchestration.security.authentication.oidc.backwardsCompatibleAudiences" "migration" "global.identity.auth.camundaHub.clientApiAudience for the Camunda Hub audience in a split orchestration release, or orchestration.extraConfiguration with the full camunda.security.authentication.oidc.audiences list (it replaces the defaults)" "url" "https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#backwards-compatible-audiences-replace-the-audience-list") }}
     {{ include "camundaPlatform.keyDeprecated" (dict
       "condition" (not (empty .Values.orchestration.security.initialization.mappingRules))
       "oldName" "orchestration.security.initialization.mappingRules" "migration" $orchestrationExtra) }}

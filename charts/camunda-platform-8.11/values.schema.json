@@ -1083,7 +1083,7 @@
                                         },
                                         "clientApiAudience": {
                                             "type": "string",
-                                            "description": "can be used to override global.identity.auth.webModeler.clientApiAudience for Camunda Hub's client API.",
+                                            "description": "can be used to override global.identity.auth.webModeler.clientApiAudience for Camunda Hub's client API. In `global.topology.mode: orchestration`, setting it also makes the Orchestration Cluster accept this audience, in addition to its default audiences, so it accepts tokens that Camunda Hub forwards from a separate Hub release.",
                                             "default": ""
                                         },
                                         "publicApiAudience": {
