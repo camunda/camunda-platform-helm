@@ -81,6 +81,10 @@ false
 {{- end -}}
 {{- end -}}
 
+{{- define "orchestration.standaloneGatewayRESTSectionName" -}}
+{{- .Values.orchestration.standaloneGateway.gateway.rest.sectionName | default (ternary "standalone-rests" "standalone-rest" .Values.global.gateway.tls.enabled) -}}
+{{- end -}}
+
 {{/*
 [orchestration] External URL of the standalone gateway REST API entry point, empty unless one is configured.
 */}}
@@ -103,16 +107,25 @@ Usage:
 {{ include "orchestration.renderStandaloneGateway" (dict "manifest" "orchestration.standaloneGatewayDeploymentManifest" "context" .) }}
 */}}
 {{- define "orchestration.renderStandaloneGateway" -}}
+{{- $ctx := dict -}}
+{{- include "orchestration.standaloneGatewayContextInto" (dict "context" .context "into" $ctx) -}}
+{{- include .manifest $ctx -}}
+{{- end -}}
+
+{{/*
+[orchestration] Fills the "into" dict with the standalone gateway render context described above.
+
+Usage:
+{{- $ctx := dict -}}
+{{- include "orchestration.standaloneGatewayContextInto" (dict "context" . "into" $ctx) -}}
+*/}}
+{{- define "orchestration.standaloneGatewayContextInto" -}}
 {{- $root := .context -}}
-{{- $ctx := dict
-    "Values" (deepCopy $root.Values)
-    "Release" $root.Release
-    "Chart" $root.Chart
-    "Capabilities" $root.Capabilities
-    "Template" $root.Template
-    "Files" $root.Files
-    "Subcharts" $root.Subcharts
--}}
+{{- $ctx := .into -}}
+{{- $_ := set $ctx "Values" (deepCopy $root.Values) -}}
+{{- range $key := list "Release" "Chart" "Capabilities" "Template" "Files" "Subcharts" -}}
+{{- $_ := set $ctx $key (index $root $key) -}}
+{{- end -}}
 {{- $orchestration := $ctx.Values.orchestration -}}
 {{- $gw := $orchestration.standaloneGateway -}}
 {{- $_ := set $orchestration "env" (concat ($orchestration.env | default list) ($gw.env | default list)) -}}
@@ -134,7 +147,29 @@ Usage:
 {{- $_ := set $orchestration "javaOpts" $gw.javaOpts -}}
 {{- $_ := set $ctx "OrchestrationRender" (dict "scope" "current" "zone" "") -}}
 {{- $_ := set $ctx "StandaloneGatewayRender" true -}}
-{{- include .manifest $ctx -}}
+{{- end -}}
+
+{{/*
+[orchestration] Returns "true" when the standalone gateway serves the given protocol ("rest" or
+"grpc") over TLS, with orchestration.standaloneGateway env, extraConfiguration and configuration
+applied on top of the shared orchestration sources.
+*/}}
+{{- define "orchestration.standaloneGatewayTLSEnabled" -}}
+{{- $ctx := dict -}}
+{{- include "orchestration.standaloneGatewayContextInto" (dict "context" .context "into" $ctx) -}}
+{{- include (ternary "camundaPlatform.orchestrationRESTTLSEnabled" "camundaPlatform.orchestrationGRPCTLSEnabled" (eq .proto "rest")) $ctx -}}
+{{- end -}}
+
+{{/*
+[orchestration] Returns "true" when the Service API clients target (see orchestration.clientServiceName)
+serves the given protocol ("rest" or "grpc") over TLS.
+*/}}
+{{- define "orchestration.clientTLSEnabled" -}}
+{{- if eq (include "orchestration.standaloneGatewayEnabled" .context) "true" -}}
+{{- include "orchestration.standaloneGatewayTLSEnabled" . -}}
+{{- else -}}
+{{- include (ternary "camundaPlatform.orchestrationRESTTLSEnabled" "camundaPlatform.orchestrationGRPCTLSEnabled" (eq .proto "rest")) .context -}}
+{{- end -}}
 {{- end -}}
 
 {{- define "orchestration.standaloneGatewayConfigmapManifest" -}}

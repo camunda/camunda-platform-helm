@@ -17,6 +17,7 @@ package orchestration
 import (
 	"camunda-platform/test/unit/testhelpers"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -819,4 +820,183 @@ func (s *StandaloneGatewayTemplateTest) TestDifferentValuesInputs() {
 	}
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, nil, testCases)
+}
+
+func gatewayOnlyTLSValues(enabled string) map[string]string {
+	globalEnabled := "true"
+	if enabled == "true" {
+		globalEnabled = "false"
+	}
+	return withStandaloneGateway(map[string]string{
+		"global.tls.orchestration.rest.enabled":                        globalEnabled,
+		"global.tls.orchestration.rest.type":                           "pem",
+		"global.tls.orchestration.rest.cert.secret.inlineSecret":       "RESTCERT",
+		"global.tls.orchestration.rest.privateKey.secret.inlineSecret": "RESTKEY",
+		"global.tls.orchestration.grpc.enabled":                        globalEnabled,
+		"global.tls.orchestration.grpc.cert.secret.inlineSecret":       "GRPCCERT",
+		"global.tls.orchestration.grpc.privateKey.secret.inlineSecret": "GRPCKEY",
+		"orchestration.standaloneGateway.env[0].name":                  "SERVER_SSL_ENABLED",
+		"orchestration.standaloneGateway.env[1].name":                  "CAMUNDA_API_GRPC_SSL_ENABLED",
+		"orchestration.ingress.grpc.enabled":                           "true",
+		"orchestration.ingress.grpc.host":                              "grpc.example.com",
+		"orchestration.standaloneGateway.ingress.rest.enabled":         "true",
+		"orchestration.standaloneGateway.ingress.rest.host":            "api.example.com",
+	})
+}
+
+func gatewayOnlyTLSArgs(enabled string) []string {
+	return []string{
+		"--set-string", "orchestration.standaloneGateway.env[0].value=" + enabled,
+		"--set-string", "orchestration.standaloneGateway.env[1].value=" + enabled,
+	}
+}
+
+func (s *StandaloneGatewayTemplateTest) TestGatewayOverridesReachSharedResources() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name:                    "TestGatewayOnlyTLSOnClientURLs",
+			Template:                "templates/connectors/configmap.yaml",
+			Values:                  gatewayOnlyTLSValues("true"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("true"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "rest-address: https://"+standaloneGatewayName+":8080")
+				require.Contains(t, output, "grpc-address: https://"+standaloneGatewayName+":26500")
+			},
+		},
+		{
+			Name:                    "TestGatewayOnlyTLSOffClientURLs",
+			Template:                "templates/connectors/configmap.yaml",
+			Values:                  gatewayOnlyTLSValues("false"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("false"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "rest-address: http://"+standaloneGatewayName+":8080")
+				require.Contains(t, output, "grpc-address: http://"+standaloneGatewayName+":26500")
+			},
+		},
+		{
+			Name: "TestGatewayOnlyTLSOnIngresses",
+			CaseTemplates: &testhelpers.CaseTemplate{Templates: []string{
+				"templates/common/ingress-grpc.yaml",
+				"templates/common/ingress-standalone-gateway-rest.yaml",
+			}},
+			Values:                  gatewayOnlyTLSValues("true"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("true"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "nginx.ingress.kubernetes.io/backend-protocol: GRPCS")
+				require.Contains(t, output, "nginx.ingress.kubernetes.io/backend-protocol: HTTPS")
+			},
+		},
+		{
+			Name: "TestGatewayOnlyTLSOffIngresses",
+			CaseTemplates: &testhelpers.CaseTemplate{Templates: []string{
+				"templates/common/ingress-grpc.yaml",
+				"templates/common/ingress-standalone-gateway-rest.yaml",
+			}},
+			Values:                  gatewayOnlyTLSValues("false"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("false"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.NotContains(t, output, "GRPCS")
+				require.NotContains(t, output, "backend-protocol: HTTPS")
+			},
+		},
+		{
+			Name:                    "TestGatewayOnlyTLSOnCreatesSecrets",
+			Template:                "templates/orchestration/tls-secret.yaml",
+			Values:                  gatewayOnlyTLSValues("true"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("true"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "name: camunda-platform-test-zeebe-tls-rest\n")
+				require.Contains(t, output, "name: camunda-platform-test-zeebe-tls-grpc\n")
+			},
+		},
+		{
+			Name:                    "TestGatewayOnlyTLSOffKeepsBrokerSecrets",
+			Template:                "templates/orchestration/tls-secret.yaml",
+			Values:                  gatewayOnlyTLSValues("false"),
+			RenderTemplateExtraArgs: gatewayOnlyTLSArgs("false"),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "name: camunda-platform-test-zeebe-tls-rest\n")
+				require.Contains(t, output, "name: camunda-platform-test-zeebe-tls-grpc\n")
+			},
+		},
+		{
+			Name: "TestCustomRESTSectionNameNamesGatewayListener",
+			CaseTemplates: &testhelpers.CaseTemplate{Templates: []string{
+				"templates/common/gateway.yaml",
+				"templates/orchestration/standalone-gateway-httproute.yaml",
+			}},
+			Values: withStandaloneGateway(map[string]string{
+				"global.gateway.enabled":                                   "true",
+				"global.gateway.createGatewayResource":                     "true",
+				"global.host":                                              "camunda.example.com",
+				"orchestration.standaloneGateway.gateway.rest.enabled":     "true",
+				"orchestration.standaloneGateway.gateway.rest.sectionName": "custom-api",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "  - name: custom-api\n")
+				require.Contains(t, output, "sectionName: custom-api\n")
+				require.NotContains(t, output, "standalone-rest")
+			},
+		},
+		{
+			Name: "TestCustomRESTSectionNameNamesTLSGatewayListener",
+			CaseTemplates: &testhelpers.CaseTemplate{Templates: []string{
+				"templates/common/gateway.yaml",
+				"templates/orchestration/standalone-gateway-httproute.yaml",
+			}},
+			Values: withStandaloneGateway(map[string]string{
+				"global.gateway.enabled":                                   "true",
+				"global.gateway.createGatewayResource":                     "true",
+				"global.gateway.tls.enabled":                               "true",
+				"global.host":                                              "camunda.example.com",
+				"orchestration.standaloneGateway.gateway.rest.enabled":     "true",
+				"orchestration.standaloneGateway.gateway.rest.sectionName": "custom-api",
+			}),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				require.Contains(t, output, "  - name: custom-api\n")
+				require.Contains(t, output, "sectionName: custom-api\n")
+				require.NotContains(t, output, "standalone-rest")
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, nil, testCases)
+}
+
+func (s *StandaloneGatewayTemplateTest) TestCIScenarioContourGRPCUsesH2C() {
+	valuesDir := filepath.Join(s.chartPath, "test/integration/scenarios/chart-full-setup/values")
+	output, err := helm.RenderTemplateE(s.T(), &helm.Options{
+		ValuesFiles: []string{
+			filepath.Join(valuesDir, "base.yaml"),
+			filepath.Join(valuesDir, "features/standalone-gateway.yaml"),
+		},
+		SetValues: map[string]string{"global.host": "camunda.example.com"},
+	}, s.chartPath, s.release, []string{
+		"templates/common/ingress-grpc.yaml",
+		"templates/orchestration/standalone-gateway-service.yaml",
+	})
+	s.Require().NoError(err)
+
+	var ingress networkingv1.Ingress
+	var service corev1.Service
+	for _, document := range strings.Split(output, "\n---") {
+		switch {
+		case strings.Contains(document, "kind: Ingress"):
+			helm.UnmarshalK8SYaml(s.T(), document, &ingress)
+		case strings.Contains(document, "kind: Service"):
+			helm.UnmarshalK8SYaml(s.T(), document, &service)
+		}
+	}
+	s.Require().Equal("contour", *ingress.Spec.IngressClassName)
+	backend := ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service
+	s.Require().Equal(service.Name, backend.Name)
+	s.Require().Equal(strconv.Itoa(int(backend.Port.Number)), service.Annotations["projectcontour.io/upstream-protocol.h2c"])
 }

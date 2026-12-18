@@ -804,7 +804,7 @@ enabled, otherwise the same Service as camundaPlatform.orchestrationHTTPInternal
   {{- if eq (include "camundaPlatform.orchestrationEnabled" .) "true" -}}
     {{-
       printf "%s://%s:%v%s"
-        (ternary "https" "http" (eq (include "camundaPlatform.orchestrationRESTTLSEnabled" .) "true"))
+        (ternary "https" "http" (eq (include "orchestration.clientTLSEnabled" (dict "context" . "proto" "rest")) "true"))
         (include "orchestration.clientServiceName" .)
         .Values.orchestration.service.httpPort
         (.Values.orchestration.contextPath | default "" | trimSuffix "/")
@@ -820,7 +820,7 @@ enabled, otherwise the same Service as camundaPlatform.orchestrationGRPCInternal
   {{- if eq (include "camundaPlatform.orchestrationEnabled" .) "true" -}}
     {{-
       printf "%s://%s:%v"
-        (ternary "grpcs" "grpc" (eq (include "camundaPlatform.orchestrationGRPCTLSEnabled" .) "true"))
+        (ternary "grpcs" "grpc" (eq (include "orchestration.clientTLSEnabled" (dict "context" . "proto" "grpc")) "true"))
         (include "orchestration.clientServiceName" .)
         .Values.orchestration.service.grpcPort
     -}}

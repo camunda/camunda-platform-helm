@@ -24,7 +24,7 @@ spec:
       {{- if .Values.global.gateway.namespace }}
       namespace: {{ .Values.global.gateway.namespace }}
       {{- end }}
-      sectionName: {{ .Values.orchestration.standaloneGateway.gateway.rest.sectionName | default (ternary "standalone-rests" "standalone-rest" .Values.global.gateway.tls.enabled) }}
+      sectionName: {{ include "orchestration.standaloneGatewayRESTSectionName" . }}
   hostnames:
     - {{ tpl .Values.orchestration.standaloneGateway.gateway.rest.host $ | quote }}
   rules:

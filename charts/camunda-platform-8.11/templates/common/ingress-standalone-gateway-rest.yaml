@@ -13,7 +13,7 @@ metadata:
       "context" .
     ) | nindent 4 }}
   {{- $annotations := dict -}}
-  {{- if eq (include "camundaPlatform.orchestrationRESTTLSEnabled" .) "true" -}}
+  {{- if eq (include "orchestration.standaloneGatewayTLSEnabled" (dict "context" . "proto" "rest")) "true" -}}
   {{- $annotations = mergeOverwrite $annotations (dict "nginx.ingress.kubernetes.io/backend-protocol" "HTTPS") (include "camundaPlatform.orchestrationProxyVerifyAnnotations" . | fromYaml | default dict) -}}
   {{- end -}}
   {{- $annotations = mergeOverwrite $annotations ($ingress.annotations | default dict) -}}

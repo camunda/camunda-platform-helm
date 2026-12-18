@@ -43,7 +43,7 @@ spec:
         name: {{ .Values.global.gateway.tls.secretName }}
   {{- end }}
   {{- if eq (include "orchestration.standaloneGatewayRESTRouteEnabled" .) "true" }}
-  - name: standalone-rests
+  - name: {{ include "orchestration.standaloneGatewayRESTSectionName" . }}
     port: {{ .Values.global.gateway.tls.port }}
     protocol: HTTPS
     hostname: {{ tpl .Values.orchestration.standaloneGateway.gateway.rest.host $ }}
@@ -65,7 +65,7 @@ spec:
     hostname: {{ tpl .Values.orchestration.gateway.grpc.host $ }}
   {{- end }}
   {{- if eq (include "orchestration.standaloneGatewayRESTRouteEnabled" .) "true" }}
-  - name: standalone-rest
+  - name: {{ include "orchestration.standaloneGatewayRESTSectionName" . }}
     port: {{ .Values.global.gateway.port }}
     protocol: HTTP
     hostname: {{ tpl .Values.orchestration.standaloneGateway.gateway.rest.host $ }}

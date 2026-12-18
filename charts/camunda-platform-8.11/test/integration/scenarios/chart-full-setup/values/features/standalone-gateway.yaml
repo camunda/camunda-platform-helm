@@ -4,6 +4,9 @@ orchestration:
   standaloneGateway:
     enabled: true
     replicas: 3
+    service:
+      annotations:
+        projectcontour.io/upstream-protocol.h2c: "26500"
     podDisruptionBudget:
       enabled: true
     ingress:
