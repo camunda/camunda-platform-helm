@@ -41,18 +41,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.sha || '' }}
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      - name: Detect changed paths
         if: github.event_name == 'pull_request'
         id: filter
-        with:
-          filters: |
-            mcp:
-              - 'helm-values-mcp/**'
-              - '.github/workflows/integration-tests-gate.yaml'
-              - '.tool-versions'
-              - 'charts/camunda-platform-*/Chart.yaml'
-              - 'charts/camunda-platform-*/values*.yaml'
-              - 'charts/camunda-platform-*/values.schema.json'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"
+          if grep -qE '^(helm-values-mcp/|\.github/workflows/integration-tests-gate\.yaml$|\.tool-versions$|charts/camunda-platform-[^/]*/(Chart\.yaml|values[^/]*\.yaml|values\.schema\.json)$)' <<<"$files"; then
+            echo "mcp=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mcp=false" >> "$GITHUB_OUTPUT"
+          fi
 
   mcp-test:
     name: Test helm-values-mcp

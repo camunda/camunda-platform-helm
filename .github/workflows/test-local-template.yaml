@@ -38,17 +38,16 @@ jobs:
           ref: "${{ inputs.camunda-helm-git-ref }}"
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: github-actions-smx-ci
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_USERNAME | TEST_DOCKER_USERNAME;
             secret/data/products/smx/ci/dockerhub-distributions DOCKERHUB_PASSWORD | TEST_DOCKER_PASSWORD;
-          exportEnv: false
+          export_env: false
       - name: Install common software tooling
         uses: camunda/infra-global-github-actions/common-tooling@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
         with:
@@ -65,8 +64,8 @@ jobs:
         uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
       - name: Docker Hub login
         env:
-          TEST_DOCKER_USERNAME: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_USERNAME }}
-          TEST_DOCKER_PASSWORD: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_PASSWORD }}
+          TEST_DOCKER_USERNAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').TEST_DOCKER_USERNAME }}
+          TEST_DOCKER_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').TEST_DOCKER_PASSWORD }}
         run: |
           echo "${TEST_DOCKER_PASSWORD}" | docker login -u "${TEST_DOCKER_USERNAME}" --password-stdin
       - name: CI Setup - Set test type vars
@@ -83,8 +82,8 @@ jobs:
       - name: Create Docker login secret
         env:
           TEST_CREATE_DOCKER_LOGIN_SECRET: "TRUE"
-          TEST_DOCKER_USERNAME: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_USERNAME }}
-          TEST_DOCKER_PASSWORD: ${{ steps.test-credentials-secret.outputs.TEST_DOCKER_PASSWORD }}
+          TEST_DOCKER_USERNAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').TEST_DOCKER_USERNAME }}
+          TEST_DOCKER_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').TEST_DOCKER_PASSWORD }}
         run: |
           kubectl create namespace ${{ env.TEST_NAMESPACE }}
           # Docker Hub pull secret (replaces legacy `task docker-login --taskfile lib/init-seed-taskfile.yaml`).

@@ -25,46 +25,33 @@ jobs:
         run: |
           echo "Release-please branch push detected (${GITHUB_REF_NAME}); reporting required status only."
 
-      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
-        if: ${{ github.event_name == 'pull_request' }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          types: |
-            feat
-            fix
-            refactor
-            revert
-            test
-            docs
-            style
-            build
-            ci
-            cd
-            chore
-            chore(deps)
-            chore(release)
-            deps
-          # Configure additional validation for the subject based on a regex.
-          # Ensures the subject doesn't start with an uppercase character.
-          # Also ensures the subject doesn't contain parentheses (we don't use scope in commit titles).
-          subjectPattern: ^(?![A-Z])(?!.*[()]).+$
-          # Ignore release PR since it's different and already automated.
-          ignoreLabels: |
-            release/pr
-            dependencies
-            automation/renovatebot
-          # When using "Squash and merge" on a PR with only one commit, GitHub
-          # will suggest using that commit message instead of the PR title for the
-          # merge commit, and it's easy to commit this by mistake. Enable this option
-          # to also validate the commit message for one commit PRs.
-          validateSingleCommit: true
       - name: Checkout
         if: ${{ github.event_name == 'pull_request' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+      - name: Validate PR title and single commit
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          if jq -e '[.labels[].name] | any(. == "release/pr" or . == "dependencies" or . == "automation/renovatebot")' <<<"$pr" >/dev/null; then
+            echo "Validation skipped because of an ignored label."
+            exit 0
+          fi
+          scripts/check-pr-title.sh "$(jq -r .title <<<"$pr")"
+          # GitHub uses the commit message instead of the PR title when a squash merge has a single non-merge commit.
+          commits="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" --jq '.[] | select(.parents | length < 2) | .commit.message | split("\n")[0]')"
+          if [ "$(grep -c . <<<"$commits")" -eq 1 ]; then
+            scripts/check-pr-title.sh "$commits" || {
+              echo "::error::Pull request has only one commit and it is not semantic. Amend the commit message to match the PR title, or add another commit."
+              exit 1
+            }
+          fi
       - name: Enforce feat/fix/refactor/docs/revert reserved for user-facing chart changes
         if: ${{ github.event_name == 'pull_request' }}
         env:

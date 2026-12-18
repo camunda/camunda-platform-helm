@@ -91,18 +91,20 @@ jobs:
       relevant: ${{ github.event_name != 'pull_request' || steps.filter.outputs.stores == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+      - name: Detect changed paths
         if: github.event_name == 'pull_request'
         id: filter
-        with:
-          filters: |
-            stores:
-              - 'scripts/deploy-camunda/credentials/reconcile*.go'
-              - 'charts/internal-keycloak-26/**'
-              - 'charts/internal-postgresql/**'
-              - '.github/workflows/test-release-tooling.yaml'
-              - 'Makefile'
-              - '.tool-versions'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          files="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[] | .filename, (.previous_filename // empty)')"
+          if grep -qE '^(scripts/deploy-camunda/credentials/reconcile[^/]*\.go$|charts/internal-keycloak-26/|charts/internal-postgresql/|\.github/workflows/test-release-tooling\.yaml$|Makefile$|\.tool-versions$)' <<<"$files"; then
+            echo "stores=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stores=false" >> "$GITHUB_OUTPUT"
+          fi
 
   credential-store-integration:
     name: Credential stores against real images

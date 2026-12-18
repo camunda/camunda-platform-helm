@@ -24,6 +24,7 @@ runs:
     id: wif-attempt-1
     if: ${{ inputs.auth-method == 'workload-identity' }}
     continue-on-error: true
+    # exception: owner @camunda/smx, no safe WIF replacement, tracked in https://github.com/camunda/smx/issues/291
     uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
     with:
       token_format: 'access_token'
@@ -37,6 +38,7 @@ runs:
     id: wif-attempt-2
     if: ${{ steps.wif-attempt-1.outcome == 'failure' }}
     continue-on-error: true
+    # exception: owner @camunda/smx, no safe WIF replacement, tracked in https://github.com/camunda/smx/issues/291
     uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
     with:
       token_format: 'access_token'
@@ -48,6 +50,7 @@ runs:
     run: sleep 30
   - name: Authenticate to Google Cloud - Workload Identity (attempt 3)
     if: ${{ steps.wif-attempt-1.outcome == 'failure' && steps.wif-attempt-2.outcome == 'failure' }}
+    # exception: owner @camunda/smx, no safe WIF replacement, tracked in https://github.com/camunda/smx/issues/291
     uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
     with:
       token_format: 'access_token'
@@ -55,10 +58,12 @@ runs:
       service_account: ${{ inputs.service-account }}
   - name: Authenticate to Google Cloud - Service Account Key
     if: ${{ inputs.auth-method == 'credentials-json' }}
+    # exception: owner @camunda/smx, no safe WIF replacement, tracked in https://github.com/camunda/smx/issues/291
     uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
     with:
       credentials_json: '${{ inputs.credentials-json }}'
   - name: Get GKE credentials
+    # exception: owner @camunda/smx, no safe WIF replacement, tracked in https://github.com/camunda/smx/issues/291
     uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3
     with:
       cluster_name: ${{ inputs.cluster-name }}

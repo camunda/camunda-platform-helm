@@ -83,13 +83,12 @@ jobs:
       - name: Import Vault secrets
         if: inputs.distro-platform == 'gke'
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
@@ -98,21 +97,20 @@ jobs:
             secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_ID;
             secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
             secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
-          exportEnv: false
+          export_env: false
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: CI Setup - Authenticate to cluster
         id: cluster-auth
@@ -121,12 +119,12 @@ jobs:
           platform: ${{ inputs.distro-platform }}
           auth-data: ${{ inputs.auth-data }}
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           ROSA_URL:         ${{ secrets[fromJson(steps.load-config.outputs.distro_config).secret.server-url] }}
           ROSA_USER:        ${{ secrets[fromJson(steps.load-config.outputs.distro_config).secret.username] }}
           ROSA_PASS:        ${{ secrets[fromJson(steps.load-config.outputs.distro_config).secret.password] }}
@@ -146,9 +144,9 @@ jobs:
         working-directory: scripts/deploy-camunda
         shell: bash
         env:
-          ENTRA_APP_CLIENT_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_ID }}
-          ENTRA_APP_CLIENT_SECRET: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_SECRET }}
-          ENTRA_APP_DIRECTORY_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_DIRECTORY_ID }}
+          ENTRA_APP_CLIENT_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_ID }}
+          ENTRA_APP_CLIENT_SECRET: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_SECRET }}
+          ENTRA_APP_DIRECTORY_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_DIRECTORY_ID }}
           INPUTS_NAMESPACE: ${{ inputs.namespace }}
         run: |
           set -euo pipefail

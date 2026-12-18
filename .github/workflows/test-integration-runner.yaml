@@ -459,17 +459,16 @@ jobs:
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: CI Setup - Shared integration test setup
         id: setup
@@ -493,8 +492,8 @@ jobs:
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
           VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -502,14 +501,25 @@ jobs:
           DISTRO_CI_DOCKER_PASSWORD_DOCKERHUB: ${{ secrets.DISTRO_CI_DOCKER_PASSWORD_DOCKERHUB }}
 
       - name: CI Setup - Start GitHub deployment
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
         id: deployment
         continue-on-error: true # Deployment status is cosmetic; don't fail the job if the API 404s (e.g. merge queue refs).
-        with:
-          step: start
-          token: ${{ steps.setup.outputs.cluster-auth-token }}
-          env: ${{ steps.setup.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.setup.outputs.cluster-auth-token }}
+          DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
+          DEPLOYMENT_REF: ${{ inputs.caller-git-ref }}
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (create deployment); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
+          deployment_id="$(jq -n --arg ref "$DEPLOYMENT_REF" --arg env "$DEPLOYMENT_ENV" \
+            '{ref: $ref, environment: $env, auto_merge: false, transient_environment: true, required_contexts: []}' \
+            | api POST deployments --data @- | jq -r .id)"
+          jq -n --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks" \
+            '{state: "in_progress", log_url: $url}' | api POST "deployments/${deployment_id}/statuses" --data @- > /dev/null
+          echo "deployment_id=${deployment_id}" >> "$GITHUB_OUTPUT"
 
       - name: Cluster Setup - Configure the namespace
         run: |
@@ -796,15 +806,44 @@ jobs:
       - name: CI Setup - Update GitHub deployment status
         if: inputs.flow == 'install'
         continue-on-error: true # Deployment status is cosmetic; don't fail the job if the API 404s (e.g. merge queue refs).
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
-        with:
-          step: finish
-          token: ${{ steps.setup.outputs.cluster-auth-token }}
-          status: ${{ job.status }}
-          deployment_id: ${{ steps.deployment.outputs.deployment_id }}
-          env_url: https://${{ steps.setup.outputs.ingress-host }}
-          env: ${{ steps.setup.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.setup.outputs.cluster-auth-token }}
+          JOB_STATUS: ${{ job.status }}
+          DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
+          DEPLOYMENT_ENV: ${{ steps.setup.outputs.identifier }}
+          ENV_URL: https://${{ steps.setup.outputs.ingress-host }}
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (update deployment status); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
+          deployment_ids() {
+            local page=1 body
+            while :; do
+              body="$(api GET "deployments?environment=${DEPLOYMENT_ENV}&per_page=100&page=${page}")" || return 1
+              [ "$(jq 'length' <<< "$body")" -gt 0 ] || break
+              jq -r '.[].id' <<< "$body"
+              page=$((page + 1))
+            done
+          }
+          # Assign first: a failed listing aborts the step before any ID is processed.
+          all_ids="$(deployment_ids)"
+          for id in $all_ids; do
+            latest="$(api GET "deployments/${id}/statuses?per_page=1" | jq -r '.[0].state // ""')"
+            if [ "$latest" != "inactive" ]; then
+              api POST "deployments/${id}/statuses" --data '{"state":"inactive"}' > /dev/null
+            fi
+          done
+          state="$JOB_STATUS"
+          [ "$state" = "cancelled" ] && state=inactive
+          env_url=""
+          [ "$state" = "success" ] && env_url="$ENV_URL"
+          jq -n --arg state "$state" --arg env_url "$env_url" \
+            --arg url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}/checks" \
+            '{state: $state, environment_url: $env_url, auto_inactive: true, log_url: $url}' \
+            | api POST "deployments/${DEPLOYMENT_ID}/statuses" --data @- > /dev/null
 
       - name: Calculate Playwright sharding matrix
         id: calc-playwright-matrix
@@ -971,17 +1010,16 @@ jobs:
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: CI Setup - Shared integration test setup
         id: setup
@@ -1006,8 +1044,8 @@ jobs:
           VAULT_JWT_PATH:   ${{ secrets.VAULT_JWT_PATH }}
           VAULT_JWT_ROLE:   ${{ inputs.vault-jwt-role || secrets.VAULT_JWT_ROLE }}
           VAULT_JWT_AUDIENCE: ${{ secrets.VAULT_JWT_AUDIENCE }}
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -1281,44 +1319,42 @@ jobs:
       - name: Import Vault secrets
         if: inputs.distro-platform == 'gke'
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
-          exportEnv: false
+          export_env: false
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: Run Playwright E2E Tests
         uses: ./.github/actions/playwright-e2e-tests
         timeout-minutes: ${{ matrix.suite == 'full' && 50 || matrix.suite == 'api' && 40 || 25 }}
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -1404,44 +1440,42 @@ jobs:
 
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
-          exportEnv: false
+          export_env: false
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: Run full E2E suite (shadow)
         uses: ./.github/actions/playwright-e2e-tests
         timeout-minutes: 40
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -1552,19 +1586,18 @@ jobs:
 
       - name: Import Vault secrets
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
-          exportEnv: false
+          export_env: false
 
       - name: Generate E2E repository token
         id: e2e-repository-token
@@ -1584,27 +1617,26 @@ jobs:
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: Run Playwright E2E Tests (multi-namespace topology)
         uses: ./.github/actions/playwright-e2e-tests
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           CI_DEPLOYMENT_TTL: ${{ env.CI_DEPLOYMENT_TTL }}
         with:
           camunda-helm-git-ref: ${{ inputs.camunda-helm-git-ref }}
@@ -1683,43 +1715,41 @@ jobs:
       - name: Import Vault secrets
         if: inputs.distro-platform == 'gke'
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_SERVICE_ACCOUNT;
-          exportEnv: false
+          export_env: false
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: Run Playwright E2E Tests
         uses: ./.github/actions/playwright-e2e-tests
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -2017,13 +2047,12 @@ jobs:
       - name: Import Vault secrets
         if: inputs.distro-platform == 'gke'
         id: test-credentials-secret
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_NAME;
             secret/data/products/smx/ci/distro-ci-gke DISTRO_CI_GCP_GKE_CLUSTER_LOCATION;
@@ -2036,21 +2065,20 @@ jobs:
             secret/data/products/smx/ci/entra ENTRA_APP_CLIENT_SECRET;
             secret/data/products/smx/ci/entra ENTRA_APP_OBJECT_ID;
             secret/data/products/smx/ci/entra ENTRA_APP_DIRECTORY_ID;
-          exportEnv: false
+          export_env: false
 
       - name: Import GitHub App credentials from Vault
         id: distro-ci-app
-        uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4.0.0
+        uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
         with:
           url: ${{ secrets.VAULT_ADDR }}
-          method: jwt
           path: ${{ secrets.VAULT_JWT_PATH }}
           role: smx-gha-helm-integration
-          jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+          jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
           secrets: |
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_ID;
             secret/data/products/smx/ci/github-app-manage-gh-envs APP_KEY;
-          exportEnv: false
+          export_env: false
 
       - name: CI Setup - Authenticate to cluster
         id: cluster-auth
@@ -2059,12 +2087,12 @@ jobs:
           platform: ${{ inputs.distro-platform }}
           auth-data: ${{ inputs.auth-data }}
         env:
-          GH_APP_ID:        ${{ steps.distro-ci-app.outputs.APP_ID }}
-          GH_APP_KEY:       ${{ steps.distro-ci-app.outputs.APP_KEY }}
-          GKE_CLUSTER_NAME: ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
-          GKE_CLUSTER_LOC:  ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
-          GKE_WIP:          ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          GKE_SA:           ${{ steps.test-credentials-secret.outputs.DISTRO_CI_GCP_SERVICE_ACCOUNT }}
+          GH_APP_ID:        ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_ID }}
+          GH_APP_KEY:       ${{ fromJSON(steps.distro-ci-app.outputs.secrets || '{}').APP_KEY }}
+          GKE_CLUSTER_NAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_NAME }}
+          GKE_CLUSTER_LOC:  ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_GKE_CLUSTER_LOCATION }}
+          GKE_WIP:          ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GKE_SA:           ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').DISTRO_CI_GCP_SERVICE_ACCOUNT }}
           ROSA_URL:         ${{ secrets[inputs.server-url] }}
           ROSA_USER:        ${{ secrets[inputs.username] }}
           ROSA_PASS:        ${{ secrets[inputs.password] }}
@@ -2095,21 +2123,44 @@ jobs:
       - name: CI Cleanup - Cleanup GitHub deployment
         if: always() && (env.CI_DEPLOYMENT_TTL == '' || inputs.distro-type != 'kubernetes')
         continue-on-error: true # We don't want to fail if the deployment is not found.
-        uses: bobheadxi/deployments@648679e8e4915b27893bd7dbc35cb504dc915bc8 # v1
-        with:
-          step: delete-env
-          token: ${{ steps.cluster-auth.outputs.token }}
-          env: ${{ steps.vars.outputs.identifier }}
-          ref: ${{ inputs.caller-git-ref }}
+        env:
+          GH_TOKEN: ${{ steps.cluster-auth.outputs.token }}
+          DEPLOYMENT_ENV: ${{ steps.vars.outputs.identifier }}
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::warning::GitHub deployment step failed (cleanup deployments); deployment status is cosmetic, continuing."' ERR
+          api() {
+            curl -fsS -X "$1" -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/$2" "${@:3}"
+          }
+          deployment_ids() {
+            local page=1 body
+            while :; do
+              body="$(api GET "deployments?environment=${DEPLOYMENT_ENV}&per_page=100&page=${page}")" || return 1
+              [ "$(jq 'length' <<< "$body")" -gt 0 ] || break
+              jq -r '.[].id' <<< "$body"
+              page=$((page + 1))
+            done
+          }
+          # Assign first: a failed listing aborts the step before any ID is processed.
+          all_ids="$(deployment_ids)"
+          for id in $all_ids; do
+            latest="$(api GET "deployments/${id}/statuses?per_page=1" | jq -r '.[0].state // ""')"
+            if [ "$latest" != "inactive" ]; then
+              api POST "deployments/${id}/statuses" --data '{"state":"inactive"}' > /dev/null
+            fi
+            api DELETE "deployments/${id}"
+          done
+          api DELETE "environments/${DEPLOYMENT_ENV}"
 
       - name: CI Cleanup - Delete venom Entra app registration
         if: always() && (inputs.auth == 'oidc' || inputs.scenario == 'oidc' || inputs.test-identity == 'oidc')
         continue-on-error: true
         env:
-          ENTRA_APP_CLIENT_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_ID }}
-          ENTRA_APP_CLIENT_SECRET: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_SECRET }}
-          ENTRA_APP_OBJECT_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_OBJECT_ID }}
-          ENTRA_APP_DIRECTORY_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_DIRECTORY_ID }}
+          ENTRA_APP_CLIENT_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_ID }}
+          ENTRA_APP_CLIENT_SECRET: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_SECRET }}
+          ENTRA_APP_OBJECT_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_OBJECT_ID }}
+          ENTRA_APP_DIRECTORY_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_DIRECTORY_ID }}
         run: |
           deploy-camunda entra cleanup-venom-app \
             --namespace "$TEST_NAMESPACE" \
@@ -2119,9 +2170,9 @@ jobs:
         if: always() && (inputs.scenario == 'qa-entra' || inputs.test-identity == 'oidc-qa') && inputs.always-delete-namespace && (env.CI_DEPLOYMENT_TTL == '' || inputs.distro-type != 'kubernetes')
         continue-on-error: true
         env:
-          ENTRA_APP_CLIENT_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_ID }}
-          ENTRA_APP_CLIENT_SECRET: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_CLIENT_SECRET }}
-          ENTRA_APP_DIRECTORY_ID: ${{ steps.test-credentials-secret.outputs.ENTRA_APP_DIRECTORY_ID }}
+          ENTRA_APP_CLIENT_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_ID }}
+          ENTRA_APP_CLIENT_SECRET: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_CLIENT_SECRET }}
+          ENTRA_APP_DIRECTORY_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').ENTRA_APP_DIRECTORY_ID }}
         run: |
           set -euo pipefail
           deploy-camunda entra cleanup-login-app \
@@ -2136,9 +2187,9 @@ jobs:
         if: always() && inputs.scenario == 'auth0'
         continue-on-error: true
         env:
-          AUTH0_DOMAIN: ${{ steps.test-credentials-secret.outputs.AUTH0_DOMAIN }}
-          AUTH0_MGMT_CLIENT_ID: ${{ steps.test-credentials-secret.outputs.AUTH0_MGMT_CLIENT_ID }}
-          AUTH0_MGMT_CLIENT_SECRET: ${{ steps.test-credentials-secret.outputs.AUTH0_MGMT_CLIENT_SECRET }}
+          AUTH0_DOMAIN: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').AUTH0_DOMAIN }}
+          AUTH0_MGMT_CLIENT_ID: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').AUTH0_MGMT_CLIENT_ID }}
+          AUTH0_MGMT_CLIENT_SECRET: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').AUTH0_MGMT_CLIENT_SECRET }}
         run: |
           deploy-camunda auth0 cleanup-clients \
             --namespace "$TEST_NAMESPACE" \
@@ -2148,8 +2199,8 @@ jobs:
       - name: CI Cleanup
         if: always() && inputs.always-delete-namespace
         env:
-          OPENSEARCH_USERNAME: ${{ steps.test-credentials-secret.outputs.OPENSEARCH_USERNAME }}
-          OPENSEARCH_PASSWORD: ${{ steps.test-credentials-secret.outputs.OPENSEARCH_PASSWORD }}
+          OPENSEARCH_USERNAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').OPENSEARCH_USERNAME }}
+          OPENSEARCH_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').OPENSEARCH_PASSWORD }}
           INPUTS_FLOW: ${{ inputs.flow }}
           INPUTS_DISTRO_TYPE: ${{ inputs.distro-type }}
         run: |
@@ -2169,8 +2220,8 @@ jobs:
       - name: CI Cleanup - Reap topology namespaces
         if: always() && inputs.always-delete-namespace && inputs.is-topology
         env:
-          OPENSEARCH_USERNAME: ${{ steps.test-credentials-secret.outputs.OPENSEARCH_USERNAME }}
-          OPENSEARCH_PASSWORD: ${{ steps.test-credentials-secret.outputs.OPENSEARCH_PASSWORD }}
+          OPENSEARCH_USERNAME: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').OPENSEARCH_USERNAME }}
+          OPENSEARCH_PASSWORD: ${{ fromJSON(steps.test-credentials-secret.outputs.secrets || '{}').OPENSEARCH_PASSWORD }}
           INPUTS_FLOW: ${{ inputs.flow }}
           INPUTS_DISTRO_TYPE: ${{ inputs.distro-type }}
           INPUTS_TOPOLOGY_NAMESPACE_SUFFIXES: ${{ inputs.topology-namespace-suffixes }}
