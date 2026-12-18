@@ -27,11 +27,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// ValidIngressBaseDomains lists the allowed base domains for ingress hosts.
-var ValidIngressBaseDomains = []string{
+// DefaultIngressBaseDomains lists the base domains the default DomainPolicy allows for ingress hosts.
+var DefaultIngressBaseDomains = []string{
 	"ci.distro.ultrawombat.com",
 	"distribution.aws.camunda.cloud",
 }
+
+// ValidIngressBaseDomains is the same slice as DefaultIngressBaseDomains.
+//
+// Deprecated: use DefaultIngressBaseDomains or DefaultDomainPolicy().Domains().
+var ValidIngressBaseDomains = DefaultIngressBaseDomains
 
 const (
 	// DefaultKeycloakHost is the default external Keycloak host. The shared CI
@@ -166,11 +171,13 @@ type RootConfig struct {
 	InfraConfig      `mapstructure:",squash" yaml:",inline"`
 	DeploySpecConfig `mapstructure:",squash" yaml:",inline"`
 
-	Current     string                      `mapstructure:"current" yaml:"current,omitempty"`
-	Keycloak    KeycloakConfig              `mapstructure:"keycloak" yaml:"keycloak,omitempty"`
-	Matrix      MatrixConfig                `mapstructure:"matrix" yaml:"matrix,omitempty"`
-	Deployments map[string]DeploymentConfig `mapstructure:"deployments" yaml:"deployments,omitempty"`
-	FilePath    string                      `mapstructure:"-" yaml:"-"`
+	Current string `mapstructure:"current" yaml:"current,omitempty"`
+	// IngressAllowedDomains replaces DefaultIngressBaseDomains when set.
+	IngressAllowedDomains []string                    `mapstructure:"ingressAllowedDomains" yaml:"ingressAllowedDomains,omitempty"`
+	Keycloak              KeycloakConfig              `mapstructure:"keycloak" yaml:"keycloak,omitempty"`
+	Matrix                MatrixConfig                `mapstructure:"matrix" yaml:"matrix,omitempty"`
+	Deployments           map[string]DeploymentConfig `mapstructure:"deployments" yaml:"deployments,omitempty"`
+	FilePath              string                      `mapstructure:"-" yaml:"-"`
 	// DeprecatedInfra lists the root and matrix: platform, repoRoot, kubeContext,
 	// ingressBaseDomain and envFile keys the file sets.
 	DeprecatedInfra []string `mapstructure:"-" yaml:"-"`

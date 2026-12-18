@@ -18,7 +18,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -86,6 +85,7 @@ type IngressFlags struct {
 	IngressSubdomain  string
 	IngressBaseDomain string
 	IngressHostname   string
+	AllowedDomains    []string
 }
 
 // ResolveIngressHostname returns the resolved ingress hostname.
@@ -353,6 +353,7 @@ func ApplyActiveDeployment(rc *RootConfig, flags *RuntimeFlags) error {
 		dep = &DeploymentConfig{}
 	}
 	infra := rc.ResolveInfra(false, "", "", InfraOverride{})
+	flags.Ingress.AllowedDomains = rc.IngressAllowedDomains
 
 	// Apply deployment-specific values — string fields are skipped if the
 	// user explicitly set the corresponding flag on the CLI.
@@ -489,12 +490,13 @@ func Validate(flags *RuntimeFlags, cfgRes ...*ConfigResolution) error {
 	if flags.Ingress.IngressHostname != "" && (flags.Ingress.IngressSubdomain != "" || flags.Ingress.IngressBaseDomain != "") {
 		return fmt.Errorf("--ingress-hostname cannot be used with --ingress-subdomain or --ingress-base-domain; use either --ingress-hostname OR --ingress-subdomain with --ingress-base-domain")
 	}
+	policy := (&RootConfig{IngressAllowedDomains: flags.Ingress.AllowedDomains}).DomainPolicy()
 	if flags.Ingress.IngressSubdomain != "" && flags.Ingress.IngressBaseDomain == "" {
-		return fmt.Errorf("--ingress-base-domain is required when using --ingress-subdomain; valid values: %s", strings.Join(ValidIngressBaseDomains, ", "))
+		return policy.RequiredError()
 	}
 	if flags.Ingress.IngressBaseDomain != "" {
-		if !IsValidIngressBaseDomain(flags.Ingress.IngressBaseDomain) {
-			return fmt.Errorf("--ingress-base-domain must be one of: %s", strings.Join(ValidIngressBaseDomains, ", "))
+		if err := policy.Validate("ingress-base-domain", flags.Ingress.IngressBaseDomain); err != nil {
+			return err
 		}
 	}
 
@@ -515,7 +517,7 @@ func parseScenarios(scenario string) []string {
 
 // IsValidIngressBaseDomain checks if the given domain is in the allowed list.
 func IsValidIngressBaseDomain(domain string) bool {
-	return slices.Contains(ValidIngressBaseDomains, domain)
+	return DefaultDomainPolicy().Allows(domain)
 }
 
 // HasExplicitSelectionConfig returns true if any selection + composition flags were explicitly set.
