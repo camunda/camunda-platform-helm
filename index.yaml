@@ -191,6 +191,84 @@ entries:
     version: 16.0.0-alpha1
   - annotations:
       artifacthub.io/changes: |
+        - kind: added
+          description: "Add opt-in PrometheusRule alerts, backport of #8210"
+        - kind: fixed
+          description: "Allow 8.10 and 8.11 topology audiences to equal their own client ID for non-Keycloak issuers"
+      artifacthub.io/containsSecurityUpdates: "false"
+      artifacthub.io/images: |
+        - image: docker.io/camunda/camunda:8.10.14
+        - image: docker.io/camunda/connectors-bundle:8.10.12
+        - image: docker.io/camunda/hub-websockets:8.10.9
+        - image: docker.io/camunda/hub:8.10.9
+        - image: docker.io/camunda/identity:8.10.9
+        - image: docker.io/camunda/optimize:8.10.14
+      artifacthub.io/links: |
+        - name: Camunda 8 docs
+          url: https://docs.camunda.io/
+        - name: Camunda 8 Self-Managed docs
+          url: https://docs.camunda.io/docs/self-managed/about-self-managed/
+        - name: Camunda 8 Self-Managed Helm charts
+          url: https://github.com/camunda/camunda-platform-helm
+      camunda.io/chart-images: |
+        docker.io/camunda/camunda:8.10.14
+        docker.io/camunda/connectors-bundle:8.10.12
+        docker.io/camunda/hub-websockets:8.10.9
+        docker.io/camunda/hub:8.10.9
+        docker.io/camunda/identity:8.10.9
+        docker.io/camunda/optimize:8.10.14
+      camunda.io/component-image-versions: |
+        camunda: 8.10.14
+        managementIdentity: 8.10.9
+        optimize: 8.10.14
+        hub: 8.10.9
+        connectors: 8.10.12
+      camunda.io/helmCLIVersion: 3.22.1,4.3.2
+      camunda.io/imageOverrides: |
+        orchestration: 8.10.14
+        modeler: 8.10.9
+        connectors: 8.10.12
+        optimize: 8.10.14
+        identity: 8.10.9
+    apiVersion: v2
+    appVersion: 8.10.x
+    created: "2026-12-18T14:55:32.948785866Z"
+    dependencies:
+    - name: common
+      repository: file://../common-2
+      version: 2.x.x
+    description: 'Camunda 8 Self-Managed Helm charts. Camunda''s process automation
+      platform allows developers to design, automate and improve processes. '
+    digest: dfe36edab8954b77b6cca86e0df22798c25f441b38b9b4f5f0a1f10878cd96ab
+    home: https://docs.camunda.io/docs/self-managed/about-self-managed/
+    icon: https://helm.camunda.io/imgs/camunda.svg
+    keywords:
+    - automation
+    - business-rules
+    - bpm
+    - bpmn
+    - camunda-platform
+    - decision-engine
+    - dmn
+    - modeling
+    - orchestration
+    - process-automation
+    - process-engine
+    - process-orchestration
+    - workflow
+    - workflow-engine
+    maintainers:
+    - name: camunda
+      url: https://camunda.com
+    name: camunda-platform
+    sources:
+    - https://github.com/camunda/camunda-platform-helm
+    type: application
+    urls:
+    - https://github.com/camunda/camunda-platform-helm/releases/download/camunda-platform-8.10-15.5.0/camunda-platform-15.5.0.tgz
+    version: 15.5.0
+  - annotations:
+      artifacthub.io/changes: |
         - kind: fixed
           description: "Render Optimize client-id-claim on 8.10 so the public API accepts API clients"
         - kind: fixed
@@ -38427,4 +38505,4 @@ entries:
     urls:
     - https://github.com/camunda-community-hub/camunda-cloud-helm/releases/download/zeebe-zeeqs-helm-1.0.0/zeebe-zeeqs-helm-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-16T19:10:15.446303809Z"
+generated: "2026-12-18T14:55:32.949837005Z"
