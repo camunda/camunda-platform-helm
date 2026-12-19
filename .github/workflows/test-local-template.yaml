@@ -100,7 +100,7 @@ jobs:
         if: ${{ inputs.camunda-helm-dir == 'camunda-platform-8.11' || inputs.camunda-helm-dir == 'camunda-platform-8.10' }}
         run: |
           # renovate: datasource=github-releases depName=elastic/cloud-on-k8s
-          ECK_VERSION="3.5.0"
+          ECK_VERSION="3.6.0"
           kubectl apply --server-side -f \
             "https://download.elastic.co/downloads/eck/${ECK_VERSION}/crds.yaml"
           kubectl apply --server-side -f \

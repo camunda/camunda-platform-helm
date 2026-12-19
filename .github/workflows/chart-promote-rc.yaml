@@ -164,7 +164,7 @@ jobs:
 
       - name: Validate commit is on main
         run: |
-          if ! git branch -r --contains ${{ steps.parse.outputs.sha }} | grep -q "origin/main"; then
+          if ! grep -q "origin/main" <<<"$(git branch -r --contains ${{ steps.parse.outputs.sha }})"; then
             echo "::error::Commit ${{ steps.parse.outputs.sha }} is not on main branch"
             exit 1
           fi
