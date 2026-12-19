@@ -152,7 +152,7 @@ runs:
 
     - name: Install if required common software tooling
       if: steps.check-tools.outputs.skip-install != 'true'
-      uses: camunda/infra-global-github-actions/common-tooling@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
+      uses: camunda/infra-global-github-actions/common-tooling@f8f96d13db0451c586331a2224e5d38344c77aaf # main
       with:
         overwrite: "false"
         build-essential-enabled: "false"
