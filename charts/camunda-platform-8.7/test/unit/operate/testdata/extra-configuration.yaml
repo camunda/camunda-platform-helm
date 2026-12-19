@@ -1,0 +1,12 @@
+operate:
+  extraConfiguration:
+    indices-config.yaml: |-
+      camunda:
+        operate:
+          elasticsearch:
+            numberOfShardsForIndices:
+              list-view: 2
+    log4j2.xml: |-
+      <?xml version="1.0" encoding="UTF-8"?>
+      <Configuration status="WARN">
+      </Configuration>

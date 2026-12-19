@@ -7669,7 +7669,7 @@
                 },
                 "extraConfiguration": {
                     "type": "object",
-                    "description": "if specified, contents will be used for any extra configuration files such as log4j2.xml",
+                    "description": "can be used to add extra configuration files such as log4j2.xml. Files are mounted into the orchestration pods, the migration importer, and the data-migration job.",
                     "default": {}
                 },
                 "dnsPolicy": {
