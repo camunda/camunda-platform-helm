@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"scripts/camunda-core/pkg/logging"
 	"scripts/camunda-core/pkg/scenarios"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -29,6 +30,16 @@ import (
 var CommonValuesFiles = []string{
 	"values-integration-test.yaml",
 	"values-integration-test-pull-secrets.yaml",
+}
+
+// ExcludedCommonValuesFiles are common/ files that --ci-common-values discovery skips.
+var ExcludedCommonValuesFiles = []string{
+	"values-integration-test-alpha7.yaml",
+}
+
+// IsExcludedCommonValuesFile reports whether name is in ExcludedCommonValuesFiles.
+func IsExcludedCommonValuesFile(name string) bool {
+	return slices.Contains(ExcludedCommonValuesFiles, name)
 }
 
 // BuildValuesList composes the values file list in precedence order:
