@@ -211,13 +211,12 @@ func (c *GitHubClient) SetStatus(sha, state, context, description, targetURL str
 }
 
 // Check verifies whether a scenario result is cached and still valid.
-// Returns true if:
-//  1. A "success" status exists for this context on the given SHA
-//  2. The content hash in the description matches the current hash
-//  3. The timestamp is within the TTL window
+// Returns true if a "success" status for this context on the given SHA carries
+// the current content hash and is within the TTL window, and no non-success
+// status for the context is newer than it. Successes recorded under another
+// hash are skipped, so overlapping builds of one SHA do not evict each other.
 func Check(statuses []commitStatus, context, currentHash string, ttl time.Duration) bool {
 	// GitHub returns statuses in reverse chronological order.
-	// Find the most recent status for this context.
 	for _, s := range statuses {
 		if s.Context != context {
 			continue
@@ -227,21 +226,13 @@ func Check(statuses []commitStatus, context, currentHash string, ttl time.Durati
 		}
 
 		entry, err := ParseDescription(s.Description)
-		if err != nil {
-			return false // malformed description
+		if err != nil || entry.Hash != currentHash {
+			continue
 		}
 
-		if entry.Hash != currentHash {
-			return false // content changed
-		}
-
-		if ttl > 0 && time.Since(entry.Timestamp) > ttl {
-			return false // expired
-		}
-
-		return true
+		return ttl <= 0 || time.Since(entry.Timestamp) <= ttl
 	}
-	return false // no status found
+	return false
 }
 
 func CheckAll(statuses []commitStatus, contexts []string, currentHash string, ttl time.Duration) bool {
