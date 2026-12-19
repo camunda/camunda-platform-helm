@@ -30,8 +30,8 @@
     "@docusaurus/types": "3.10.2"
   },
   "overrides": {
-    "serialize-javascript": "^7.1.3",
-    "tinypool": "^2.1.2"
+    "serialize-javascript": "^7.1.5",
+    "tinypool": "^2.2.0"
   },
   "browserslist": {
     "production": [

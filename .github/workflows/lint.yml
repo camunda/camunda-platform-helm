@@ -22,7 +22,7 @@ jobs:
         permissions:
             contents: read
             id-token: write # Vault OIDC login for the auto-fix job
-        uses: camunda/infraex-common-config/.github/workflows/lint-global.yml@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+        uses: camunda/infraex-common-config/.github/workflows/lint-global.yml@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
         with:
             vault-secret-path: secret/data/products/smx/ci/github-app-smx-misc
         secrets:
