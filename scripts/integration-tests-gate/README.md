@@ -46,6 +46,38 @@ the original error.
   Branch protection / merge-queue config must require this check and
   not the raw matrix check.
 
+## Failed-job annotations
+
+For every matrix attempt that does not succeed, the gate writes one
+`notice` annotation on its own check run, titled
+`failed matrix jobs attempt <n> (<count>)`. Its message has one line per
+failed, cancelled or timed-out matrix job:
+
+```text
+<job name> | <job conclusion> | step: <first failed step, or ->
+```
+
+The list stops after 100 jobs with `... and <n> more`. Annotations are
+readable through the checks API, which works when job logs return 403.
+To list the top failing matrix jobs of recent `merge_group` gate runs:
+
+```bash
+repo=camunda/camunda-platform-helm
+gh run list --repo "$repo" --workflow integration-tests-gate.yaml \
+  --event merge_group --status failure --limit 100 --json databaseId --jq '.[].databaseId' |
+while read -r run; do
+  gh api "repos/$repo/actions/runs/$run/jobs" --jq '.jobs[].id' |
+  while read -r job; do
+    gh api "repos/$repo/check-runs/$job/annotations" \
+      --jq '.[] | select(.title | startswith("failed matrix jobs")) | .message'
+  done
+done | cut -d'|' -f1,3 | sort | uniq -c | sort -rn | head -20
+```
+
+A job ID is also its check-run ID. The `::error::` annotation of the same
+check run gives the gate's final reason, for example
+`not retryable: merge group is no longer in the merge queue`.
+
 ## continue-on-error jobs
 
 The gate decides on the run-level `conclusion` first, and only falls back
