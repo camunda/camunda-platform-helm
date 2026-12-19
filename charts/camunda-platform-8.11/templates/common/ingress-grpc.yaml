@@ -12,7 +12,7 @@ metadata:
       "context" .
     ) | nindent 4 }}
 {{- $grpcAnnotations := include "camundaPlatform.grpcIngressAnnotations" . | fromYaml -}}
-{{- if eq (include "camundaPlatform.orchestrationGRPCTLSEnabled" .) "true" -}}
+{{- if eq (include "orchestration.clientTLSEnabled" (dict "context" . "proto" "grpc")) "true" -}}
 {{- $grpcAnnotations = mergeOverwrite (dict) $grpcAnnotations (dict "nginx.ingress.kubernetes.io/backend-protocol" "GRPCS") -}}
 {{- end -}}
 {{- with $grpcAnnotations }}
@@ -33,7 +33,7 @@ spec:
             pathType: {{ .Values.orchestration.ingress.grpc.pathType }}
             backend:
               service:
-                name: {{ include "orchestration.serviceName" . }}
+                name: {{ include "orchestration.clientServiceName" . }}
                 port:
                   number: {{ .Values.orchestration.service.grpcPort }}
   {{- if .Values.orchestration.ingress.grpc.tls.enabled }}
