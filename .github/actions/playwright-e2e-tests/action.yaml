@@ -164,7 +164,7 @@ runs:
 
     - name: Install tools
       if: steps.check-tools.outputs.skip-install != 'true'
-      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+      uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
 
     - name: Download deploy-camunda binary
       if: inputs.binary-artifact-name != ''

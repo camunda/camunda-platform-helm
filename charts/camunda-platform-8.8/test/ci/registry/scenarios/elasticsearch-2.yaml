@@ -10,5 +10,5 @@ exclude:
   - orchestration-grpc
 infra-type:
   gke: distroci
-helmVersion: 3.22.0
+helmVersion: 3.22.2
 skip-e2e: true
