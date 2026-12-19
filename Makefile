@@ -136,7 +136,7 @@ go.test: .helm-version-check helm.dependency-update
 	@$(call go_test_run, go test ./...)
 	@echo "\n[$@] deploy-camunda: topology dispatch, values/preflight, registry validator + snapshot drift"
 	# The matrix leg is intentionally cross-version: it walks all charts/*/test/ci/ regardless of chartPath.
-	@cd scripts/deploy-camunda && go test -timeout 5m ./cmd/... ./credentials/... ./deploy/... ./entra/... ./matrix/... ./pkg/deployer/...
+	@cd scripts/deploy-camunda && go test -timeout 5m ./catalogue/... ./cmd/... ./credentials/... ./deploy/... ./entra/... ./matrix/... ./pkg/deployer/...
 	@cd scripts/vault-secret-mapper && go test -timeout 2m ./...
 
 # go.test-golden-updated: runs the tests with updating the golden files
@@ -157,6 +157,7 @@ go.update-golden-only-cleanup: .helm-version-check helm.dependency-update
 go.update-golden-only-lite: .helm-version-check
 	@$(call go_test_run, go test ./...$(APP) -run '^TestGolden.+$$' -args -update-golden)
 	@$(MAKE) go.update-registry-golden
+	@$(MAKE) go.update-catalogue-golden
 
 # go.update-registry-golden: refresh charts/<v>/test/ci/registry-snapshot.yaml for every
 # chart version that has a composable registry. Runs the matrix-package golden test
@@ -165,6 +166,13 @@ go.update-golden-only-lite: .helm-version-check
 go.update-registry-golden:
 	@echo "\n[$@] Updating registry snapshots in charts/<v>/test/ci/registry-snapshot.yaml"
 	@cd scripts/deploy-camunda && go test ./matrix/ -run TestRegistryGolden -update-golden
+
+# go.update-catalogue-golden: refresh scripts/deploy-camunda/catalogue/testdata/builtin_catalogue.golden,
+# the builtin Recipe view of every chart version's registry.
+.PHONY: go.update-catalogue-golden
+go.update-catalogue-golden:
+	@echo "\n[$@] Updating scripts/deploy-camunda/catalogue/testdata/builtin_catalogue.golden"
+	@cd scripts/deploy-camunda && go test ./catalogue/ -run TestBuiltinCatalogueGolden -update-golden
 
 # go.update-golden-only: update the golden files only without the rest of the tests
 .PHONY: go.update-golden-only
