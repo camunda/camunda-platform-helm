@@ -14,7 +14,7 @@ optimize:
   image:
     repository: camunda/optimize
     tag: 8.11-SNAPSHOT
-    digest: "sha256:1ffd11557d48b95ddefa9f8402fbc413f4d760088d60a9765e503c840fbc5c78"
+    digest: "sha256:7eec9eb936a3d6afb0e155d687fa6d1d3ac7b089fb807af3a795dab1dc84fcf2"
 
 #
 # Web Modeler
@@ -44,7 +44,7 @@ orchestration:
   image:
     repository: camunda/camunda
     tag: 8.11-SNAPSHOT
-    digest: "sha256:d333a11683454ce1772c8058c3e0b9eef6b75dbff247fcc7c6ac89f0ff525075"
+    digest: "sha256:b1c09d18374ed862b4f32e573b2ba607053e55645bfb96424a0645c3c3b1db67"
 
 #
 # Identity
