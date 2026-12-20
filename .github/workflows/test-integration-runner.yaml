@@ -1568,7 +1568,7 @@ jobs:
 
       - name: Generate E2E repository token
         id: e2e-repository-token
-        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@4014913f026fe5eacf5d8b7a6d574922dbd2778b # main
+        uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@f8f96d13db0451c586331a2224e5d38344c77aaf # main
         with:
           github-app-id-vault-key: GITHUB_APP_ID
           github-app-id-vault-path: secret/data/products/qa/ci/github.com/apps/camunda/quality-assurance-ci
