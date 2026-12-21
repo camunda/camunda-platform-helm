@@ -828,3 +828,16 @@ secure: {{ $secure }}
 certificatePath: /etc/camunda/tls/ca.crt
 {{- end -}}
 {{- end -}}
+
+{{- define "orchestration.javaToolOptionsEnv" -}}
+{{- $ctx := .context -}}
+{{- if eq (include "camundaPlatform.hasSecretConfig" (dict "config" .tlsConfig)) "true" -}}
+{{- include "common.java_tool_options_tls_env" (dict "Values" $ctx.Values "component" "orchestration" "tlsConfig" .tlsConfig) -}}
+{{- else if eq (include "camundaPlatform.hasCaBundle" $ctx) "true" -}}
+- name: JAVA_TOOL_OPTIONS
+  value: {{ printf "%s %s" $ctx.Values.orchestration.javaOpts (include "camundaPlatform.caBundleJavaOpts" $ctx) | trim | quote }}
+{{- else -}}
+- name: JAVA_TOOL_OPTIONS
+  value: {{ $ctx.Values.orchestration.javaOpts | quote }}
+{{- end -}}
+{{- end -}}
