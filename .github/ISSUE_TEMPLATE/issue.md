@@ -1,14 +1,13 @@
 ---
 name: New Issue
-about: Bugs, features, and tasks — AI suggests priority; team-created issues are prioritized quietly.
+about: Report a bug, request a feature, or describe a task.
 title: ""
 labels: ""
 assignees: ""
 ---
 
-<!-- Our AI triage system will automatically categorize your issue, assess severity
-     and likelihood, apply labels, and route it. Just describe your issue clearly
-     using the sections below as guidance. Remove or skip any that don't apply. -->
+<!-- Use the sections below to describe your issue.
+     Skip or remove any that don't apply. -->
 
 ## Description
 
