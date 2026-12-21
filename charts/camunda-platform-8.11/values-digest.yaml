@@ -7,14 +7,14 @@ connectors:
   image:
     repository: camunda/connectors-bundle
     tag: 8.11-SNAPSHOT
-    digest: "sha256:15df91a532d8ae4e73138fe89d3138f7e398433c10e0ae6576d238a6d1a47636"
+    digest: "sha256:9d522154047b26b14b95b7845ccd12a2cd3e28b39cc84c9d3924d44479b1fd04"
 
 optimize:
   # https://hub.docker.com/r/camunda/optimize/tags
   image:
     repository: camunda/optimize
     tag: 8.11-SNAPSHOT
-    digest: "sha256:c8ea2626791f08c61a77a3b1a768b9d988804dd217e97d135b2561f8f5991f27"
+    digest: "sha256:025003154f5f51d3646148b26d8609cbdcb4fd7806291b5b86a88b075686ffc7"
 
 #
 # Web Modeler
