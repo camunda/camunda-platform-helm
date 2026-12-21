@@ -94,7 +94,6 @@ jobs:
             secret/data/products/smx/ci/github-app-distro-ci GH_APP_ID_DISTRO_CI;
             secret/data/products/smx/ci/github-app-distro-ci GH_APP_PRIVATE_KEY_DISTRO_CI;
             secret/data/products/smx/ci/glean GLEAN_API_TOKEN;
-            secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
           exportEnv: false
 
       - name: Generate GitHub token
@@ -197,6 +196,5 @@ jobs:
         env:
           ISSUE_NUMBERS: ${{ steps.fetch_issues.outputs.issue_numbers }}
           GLEAN_API_TOKEN: ${{ steps.vault-secrets.outputs.GLEAN_API_TOKEN }}
-          SLACK_BOT_TOKEN: ${{ steps.vault-secrets.outputs.SLACK_BOT_TOKEN }}
           CLASSIFICATION_ONLY: ${{ inputs.classification_only || false }}
         run: make run.issue-triage
