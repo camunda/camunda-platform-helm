@@ -55,7 +55,7 @@ identityKeycloak:
   image:
     registry: registry.camunda.cloud
     repository: keycloak-ee/keycloak
-    tag: 26.8.3
+    tag: 26.8.4
     pullSecrets:
       - name: registry-camunda-cloud
 
