@@ -664,7 +664,7 @@ identity:
   fullnameOverride: ""
   ## @param identity.nameOverride can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)
   nameOverride: ""
-  ## @param identity.replicas can be used to set the number of Management Identity replicas. If identity.persistence.enabled is true, all replicas mount the same claim, so use a ReadWriteMany access mode for more than one replica
+  ## @param identity.replicas can be used to set the number of Management Identity replicas. If identity.persistence.enabled is true, all replicas mount the same claim, so keep identity.persistence.enabled false for more than one replica
   replicas: 1
 
   ## @extra identity.firstUser configuration to configure properties of the first Management Identity user, which can be used to access all

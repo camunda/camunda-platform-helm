@@ -1317,7 +1317,7 @@
                 },
                 "replicas": {
                     "type": "number",
-                    "description": "can be used to set the number of Management Identity replicas. If identity.persistence.enabled is true, all replicas mount the same claim, so use a ReadWriteMany access mode for more than one replica",
+                    "description": "can be used to set the number of Management Identity replicas. If identity.persistence.enabled is true, all replicas mount the same claim, so keep identity.persistence.enabled false for more than one replica",
                     "default": 1
                 },
                 "firstUser": {
