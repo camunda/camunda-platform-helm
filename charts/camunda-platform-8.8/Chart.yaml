@@ -65,4 +65,10 @@ annotations:
     - name: Camunda 8 Self-Managed Helm charts
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
-  artifacthub.io/changes: ""
+  artifacthub.io/changes: |
+    - kind: fixed
+      description: "Apply orchestration.migration.data.tasks.retry values to the 8.8 data migration job"
+    - kind: fixed
+      description: "Use the per-probe scheme for Connectors probes"
+    - kind: fixed
+      description: "Render the 8.8 orchestration log4j2.xml once when orchestration.extraConfiguration supplies it"
