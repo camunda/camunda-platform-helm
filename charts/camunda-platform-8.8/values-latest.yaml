@@ -30,7 +30,7 @@ webModeler:
   # https://hub.docker.com/r/camunda/web-modeler-restapi
   image:
     # renovate: datasource=docker depName=camunda/web-modeler-restapi
-    tag: 8.8.29
+    tag: 8.8.30
 
 #
 # Orchestration Cluster
@@ -40,7 +40,7 @@ orchestration:
   # https://hub.docker.com/r/camunda/camunda/tags
   image:
     repository: camunda/camunda
-    tag: 8.8.50
+    tag: 8.8.51
 
 #
 # Identity
