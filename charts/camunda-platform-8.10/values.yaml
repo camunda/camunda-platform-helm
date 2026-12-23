@@ -1245,7 +1245,7 @@ identity:
     existingClaim: ""
     ## @param identity.persistence.annotations can be used to define annotations to add to the claim
     annotations: {}
-    ## @param identity.persistence.selector can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus one more to cover the extra claim held while a rollout surges
+    ## @param identity.persistence.selector can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus 25% of identity.replicas (rounded up) to cover the extra claims held while a rollout surges
     selector: {}
 
 ###############################################################################

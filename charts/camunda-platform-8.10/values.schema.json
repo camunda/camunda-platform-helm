@@ -2286,7 +2286,7 @@
                         },
                         "selector": {
                             "type": "object",
-                            "description": "can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus one more to cover the extra claim held while a rollout surges",
+                            "description": "can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus 25% of identity.replicas (rounded up) to cover the extra claims held while a rollout surges",
                             "default": {}
                         }
                     }
