@@ -1,5 +1,21 @@
 # Changelog
 
+## [13.14.12](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.11...camunda-platform-8.8-13.14.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* **8.8:** use the per-probe scheme for Connectors probes ([#7624](https://github.com/camunda/camunda-platform-helm/issues/7624)) ([338fb45](https://github.com/camunda/camunda-platform-helm/commit/338fb455e82df2c86a5e8028b82b883bc2647b2e))
+* apply orchestration.migration.data.tasks.retry values to the 8.8 data migration job ([#7774](https://github.com/camunda/camunda-platform-helm/issues/7774)) ([6ba410e](https://github.com/camunda/camunda-platform-helm/commit/6ba410ef04e0414de44ccbf91283671b4c0cd015))
+* render the 8.8 orchestration log4j2.xml once when orchestration.extraConfiguration supplies it ([#7857](https://github.com/camunda/camunda-platform-helm/issues/7857)) ([7bb9379](https://github.com/camunda/camunda-platform-helm/commit/7bb9379c3d978c54df0e553203a4c194aa2c5fb4))
+
+
+### Dependencies
+
+* update camunda/identity docker tag to v8.8.26 ([#8362](https://github.com/camunda/camunda-platform-helm/issues/8362)) ([bdbba01](https://github.com/camunda/camunda-platform-helm/commit/bdbba011a08f9a0ee371001d05decc703cbafc24))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.3 ([#8287](https://github.com/camunda/camunda-platform-helm/issues/8287)) ([84cf7cf](https://github.com/camunda/camunda-platform-helm/commit/84cf7cffafe95691ee5a3939f388f297f006f2d4))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.4 ([#8356](https://github.com/camunda/camunda-platform-helm/issues/8356)) ([4673e4d](https://github.com/camunda/camunda-platform-helm/commit/4673e4d139de2de5d960b5ca37d4ce8698a8f391))
+
 ## [13.14.11](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.8-13.14.10...camunda-platform-8.8-13.14.11) (2026-12-15)
 
 
