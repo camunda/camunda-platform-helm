@@ -1499,6 +1499,11 @@
                     "description": "can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)",
                     "default": ""
                 },
+                "replicas": {
+                    "type": "number",
+                    "description": "can be used to set the number of Management Identity replicas",
+                    "default": 1
+                },
                 "realm": {
                     "type": "object",
                     "properties": {
@@ -2270,7 +2275,7 @@
                         },
                         "existingClaim": {
                             "type": "string",
-                            "description": "can be used to mount an existing PVC instead of provisioning a per-pod volume. Requires identity.persistence.enabled: true, and is ignored without it. The surge pod created during a rollout mounts the same claim as the outgoing pod, so a ReadWriteOnce volume can deadlock the rollout and should be provisioned ReadWriteMany",
+                            "description": "can be used to mount an existing PVC instead of provisioning a per-pod volume. Requires identity.persistence.enabled: true, and is ignored without it. All replicas and the surge pod created during a rollout mount the same claim, so a ReadWriteOnce volume can deadlock the rollout and should be provisioned ReadWriteMany",
                             "default": ""
                         },
                         "annotations": {
@@ -2281,7 +2286,7 @@
                         },
                         "selector": {
                             "type": "object",
-                            "description": "can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so a matching pre-provisioned volume must already exist, plus a second one to cover the extra claim held while a rollout surges",
+                            "description": "can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus 25% of identity.replicas (rounded up) to cover the extra claims held while a rollout surges",
                             "default": {}
                         }
                     }

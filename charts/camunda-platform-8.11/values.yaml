@@ -941,6 +941,8 @@ identity:
   fullnameOverride: ""
   ## @param identity.nameOverride can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)
   nameOverride: ""
+  ## @param identity.replicas can be used to set the number of Management Identity replicas
+  replicas: 1
 
   ## @extra identity.realm configuration for the external Keycloak realm.
   realm:
@@ -1239,11 +1241,11 @@ identity:
     ## @param identity.persistence.storageClassName can be used to define the storage class to use for the claim
     # Set to "-" to disable use of default storage class
     storageClassName: ""
-    ## @param identity.persistence.existingClaim can be used to mount an existing PVC instead of provisioning a per-pod volume. Requires identity.persistence.enabled: true, and is ignored without it. The surge pod created during a rollout mounts the same claim as the outgoing pod, so a ReadWriteOnce volume can deadlock the rollout and should be provisioned ReadWriteMany
+    ## @param identity.persistence.existingClaim can be used to mount an existing PVC instead of provisioning a per-pod volume. Requires identity.persistence.enabled: true, and is ignored without it. All replicas and the surge pod created during a rollout mount the same claim, so a ReadWriteOnce volume can deadlock the rollout and should be provisioned ReadWriteMany
     existingClaim: ""
     ## @param identity.persistence.annotations can be used to define annotations to add to the claim
     annotations: {}
-    ## @param identity.persistence.selector can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so a matching pre-provisioned volume must already exist, plus a second one to cover the extra claim held while a rollout surges
+    ## @param identity.persistence.selector can be used to define a label selector restricting which PersistentVolume the claim may bind to. Setting it disables dynamic provisioning, so one matching pre-provisioned volume per identity.replicas must already exist, plus 25% of identity.replicas (rounded up) to cover the extra claims held while a rollout surges
     selector: {}
 
 ###############################################################################

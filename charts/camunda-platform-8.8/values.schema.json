@@ -1237,6 +1237,11 @@
                     "description": "can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)",
                     "default": ""
                 },
+                "replicas": {
+                    "type": "number",
+                    "description": "can be used to set the number of Management Identity replicas. If identity.persistence.enabled is true, all replicas mount the same claim, so keep identity.persistence.enabled false for more than one replica",
+                    "default": 1
+                },
                 "firstUser": {
                     "type": "object",
                     "properties": {

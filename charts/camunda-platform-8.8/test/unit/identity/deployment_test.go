@@ -1085,3 +1085,41 @@ func (s *deploymentTemplateTest) TestDifferentValuesInputs() {
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
+
+func (s *deploymentTemplateTest) TestReplicas() {
+	baseValues := func() map[string]string {
+		return map[string]string{
+			"identity.enabled": "true",
+		}
+	}
+
+	scaledValues := baseValues()
+	scaledValues["identity.replicas"] = "3"
+
+	testCases := []testhelpers.TestCase{
+		{
+			Name:   "TestDeploymentDefaultsToOneReplica",
+			Values: baseValues(),
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				var deployment appsv1.Deployment
+				helm.UnmarshalK8SYaml(t, output, &deployment)
+				require.NotNil(t, deployment.Spec.Replicas)
+				require.Equal(t, int32(1), *deployment.Spec.Replicas)
+			},
+		},
+		{
+			Name:   "TestDeploymentSetsReplicas",
+			Values: scaledValues,
+			Verifier: func(t *testing.T, output string, err error) {
+				require.NoError(t, err)
+				var deployment appsv1.Deployment
+				helm.UnmarshalK8SYaml(t, output, &deployment)
+				require.NotNil(t, deployment.Spec.Replicas)
+				require.Equal(t, int32(3), *deployment.Spec.Replicas)
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}
