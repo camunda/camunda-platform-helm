@@ -1,5 +1,14 @@
 # Changelog
 
+## [12.14.9](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.7-12.14.8...camunda-platform-8.7-12.14.9) (2026-12-23)
+
+
+### Dependencies
+
+* update camunda/identity docker tag to v8.7.33 ([#8361](https://github.com/camunda/camunda-platform-helm/issues/8361)) ([722be13](https://github.com/camunda/camunda-platform-helm/commit/722be13d8c70eb30f8121bea7f7a47eb8edb03e7))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.3 ([#8286](https://github.com/camunda/camunda-platform-helm/issues/8286)) ([773892c](https://github.com/camunda/camunda-platform-helm/commit/773892cba50913bdc8a396a27bd6abd041dd1ab8))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.4 ([#8355](https://github.com/camunda/camunda-platform-helm/issues/8355)) ([3dfb57e](https://github.com/camunda/camunda-platform-helm/commit/3dfb57e73b65381f333f2a1fa4a461d82662ed1d))
+
 ## [12.14.8](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.7-12.14.7...camunda-platform-8.7-12.14.8) (2026-12-15)
 
 
