@@ -1499,6 +1499,11 @@
                     "description": "can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)",
                     "default": ""
                 },
+                "replicas": {
+                    "type": "number",
+                    "description": "can be used to set the number of Management Identity replicas",
+                    "default": 1
+                },
                 "realm": {
                     "type": "object",
                     "properties": {

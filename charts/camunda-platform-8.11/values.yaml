@@ -941,6 +941,8 @@ identity:
   fullnameOverride: ""
   ## @param identity.nameOverride can be used to partly override the name of the Management Identity resources (names will still be prefixed with the release name)
   nameOverride: ""
+  ## @param identity.replicas can be used to set the number of Management Identity replicas
+  replicas: 1
 
   ## @extra identity.realm configuration for the external Keycloak realm.
   realm:
