@@ -6570,7 +6570,7 @@
                         "tag": {
                             "type": "string",
                             "description": "defines which image tag to use",
-                            "default": "8.10.14"
+                            "default": "8.10.15"
                         },
                         "digest": {
                             "type": "string",
