@@ -44,7 +44,7 @@ spec:
         []
       containers:
         - name: web-modeler-restapi
-          image: "camunda/hub:8.10.9"
+          image: "camunda/hub:8.10.10"
           imagePullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false
