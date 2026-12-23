@@ -1,5 +1,34 @@
 # Changelog
 
+## [14.13.0](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.9-14.12.7...camunda-platform-8.9-14.13.0) (2026-12-23)
+
+
+### Features
+
+* **camunda-platform-8.9:** add opt-in PrometheusRule alerts, backport of [#8210](https://github.com/camunda/camunda-platform-helm/issues/8210) ([#8263](https://github.com/camunda/camunda-platform-helm/issues/8263)) ([c2d9eec](https://github.com/camunda/camunda-platform-helm/commit/c2d9eec45051080e2dc71a4689aa079fd2b32c94))
+
+
+### Bug Fixes
+
+* **8.9:** use the per-probe scheme for Connectors probes ([#7623](https://github.com/camunda/camunda-platform-helm/issues/7623)) ([3e23194](https://github.com/camunda/camunda-platform-helm/commit/3e23194244a7435533b8fb34bdb2211d92f1f335))
+* configure the 8.9 Camunda exporter for Elasticsearch and OpenSearch when exporters.rdbms.enabled is set ([#8160](https://github.com/camunda/camunda-platform-helm/issues/8160)) ([cec29ee](https://github.com/camunda/camunda-platform-helm/commit/cec29ee149364a50afebdd45bcc11c077ace607d))
+* end Keycloak sessions on logout in 8.9 split deployments; upgrade Hub first to register /post-logout ([#8279](https://github.com/camunda/camunda-platform-helm/issues/8279)) ([53c46e4](https://github.com/camunda/camunda-platform-helm/commit/53c46e4c834753e053ab454de40c855c9fab5aac))
+* end the Keycloak session on Orchestration Cluster logout in the 8.9 chart ([#8162](https://github.com/camunda/camunda-platform-helm/issues/8162)) ([9467a2b](https://github.com/camunda/camunda-platform-helm/commit/9467a2b3b13ece3ced48a71b652ef66fb9e97bda))
+* render the 8.9 orchestration log4j2.xml once when orchestration.extraConfiguration supplies it ([#7855](https://github.com/camunda/camunda-platform-helm/issues/7855)) ([6a9a066](https://github.com/camunda/camunda-platform-helm/commit/6a9a066260fa1f2586f47c01b893f96ebcb41e77))
+* set resources on the Elasticsearch install-cve-jvm-options init container ([#8154](https://github.com/camunda/camunda-platform-helm/issues/8154)) ([6719ef2](https://github.com/camunda/camunda-platform-helm/commit/6719ef20596c110bce880e83126a633867728407))
+
+
+### Dependencies
+
+* update camunda-platform-8.9 images (patch) ([#8068](https://github.com/camunda/camunda-platform-helm/issues/8068)) ([ffb0c4e](https://github.com/camunda/camunda-platform-helm/commit/ffb0c4ea7f3a06f16d60987a403dd86a290da948))
+* update camunda-platform-digests ([#8267](https://github.com/camunda/camunda-platform-helm/issues/8267)) ([43a4a80](https://github.com/camunda/camunda-platform-helm/commit/43a4a804f1ddc95505ecac7e6be99471ec512c64))
+* update camunda/identity docker tag to v8.10.9 ([#8285](https://github.com/camunda/camunda-platform-helm/issues/8285)) ([85ddf6d](https://github.com/camunda/camunda-platform-helm/commit/85ddf6db6053746bbdea1652836a70721ffd0708))
+* update camunda/identity docker tag to v8.9.18 ([#8363](https://github.com/camunda/camunda-platform-helm/issues/8363)) ([1591e61](https://github.com/camunda/camunda-platform-helm/commit/1591e612b751c8a9bb5486d3091bdc227d17e240))
+* update golang to v1.27.5 ([#8145](https://github.com/camunda/camunda-platform-helm/issues/8145)) ([01ebf1e](https://github.com/camunda/camunda-platform-helm/commit/01ebf1eade0bb9b386a6bf11c5dce8e692ef86e5))
+* update patch-grouped (patch) ([#8052](https://github.com/camunda/camunda-platform-helm/issues/8052)) ([9933b07](https://github.com/camunda/camunda-platform-helm/commit/9933b0767d85c4c9c941de1666da020f9b9f9e2d))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.3 ([#8288](https://github.com/camunda/camunda-platform-helm/issues/8288)) ([0975026](https://github.com/camunda/camunda-platform-helm/commit/0975026e81e32bb16533557108ed8cd3974fb01f))
+* update registry.camunda.cloud/keycloak-ee/keycloak docker tag to v26.8.4 ([#8357](https://github.com/camunda/camunda-platform-helm/issues/8357)) ([bc91677](https://github.com/camunda/camunda-platform-helm/commit/bc91677875e4ae7128b7f4d7ef2fdedaceb48f75))
+
 ## [14.12.7](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.9-14.12.6...camunda-platform-8.9-14.12.7) (2026-12-01)
 
 
