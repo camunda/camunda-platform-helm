@@ -1,6 +1,6 @@
 apiVersion: v2
 name: camunda-platform
-version: 13.14.11
+version: 13.14.12
 appVersion: 8.8.x
 description: |
   Camunda 8 Self-Managed Helm charts.
