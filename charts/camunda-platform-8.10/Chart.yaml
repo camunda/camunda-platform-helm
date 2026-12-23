@@ -44,7 +44,7 @@ annotations:
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
   artifacthub.io/changes: |
-    - kind: added
-      description: "Add opt-in PrometheusRule alerts, backport of #8210"
     - kind: fixed
-      description: "Allow 8.10 and 8.11 topology audiences to equal their own client ID for non-Keycloak issuers"
+      description: "Keep the 8.10 connectors headless Service as ClusterIP when connectors.service.type changes"
+    - kind: fixed
+      description: "End Keycloak sessions on 8.10 orchestration logout; in split deployments upgrade Hub or allow /post-logout first"
