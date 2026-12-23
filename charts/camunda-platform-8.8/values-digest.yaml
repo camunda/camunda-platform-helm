@@ -33,21 +33,21 @@ webModeler:
     image:
       repository: camunda/web-modeler-restapi
       tag: 8.8
-      digest: "sha256:1c0d442691f3362f6d2cefbf6a7161ce5eb9dec77ac06dd4c8a4f8aef6369637"
+      digest: "sha256:6572fec7c8dc4e1f42a51208e389794ee9e734e616e1de25981a2f1884251350"
 
   # https://hub.docker.com/r/camunda/web-modeler-webapp/tags
   webapp:
     image:
       repository: camunda/web-modeler-webapp
       tag: 8.8
-      digest: "sha256:347795ef335cc71daefa9e309ed448c9ba8550edd5b5e954603845e9ca917ebb"
+      digest: "sha256:7e56c073485db5d398cf52877155b46322de1ce9c0d0da260d71eb3b47d66551"
 
   # https://hub.docker.com/r/camunda/web-modeler-websockets/tags
   websockets:
     image:
       repository: camunda/web-modeler-websockets
       tag: 8.8
-      digest: "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
+      digest: "sha256:ba454268c6ec000a54856373c110cc49d8213e795db2c18543e335e35d7e898d"
 
 #
 # Orchestration Cluster
