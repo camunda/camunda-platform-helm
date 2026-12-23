@@ -65,4 +65,16 @@ annotations:
     - name: Camunda 8 Self-Managed Helm charts
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
-  artifacthub.io/changes: ""
+  artifacthub.io/changes: |
+    - kind: added
+      description: "Add opt-in PrometheusRule alerts, backport of #8210"
+    - kind: fixed
+      description: "End the Keycloak session on Orchestration Cluster logout in the 8.9 chart"
+    - kind: fixed
+      description: "Configure the 8.9 Camunda exporter for Elasticsearch and OpenSearch when exporters.rdbms.enabled is set"
+    - kind: fixed
+      description: "Render the 8.9 orchestration log4j2.xml once when orchestration.extraConfiguration supplies it"
+    - kind: fixed
+      description: "Use the per-probe scheme for Connectors probes"
+    - kind: fixed
+      description: "End Keycloak sessions on logout in 8.9 split deployments; upgrade Hub first to register /post-logout"
