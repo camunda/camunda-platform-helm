@@ -1,5 +1,19 @@
 # Changelog
 
+## [15.5.1](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.5.0...camunda-platform-8.10-15.5.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* end Keycloak sessions on 8.10 orchestration logout; in split deployments upgrade Hub or allow /post-logout first ([#8163](https://github.com/camunda/camunda-platform-helm/issues/8163)) ([4e7c076](https://github.com/camunda/camunda-platform-helm/commit/4e7c076607ffc7ee06aaa0a6e33058e0e2198c03))
+* keep the 8.10 connectors headless Service as ClusterIP when connectors.service.type changes ([#7751](https://github.com/camunda/camunda-platform-helm/issues/7751)) ([a95212d](https://github.com/camunda/camunda-platform-helm/commit/a95212d306f483baac5d7a312343fec8768e4476))
+
+
+### Dependencies
+
+* update camunda-platform-images-8.10 to v8.10.14 ([#8291](https://github.com/camunda/camunda-platform-helm/issues/8291)) ([22dc2a6](https://github.com/camunda/camunda-platform-helm/commit/22dc2a60c0fbc8e253ac3b709d919478b8b6872d))
+* update camunda/identity docker tag to v8.10.9 ([#8285](https://github.com/camunda/camunda-platform-helm/issues/8285)) ([85ddf6d](https://github.com/camunda/camunda-platform-helm/commit/85ddf6db6053746bbdea1652836a70721ffd0708))
+
 ## [15.5.0](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.4.8...camunda-platform-8.10-15.5.0) (2026-12-18)
 
 
