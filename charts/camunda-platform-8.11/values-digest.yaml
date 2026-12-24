@@ -26,7 +26,7 @@ webModeler:
     image:
       repository: camunda/hub
       tag: SNAPSHOT
-      digest: "sha256:01d5c35a66672ab6aaa455e02daac88ff4807fc909e6c26a25109d0f1579274c"
+      digest: "sha256:3d778dd7be97824d79dd62a6de5e7a2c36256cb648168ff18c5c8fff01530087"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
@@ -44,7 +44,7 @@ orchestration:
   image:
     repository: camunda/camunda
     tag: 8.11-SNAPSHOT
-    digest: "sha256:b3774de47c571fc31e7360ca430991522f97edf6251cf2640ea514a4e19b1643"
+    digest: "sha256:46b4d0e43076bfcd73cf40d65885f46ce8ede80db24f9d8f82e96da083f13b94"
 
 #
 # Identity
