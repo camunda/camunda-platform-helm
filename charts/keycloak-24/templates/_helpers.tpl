@@ -330,9 +330,13 @@ Compile all warnings into a single message.
 {{- $value := "" -}}
 {{- $found := false -}}
 {{- range .envVars | default list -}}
-{{- if and (kindIs "string" .name) (eq .name "JDK_JAVA_OPTIONS") (hasKey . "value") (kindIs "string" .value) -}}
+{{- if and (kindIs "string" .name) (eq .name "JDK_JAVA_OPTIONS") -}}
+{{- if hasKey . "valueFrom" -}}
+{{- $found = false -}}
+{{- else if and (hasKey . "value") (kindIs "string" .value) -}}
 {{- $found = true -}}
 {{- $value = include "common.tplvalues.render" (dict "value" .value "context" $ctx) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 {{- if $found -}}
@@ -340,13 +344,17 @@ Compile all warnings into a single message.
 {{- end -}}
 {{- end -}}
 
-{{- /* NOTE: Drops JDK_JAVA_OPTIONS from extraEnvVars when the merged value is emitted. */ -}}
+{{- /* NOTE: Keeps only the last valueFrom entry when no merged literal is emitted. */ -}}
 {{- define "keycloak.excludeJdkJavaOptions" -}}
 {{- $drop := .dropJdk -}}
+{{- $lastValueFrom := -1 -}}
+{{- range $i, $e := .envVars | default list -}}
+{{- if and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS") (hasKey $e "valueFrom") -}}{{- $lastValueFrom = $i -}}{{- end -}}
+{{- end -}}
 {{- $result := list -}}
-{{- range .envVars | default list -}}
-{{- if or (not $drop) (not (and (kindIs "string" .name) (eq .name "JDK_JAVA_OPTIONS"))) -}}
-{{- $result = append $result . -}}
+{{- range $i, $e := .envVars | default list -}}
+{{- if or (not (and (kindIs "string" $e.name) (eq $e.name "JDK_JAVA_OPTIONS"))) (and (not $drop) (eq $i $lastValueFrom)) -}}
+{{- $result = append $result $e -}}
 {{- end -}}
 {{- end -}}
 {{- $result | toJson -}}
