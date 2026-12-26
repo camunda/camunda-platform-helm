@@ -64,6 +64,8 @@ type DeploymentFlags struct {
 	ImageOverrides []string
 	// AllowDigestShadow keeps a pinned digest when a later layer changes only registry/repository.
 	AllowDigestShadow bool
+	// CICommonValues layers the CI-only files from the scenarios/common sibling directory under the scenario values.
+	CICommonValues bool
 	// Extra helm arguments for advanced use cases (e.g., upgrade flows).
 	// These are appended to the helm command after all other arguments.
 	ExtraHelmArgs []string
