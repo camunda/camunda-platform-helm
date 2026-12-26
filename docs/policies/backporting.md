@@ -20,6 +20,8 @@ Tier 1 keys control application behavior (feature flags, toggles, log levels, Sp
 
 Tier 2 keys control infrastructure and connectivity (resources, affinity, TLS, Gateway API wiring, cross-component coordination). These are always allowed as backports because they are additive, opt-in, and default to prior behavior. The supported-version constraint does not restrict Tier 2 additions — they may be applied to all active chart lines.
 
+Exception: if a Tier 2 key belongs to a `camunda/product-hub` item that is not committed for the target release, do not backport it.
+
 See [Values YAML Policy](./values-yaml-policy.md) for the full Tier 2 definition and examples.
 
 ### Other changes (bug fixes, template fixes) — stable supported versions only
