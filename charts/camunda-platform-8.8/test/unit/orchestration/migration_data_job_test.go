@@ -497,3 +497,43 @@ func (s *MigrationDataJobTest) TestResources() {
 
 	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
 }
+
+func (s *MigrationDataJobTest) TestExtraConfigurationMounts() {
+	testCases := []testhelpers.TestCase{
+		{
+			Name: "TestExtraConfigurationMountedIntoDataMigrationJob",
+			ValuesFiles: []string{
+				"testdata/migration-data-extra-configuration.yaml",
+			},
+			Verifier: func(t *testing.T, output string, err error) {
+				var job batchv1.Job
+				helm.UnmarshalK8SYaml(s.T(), output, &job)
+
+				containers := job.Spec.Template.Spec.Containers
+				s.Require().Equal(1, len(containers))
+
+				// Verify extraConfiguration file is mounted from the unified config volume
+				found := false
+				for _, vm := range containers[0].VolumeMounts {
+					if vm.Name == "config" && vm.MountPath == "/usr/local/camunda/config/indices-config.yaml" {
+						found = true
+						s.Require().Equal("indices-config.yaml", vm.SubPath)
+					}
+				}
+				s.Require().True(found, "extraConfiguration volume mount should exist")
+
+				// Verify the unified configuration ConfigMap is the volume source
+				found = false
+				for _, vol := range job.Spec.Template.Spec.Volumes {
+					if vol.Name == "config" {
+						found = true
+						s.Require().Equal("camunda-platform-test-zeebe-configuration-unified", vol.ConfigMap.Name)
+					}
+				}
+				s.Require().True(found, "config volume should exist")
+			},
+		},
+	}
+
+	testhelpers.RunTestCasesE(s.T(), s.chartPath, s.release, s.namespace, s.templates, testCases)
+}

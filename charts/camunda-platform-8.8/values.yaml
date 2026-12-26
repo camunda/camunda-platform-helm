@@ -3232,7 +3232,7 @@ orchestration:
 
   ## @param orchestration.configuration if specified, contents will be used as the application.yaml
   configuration: ""
-  ## @param orchestration.extraConfiguration if specified, contents will be used for any extra configuration files such as log4j2.xml
+  ## @param orchestration.extraConfiguration can be used to add extra configuration files such as log4j2.xml. Files are mounted into the orchestration pods, the migration importer, and the data-migration job.
   extraConfiguration: {}
   ## @param orchestration.dnsPolicy https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#pod-s-dns-policy
   dnsPolicy: ""
