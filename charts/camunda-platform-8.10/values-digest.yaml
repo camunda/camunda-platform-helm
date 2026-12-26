@@ -6,15 +6,15 @@ connectors:
   # https://hub.docker.com/r/camunda/connectors-bundle/tags
   image:
     repository: camunda/connectors-bundle
-    tag: 8.10.11
-    digest: "sha256:cb99b72a436b99dbea9e8da7c81180d9554649d145bbfb341d3de0df7dd18d6b"
+    tag: 8.10.12
+    digest: "sha256:b89a6b73a10c1adcd617fb67d3558613a391e19b04dda01dc87e4770133de249"
 
 optimize:
   # https://hub.docker.com/r/camunda/optimize/tags
   image:
     repository: camunda/optimize
-    tag: 8.10.13
-    digest: "sha256:f344132429124e0ed6ed6d0d0586455bf54895eaf89613805e1935f824edd3bf"
+    tag: 8.10.15
+    digest: "sha256:65332e531512a75852b0921839f153bfcdce3dd3fb827ce7d5db88070085fc83"
 
 #
 # Web Modeler
@@ -25,15 +25,15 @@ webModeler:
   restapi:
     image:
       repository: camunda/hub
-      tag: 8.10.9
-      digest: "sha256:d6bbc08a3db19bb6d9e65754b67207bf650d67f2ae8826dd053e69a8907919d5"
+      tag: 8.10.10
+      digest: "sha256:3b75be6b314a36ea4a9231ea26c9c854c06d82a4be54fc600c648fb3240ac020"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
     image:
       repository: camunda/hub-websockets
-      tag: 8.10.9
-      digest: "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
+      tag: 8.10.10
+      digest: "sha256:ba454268c6ec000a54856373c110cc49d8213e795db2c18543e335e35d7e898d"
 
 #
 # Orchestration Cluster
@@ -43,8 +43,8 @@ orchestration:
   # https://hub.docker.com/r/camunda/camunda/tags
   image:
     repository: camunda/camunda
-    tag: 8.10.13
-    digest: "sha256:34c0daea4aa44e49eb6a4095b849c4f0aaf4daeff86d4b477548642c6545eb15"
+    tag: 8.10.15
+    digest: "sha256:a6d1532f2c0040546ee5424311ea545609d1562fc21a2e8afdbc0943e1526237"
 
 #
 # Identity
@@ -54,5 +54,5 @@ identity:
   # https://hub.docker.com/r/camunda/identity/tags
   image:
     repository: camunda/identity
-    tag: 8.10.7
-    digest: "sha256:72fef610e2fbbc39bafc6b04c433b02d0b8721e2db3419e64aebdae91be8a884"
+    tag: 8.10.9
+    digest: "sha256:2880db94bad4936986515a9bebfe72d569f8a228d8d8549f5479f6070083961c"

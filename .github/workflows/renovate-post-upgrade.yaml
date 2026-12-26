@@ -47,7 +47,7 @@ jobs:
         run: |
           make install.readme-generator
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |

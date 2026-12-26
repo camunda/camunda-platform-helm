@@ -51,7 +51,7 @@ integration:
           persistence: elasticsearch
           features:
             - orchestration-tls
-          helmVersion: 3.22.0
+          helmVersion: 3.22.2
           dependencies:
             - chart: charts/internal-keycloak-26
               release-name: keycloak
@@ -1007,7 +1007,7 @@ integration:
           features:
             - persistence
             - postgresql-companion
-          helmVersion: 3.22.0
+          helmVersion: 3.22.2
           dependencies:
             - chart: charts/internal-keycloak-26
               release-name: keycloak
