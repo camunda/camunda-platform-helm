@@ -188,6 +188,7 @@ var deployRelevantScriptFiles = []string{
 	"prepare-helm-values.sh",
 	"render-e2e-env.sh",
 	"run-e2e-tests.sh",
+	"wait-csinode-topology.sh",
 }
 
 func alternation(names []string) string {
