@@ -26,14 +26,14 @@ webModeler:
     image:
       repository: camunda/hub
       tag: SNAPSHOT
-      digest: "sha256:f9a66f4df839b2ed9ad4d7f274a0b40d1b91cb1239204dce1707987ebbc40b60"
+      digest: "sha256:449e709983394399e460e88465b7db7fcc1cdfe1c544d064b53798ed65c1880d"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
     image:
       repository: camunda/hub-websockets
       tag: SNAPSHOT
-      digest: "sha256:58362d660c71b942786268634b0d98f71a7bddba147b040a899f010e0e867066"
+      digest: "sha256:0c783e88160ca8936d02c1c05f396883ad271c6302c06c31a5f9c70f07ee141b"
 
 #
 # Orchestration Cluster
