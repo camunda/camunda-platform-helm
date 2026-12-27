@@ -33,7 +33,7 @@ webModeler:
     image:
       repository: camunda/hub-websockets
       tag: SNAPSHOT
-      digest: "sha256:4f670aa930d0b86d6f4ec68fbf74b24d42b8e1b9b8017a5ca1a3fcecb7d067fc"
+      digest: "sha256:d046d5dd82abc3821f08f1a3a84e0b588d19cf6f03fab1d6e9ce50c58462c7fe"
 
 #
 # Orchestration Cluster
