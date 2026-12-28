@@ -14,7 +14,7 @@ optimize:
   image:
     repository: camunda/optimize
     tag: 8.11-SNAPSHOT
-    digest: "sha256:18141b6426feba83db3da8168b84ce8e2dc8e63da3f73e063d9c9549183bc997"
+    digest: "sha256:9bdd5802471f2fb8c5deb64c9042b3b29913121e05662bd06ba690747affbe75"
 
 #
 # Web Modeler
