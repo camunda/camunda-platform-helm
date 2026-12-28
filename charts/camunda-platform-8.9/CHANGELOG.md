@@ -1,5 +1,14 @@
 # Changelog
 
+## [14.13.1](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.9-14.13.0...camunda-platform-8.9-14.13.1) (2026-12-28)
+
+
+### Dependencies
+
+* update camunda-platform-images-8.9 to v8.9.32 ([#8380](https://github.com/camunda/camunda-platform-helm/issues/8380)) ([199ceb1](https://github.com/camunda/camunda-platform-helm/commit/199ceb1bf1607a8dca32e4776eb3e5abb4c498f4))
+* update camunda-platform-images-8.9 to v8.9.33 ([#8440](https://github.com/camunda/camunda-platform-helm/issues/8440)) ([2209241](https://github.com/camunda/camunda-platform-helm/commit/22092413f343b0cefd40fe396fe4e7552b2ce86d))
+* update camunda/web-modeler-restapi docker tag to v8.9.19 ([#8392](https://github.com/camunda/camunda-platform-helm/issues/8392)) ([5ce36e7](https://github.com/camunda/camunda-platform-helm/commit/5ce36e783730316445e91a11a345c8a1a5ccebac))
+
 ## [14.13.0](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.9-14.12.7...camunda-platform-8.9-14.13.0) (2026-12-23)
 
 
