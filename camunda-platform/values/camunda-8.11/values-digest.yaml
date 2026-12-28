@@ -55,4 +55,4 @@ identity:
   image:
     repository: camunda/identity
     tag: SNAPSHOT
-    digest: "sha256:edac45782cc1f2e6964e611b4a6eae534f1b24b4a93c2cec05733e9415eccddb"
+    digest: "sha256:5cf663e62b3ac946a4f62cedf20d070e44d13d56fb4cd9f22de860198ac6dacf"
