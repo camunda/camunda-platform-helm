@@ -1,6 +1,6 @@
 apiVersion: v2
 name: camunda-platform
-version: 15.5.1
+version: 15.5.2
 appVersion: 8.10.x
 description: |
   Camunda 8 Self-Managed Helm charts.
@@ -43,8 +43,4 @@ annotations:
     - name: Camunda 8 Self-Managed Helm charts
       url: https://github.com/camunda/camunda-platform-helm
   artifacthub.io/containsSecurityUpdates: "false"
-  artifacthub.io/changes: |
-    - kind: fixed
-      description: "Keep the 8.10 connectors headless Service as ClusterIP when connectors.service.type changes"
-    - kind: fixed
-      description: "End Keycloak sessions on 8.10 orchestration logout; in split deployments upgrade Hub or allow /post-logout first"
+  artifacthub.io/changes: ""

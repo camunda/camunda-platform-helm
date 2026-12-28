@@ -1,5 +1,13 @@
 # Changelog
 
+## [15.5.2](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.5.1...camunda-platform-8.10-15.5.2) (2026-12-28)
+
+
+### Dependencies
+
+* update camunda-platform-images-8.10 (patch) ([#8384](https://github.com/camunda/camunda-platform-helm/issues/8384)) ([68536c4](https://github.com/camunda/camunda-platform-helm/commit/68536c406fc09973cadad823c1f9336cda7023ce))
+* update camunda/optimize docker tag to v8.10.15 ([#8378](https://github.com/camunda/camunda-platform-helm/issues/8378)) ([a2f5c58](https://github.com/camunda/camunda-platform-helm/commit/a2f5c58e551cd12125b6e69d2b6ca5479bc0d535))
+
 ## [15.5.1](https://github.com/camunda/camunda-platform-helm/compare/camunda-platform-8.10-15.5.0...camunda-platform-8.10-15.5.1) (2026-12-23)
 
 
