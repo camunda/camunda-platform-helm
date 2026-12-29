@@ -26,7 +26,7 @@ webModeler:
     image:
       repository: camunda/hub
       tag: SNAPSHOT
-      digest: "sha256:fe01d5ec97b57531076e23d97348fd3895d41d967802e3564a91a74ff724eaba"
+      digest: "sha256:57c3abfa1aacb79a2989164401cfa41ba5cb9c814007d9809c81c3571aa56076"
 
   # https://hub.docker.com/r/camunda/hub-websockets/tags
   websockets:
