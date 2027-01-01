@@ -29,7 +29,7 @@ unit:
   helmCompat:
     versions:
       - "3.10.3"
-      - "3.22.0"
+      - "3.22.2"
     tests:
       - name: Helm version constraint
         package: common

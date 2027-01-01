@@ -66,7 +66,7 @@ func AppStripLastSegment(appVersion string) string {
 	return stripLastDotSegRe.ReplaceAllString(appVersion, "")
 }
 
-const helmV3Version = "3.22.1"
+const helmV3Version = "3.22.2"
 
 // HelmCLIVersion returns the camunda.io/helmCLIVersion annotation value for a
 // chart whose Camunda minor is appVersion ("8.8", "8.10", ...), given the
