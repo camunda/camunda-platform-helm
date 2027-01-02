@@ -44,7 +44,7 @@ jobs:
           fetch-depth: 1
 
       - name: Install tools
-        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+        uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@0fc6072ff24ecfdbee245f6987b2d8d34be7ac8d # 3.0.34
 
       - name: Install jq
         run: |

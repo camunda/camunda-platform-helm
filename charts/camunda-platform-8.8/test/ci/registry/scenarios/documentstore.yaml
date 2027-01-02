@@ -11,4 +11,4 @@ platforms:
 infra-type:
   eks: preemptible
 post-deploy: traefik-gateway
-helmVersion: 3.22.0
+helmVersion: 3.22.2
