@@ -480,3 +480,47 @@ func TestChartVersionsFromCSV(t *testing.T) {
 		}
 	}
 }
+
+func TestCompute_BaseMove(t *testing.T) {
+	tests := []struct {
+		name        string
+		baseChange  string
+		wantChanged bool
+	}{
+		{name: "base changes another chart version", baseChange: filepath.Join("charts", "camunda-platform-8.9", "values.yaml"), wantChanged: false},
+		{name: "base changes an unhashed path", baseChange: filepath.Join("docs", "README.md"), wantChanged: false},
+		{name: "base changes the same chart version", baseChange: filepath.Join("charts", "camunda-platform-8.10", "values.yaml"), wantChanged: true},
+		{name: "base changes a shared deploy path", baseChange: filepath.Join("scripts", "deploy-camunda", "main.go"), wantChanged: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repoRoot := t.TempDir()
+			for _, rel := range []string{
+				filepath.Join("charts", "camunda-platform-8.9", "values.yaml"),
+				filepath.Join("charts", "camunda-platform-8.10", "values.yaml"),
+				filepath.Join("scripts", "deploy-camunda", "main.go"),
+				filepath.Join("docs", "README.md"),
+			} {
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(repoRoot, rel)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, filepath.Join(repoRoot, rel), "before\n")
+			}
+
+			before, err := Compute(repoRoot, []string{"8.10"}, testSuiteVersion, testRunnerImage)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(repoRoot, tc.baseChange), "after\n")
+			after, err := Compute(repoRoot, []string{"8.10"}, testSuiteVersion, testRunnerImage)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if changed := before != after; changed != tc.wantChanged {
+				t.Errorf("hash changed = %v, want %v", changed, tc.wantChanged)
+			}
+		})
+	}
+}
