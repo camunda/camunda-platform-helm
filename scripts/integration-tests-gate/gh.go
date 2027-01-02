@@ -125,20 +125,38 @@ func (c *ghCLI) AttemptConclusion(runID string, attempt int) (string, error) {
 		"--jq", ".conclusion")
 }
 
-func (c *ghCLI) AttemptJobConclusions(runID string, attempt int) ([]string, error) {
+func (c *ghCLI) AttemptJobs(runID string, attempt int) ([]Job, error) {
 	out, err := c.run("api", "--paginate",
 		fmt.Sprintf("repos/%s/actions/runs/%s/attempts/%d/jobs?per_page=100", c.repo, runID, attempt),
-		"--jq", ".jobs[].conclusion")
+		"--jq", ".jobs[] | {name, conclusion, steps: [.steps[]? | {name, conclusion}]}")
 	if err != nil {
 		return nil, err
 	}
-	var conclusions []string
-	for line := range strings.SplitSeq(out, "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			conclusions = append(conclusions, line)
+	return parseJobs(out)
+}
+
+func parseJobs(out string) ([]Job, error) {
+	var jobs []Job
+	dec := json.NewDecoder(strings.NewReader(out))
+	for dec.More() {
+		var j struct {
+			Name       string `json:"name"`
+			Conclusion string `json:"conclusion"`
+			Steps      []struct {
+				Name       string `json:"name"`
+				Conclusion string `json:"conclusion"`
+			} `json:"steps"`
 		}
+		if err := dec.Decode(&j); err != nil {
+			return nil, fmt.Errorf("parse jobs: %w", err)
+		}
+		job := Job{Name: j.Name, Conclusion: j.Conclusion}
+		for _, s := range j.Steps {
+			job.Steps = append(job.Steps, Step(s))
+		}
+		jobs = append(jobs, job)
 	}
-	return conclusions, nil
+	return jobs, nil
 }
 
 func (c *ghCLI) MergeQueueHeads(branch string) ([]string, error) {
