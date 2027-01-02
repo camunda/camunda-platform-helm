@@ -21,6 +21,11 @@ data:
     {{- end }}
 
     spring:
+      {{- $springConfigImports := include "camundaPlatform.springConfigImports" (dict "extraConfig" .Values.tasklist.extraConfiguration "mountPath" "/usr/local/tasklist/config") }}
+      {{- with $springConfigImports }}
+      config:
+        import:{{ . | nindent 10 }}
+      {{- end }}
       servlet:
         multipart:
           max-file-size: {{ .Values.global.config.requestBodySize | quote }}

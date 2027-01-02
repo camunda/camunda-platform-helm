@@ -1615,7 +1615,7 @@ operate:
 
   ## @param operate.configuration if specified, contents will be used as the application.yaml
   configuration: ""
-  ## @param operate.extraConfiguration if specified, contents will be used for any extra configuration files such as the log4j2.xml
+  ## @param operate.extraConfiguration can be used to add extra configuration files. YAML and properties files are imported into application.yaml via spring.config.import; other files (e.g. log4j2.xml) are only mounted.
   extraConfiguration: {}
   ## @param operate.dnsPolicy https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#pod-s-dns-policy
   dnsPolicy: ""
@@ -1866,7 +1866,7 @@ tasklist:
 
   ## @param tasklist.configuration if specified, contents will be used as the application.yaml
   configuration: ""
-  ## @param tasklist.extraConfiguration if specified, contents will be used for any extra configuration files such as log4j2.xml
+  ## @param tasklist.extraConfiguration can be used to add extra configuration files. YAML and properties files are imported into application.yaml via spring.config.import; other files (e.g. log4j2.xml) are only mounted.
   extraConfiguration: {}
   ## @param tasklist.dnsPolicy https://kubernetes.io/docs/concepts/services-networking/dns-pod-service/#pod-s-dns-policy
   dnsPolicy: ""
