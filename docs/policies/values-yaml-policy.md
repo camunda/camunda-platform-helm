@@ -8,7 +8,7 @@ title: Values YAML Policy
 |---|---|---|
 | **What it controls** | What the application *does*: feature flags, toggles, log levels, Spring Boot properties, env vars controlling application logic | How/where the application *runs and connects*: Kubernetes scheduling, external endpoints, TLS, Gateway API wiring, cross-component coordination |
 | **Rule** | **BLOCKED** — use `<component>.extraConfiguration` instead | **Allowed** — add to `values.yaml` when additive, opt-in, and non-breaking |
-| **Backportable?** | No — blocked on all active chart versions | Yes — allowed on all active chart versions including released lines |
+| **Backportable?** | No — blocked on all active chart versions | Yes — allowed on all active chart versions including released lines, unless the key belongs to a `camunda/product-hub` item not committed for the target release |
 | **Example keys** | `orchestration.security.authorizations.enabled`, `global.multitenancy.enabled`, `orchestration.logLevel` | `resources`, `affinity`, `serviceAccount`, `global.gateway.name`, `global.gateway.tls.*`, `global.identity.auth.issuer` |
 
 ## Relationship to ADR 91

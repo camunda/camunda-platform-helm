@@ -184,6 +184,12 @@ Procedures live as on-demand skills under `.claude/skills/<name>/SKILL.md` (Agen
 
 ## Companion PRs
 
+- **Product stage:** Before implementing or backporting work linked to a
+  `camunda/product-hub` issue, check its stage. Do not land discovery-stage work
+  on release lines or in backports, or add public values keys for it. Never
+  backport new user-facing values keys unless the product-hub item is committed
+  for that release. `values.yaml` is public API. See the
+  [Breaking Changes Policy](docs/policies/breaking-changes.md).
 - **Backports:** the backport action was removed. When a PR changes a chart
   version and the change applies to other supported chart versions, open the
   backport PR(s) in the same session, right away, without waiting for the
