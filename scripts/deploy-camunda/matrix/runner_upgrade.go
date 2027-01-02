@@ -154,8 +154,6 @@ func extractBitnamiPGPasswords(ctx context.Context, namespace, kubeContext strin
 // The "from" chart version is resolved from version-matrix JSON files:
 //   - upgrade-patch: latest stable chart for the SAME app version
 //   - upgrade-minor: latest stable chart for the PREVIOUS app version
-//
-//nolint:gocognit // split tracked in #7584
 func executeTwoStepUpgrade(ctx context.Context, entry Entry, flags *config.RuntimeFlags, opts RunOptions) error {
 	// Resolve the "from" chart version for the upgrade.
 	// If UpgradeFromVersion is set via CLI flag, use it directly; otherwise auto-resolve.
@@ -214,76 +212,9 @@ func executeTwoStepUpgrade(ctx context.Context, entry Entry, flags *config.Runti
 		return fmt.Errorf("step 1: helm repo update: %w", err)
 	}
 
-	// Clone flags for Step 1: deploy from repo instead of local chart path.
-	// Detach hook slices: a plain `*flags` copy shares the backing arrays with
-	// the parent, so a subsequent append (when cap > len) would mutate flags
-	// and leak Step 1-only hooks into Step 2's later shallow copy.
-	step1Flags := *flags
-	step1Flags.PreInstallHooks = append([]func(context.Context) error(nil), flags.PreInstallHooks...)
-	step1Flags.PostDeployHooks = append([]func(context.Context) error(nil), flags.PostDeployHooks...)
-	step1Flags.Chart.Chart = versionmatrix.DefaultHelmChartRef
-	step1Flags.Chart.ChartVersion = fromVersion
-	step1Flags.Chart.ChartPath = "" // Use repo chart, not local path.
-	step1Flags.Deployment.Flow = "install"
-	step1Flags.Selection.UpgradeFlow = false     // Step 1 is a fresh install, no base-upgrade.yaml.
-	step1Flags.Chart.ChartRootOverlays = nil     // Step 1 installs old version from repo — no chart-root overlays.
-	step1Flags.Chart.SkipDependencyUpdate = true // Repo charts don't need local dep update.
-	// Step 1 installs the previously released chart; both global --extra-values
-	// (e.g. per-PR image tag) and scenario-declared extra-values belong to Step 2
-	// only — they are combined in flags.Deployment.ExtraValues, which this nils.
-	step1Flags.Deployment.ExtraValues = nil
-	step1Flags.Deployment.ImageOverrides = nil
-	step1Flags.Test.RunE2ETests = false // Don't run tests after Step 1.
-	step1Flags.Test.RunAllTests = false
-	step1Flags.Deployment.WaitIngressReady = false // No ingress gate on the throwaway Step 1 install.
-	step1Flags.Deployment.IngressReadyTimeoutMinutes = 0
-	step1Flags.Deployment.DeleteNamespaceFirst = flags.Deployment.DeleteNamespaceFirst // Only delete on Step 1.
-
-	// For upgrade-minor, Step 1 uses the PREVIOUS app version's values files.
-	// In CI, test-type-vars sets CHART_PATH to charts/camunda-platform-<previous> for
-	// the install step of upgrade-minor, so values files come from the older chart.
-	// For upgrade-patch, Step 1 uses the current chart's values (same app version).
-	step1AppVersion := entry.Version
-	step1ChartDir := flags.Chart.ChartPath
-	if entry.Flow == "upgrade-minor" {
-		prevVersion, err := versionmatrix.PreviousAppVersion(entry.Version)
-		if err != nil {
-			return fmt.Errorf("step 1: resolve previous app version for %s: %w", entry.Version, err)
-		}
-		step1AppVersion = prevVersion
-		prevChartDir := filepath.Join(opts.RepoRoot, "charts", "camunda-platform-"+prevVersion)
-		step1ChartDir = prevChartDir
-		prevScenarioDir := filepath.Join(prevChartDir, "test/integration/scenarios/chart-full-setup")
-		step1Flags.Deployment.ScenarioPath = prevScenarioDir
-
-		logging.Logger.Info().
-			Str("flow", entry.Flow).
-			Str("previousVersion", prevVersion).
-			Str("scenarioDir", prevScenarioDir).
-			Msg("Step 1: using previous app version's values files (matching CI behavior)")
-
-		// Features new to the target version have no values file in the previous
-		// version's scenario dir; drop them from Step 1 (Step 2 applies the full
-		// set against the current chart). Reassigns the slice header on the copy,
-		// so the parent flags' Features are unaffected.
-		if len(step1Flags.Selection.Features) > 0 {
-			prevFeatures, err := scenarios.ListFeatures(prevScenarioDir)
-			if err != nil {
-				return fmt.Errorf("step 1: list features for %s: %w", prevVersion, err)
-			}
-			kept, dropped := filterKnownFeatures(step1Flags.Selection.Features, prevFeatures)
-			step1Flags.Selection.Features = kept
-			if len(dropped) > 0 {
-				logging.Logger.Info().
-					Str("previousVersion", prevVersion).
-					Strs("dropped", dropped).
-					Strs("kept", kept).
-					Msg("Step 1: dropped features absent from previous version (applied in Step 2)")
-			}
-		}
-	}
-	if step1Flags.Secrets.CredentialsManifest == "" {
-		step1Flags.Secrets.CredentialsManifest = chartCredentialsManifest(step1ChartDir, step1Flags.Secrets)
+	step1Flags, step1AppVersion, err := buildStep1Flags(entry, flags, opts, fromVersion)
+	if err != nil {
+		return err
 	}
 
 	// --- Pre-install lifecycle hook (Step 1 of two-step upgrade) ---
@@ -332,19 +263,7 @@ func executeTwoStepUpgrade(ctx context.Context, entry Entry, flags *config.Runti
 			Msg("Step 2: Upgrading to current chart version")
 	}
 
-	// Clone flags for Step 2: upgrade from installed state to local chart.
-	// Detach hook slices for the same reason as Step 1 — keep declarative
-	// post-deploy registrations isolated to this step.
-	step2Flags := *flags
-	step2Flags.PreInstallHooks = append([]func(context.Context) error(nil), flags.PreInstallHooks...)
-	step2Flags.PostDeployHooks = append([]func(context.Context) error(nil), flags.PostDeployHooks...)
-	step2Flags.Selection.UpgradeFlow = true            // Ensure base-upgrade.yaml is included.
-	step2Flags.Deployment.DeleteNamespaceFirst = false // Namespace already exists from Step 1.
-	step2Flags.Deployment.Flow = "install"             // Must match Step 1's Flow so $FLOW in index prefixes resolves identically.
-	step2Flags.Deployment.ExtraHelmSets = mergeHelmSets(
-		flags.Deployment.ExtraHelmSets,
-		map[string]string{"orchestration.upgrade.allowPreReleaseImages": "true"},
-	)
+	step2Flags := buildStep2Flags(flags)
 
 	// Extract Bitnami PostgreSQL passwords from the cluster secret and merge into --set overrides.
 	// Defensive: prevents the PASSWORDS ERROR that Bitnami's secrets.yaml can trigger when the
@@ -386,6 +305,103 @@ func executeTwoStepUpgrade(ctx context.Context, entry Entry, flags *config.Runti
 		Msg("Step 2 complete: upgrade to current version succeeded")
 
 	return nil
+}
+
+// buildStep1Flags derives the Step 1 (install of the previous release) flags of
+// a two-step upgrade from the entry's flags, and the app version whose values
+// files Step 1 uses.
+func buildStep1Flags(entry Entry, flags *config.RuntimeFlags, opts RunOptions, fromVersion string) (config.RuntimeFlags, string, error) {
+	// Clone flags for Step 1: deploy from repo instead of local chart path.
+	// Detach hook slices: a plain `*flags` copy shares the backing arrays with
+	// the parent, so a subsequent append (when cap > len) would mutate flags
+	// and leak Step 1-only hooks into Step 2's later shallow copy.
+	step1Flags := *flags
+	step1Flags.PreInstallHooks = append([]func(context.Context) error(nil), flags.PreInstallHooks...)
+	step1Flags.PostDeployHooks = append([]func(context.Context) error(nil), flags.PostDeployHooks...)
+	step1Flags.Chart.Chart = versionmatrix.DefaultHelmChartRef
+	step1Flags.Chart.ChartVersion = fromVersion
+	step1Flags.Chart.ChartPath = "" // Use repo chart, not local path.
+	step1Flags.Deployment.Flow = "install"
+	step1Flags.Selection.UpgradeFlow = false     // Step 1 is a fresh install, no base-upgrade.yaml.
+	step1Flags.Chart.ChartRootOverlays = nil     // Step 1 installs old version from repo — no chart-root overlays.
+	step1Flags.Chart.SkipDependencyUpdate = true // Repo charts don't need local dep update.
+	// Step 1 installs the previously released chart; both global --extra-values
+	// (e.g. per-PR image tag) and scenario-declared extra-values belong to Step 2
+	// only — they are combined in flags.Deployment.ExtraValues, which this nils.
+	step1Flags.Deployment.ExtraValues = nil
+	step1Flags.Deployment.ImageOverrides = nil
+	step1Flags.Test.RunE2ETests = false // Don't run tests after Step 1.
+	step1Flags.Test.RunAllTests = false
+	step1Flags.Deployment.WaitIngressReady = false // No ingress gate on the throwaway Step 1 install.
+	step1Flags.Deployment.IngressReadyTimeoutMinutes = 0
+	step1Flags.Deployment.DeleteNamespaceFirst = flags.Deployment.DeleteNamespaceFirst // Only delete on Step 1.
+
+	// For upgrade-minor, Step 1 uses the PREVIOUS app version's values files.
+	// In CI, test-type-vars sets CHART_PATH to charts/camunda-platform-<previous> for
+	// the install step of upgrade-minor, so values files come from the older chart.
+	// For upgrade-patch, Step 1 uses the current chart's values (same app version).
+	step1AppVersion := entry.Version
+	step1ChartDir := flags.Chart.ChartPath
+	if entry.Flow == "upgrade-minor" {
+		prevVersion, err := versionmatrix.PreviousAppVersion(entry.Version)
+		if err != nil {
+			return config.RuntimeFlags{}, "", fmt.Errorf("step 1: resolve previous app version for %s: %w", entry.Version, err)
+		}
+		step1AppVersion = prevVersion
+		prevChartDir := filepath.Join(opts.RepoRoot, "charts", "camunda-platform-"+prevVersion)
+		step1ChartDir = prevChartDir
+		prevScenarioDir := filepath.Join(prevChartDir, "test/integration/scenarios/chart-full-setup")
+		step1Flags.Deployment.ScenarioPath = prevScenarioDir
+
+		logging.Logger.Info().
+			Str("flow", entry.Flow).
+			Str("previousVersion", prevVersion).
+			Str("scenarioDir", prevScenarioDir).
+			Msg("Step 1: using previous app version's values files (matching CI behavior)")
+
+		// Features new to the target version have no values file in the previous
+		// version's scenario dir; drop them from Step 1 (Step 2 applies the full
+		// set against the current chart). Reassigns the slice header on the copy,
+		// so the parent flags' Features are unaffected.
+		if len(step1Flags.Selection.Features) > 0 {
+			prevFeatures, err := scenarios.ListFeatures(prevScenarioDir)
+			if err != nil {
+				return config.RuntimeFlags{}, "", fmt.Errorf("step 1: list features for %s: %w", prevVersion, err)
+			}
+			kept, dropped := filterKnownFeatures(step1Flags.Selection.Features, prevFeatures)
+			step1Flags.Selection.Features = kept
+			if len(dropped) > 0 {
+				logging.Logger.Info().
+					Str("previousVersion", prevVersion).
+					Strs("dropped", dropped).
+					Strs("kept", kept).
+					Msg("Step 1: dropped features absent from previous version (applied in Step 2)")
+			}
+		}
+	}
+	if step1Flags.Secrets.CredentialsManifest == "" {
+		step1Flags.Secrets.CredentialsManifest = chartCredentialsManifest(step1ChartDir, step1Flags.Secrets)
+	}
+	return step1Flags, step1AppVersion, nil
+}
+
+// buildStep2Flags derives the Step 2 (upgrade to the current chart) flags of a
+// two-step upgrade from the entry's flags.
+func buildStep2Flags(flags *config.RuntimeFlags) config.RuntimeFlags {
+	// Clone flags for Step 2: upgrade from installed state to local chart.
+	// Detach hook slices for the same reason as Step 1 — keep declarative
+	// post-deploy registrations isolated to this step.
+	step2Flags := *flags
+	step2Flags.PreInstallHooks = append([]func(context.Context) error(nil), flags.PreInstallHooks...)
+	step2Flags.PostDeployHooks = append([]func(context.Context) error(nil), flags.PostDeployHooks...)
+	step2Flags.Selection.UpgradeFlow = true            // Ensure base-upgrade.yaml is included.
+	step2Flags.Deployment.DeleteNamespaceFirst = false // Namespace already exists from Step 1.
+	step2Flags.Deployment.Flow = "install"             // Must match Step 1's Flow so $FLOW in index prefixes resolves identically.
+	step2Flags.Deployment.ExtraHelmSets = mergeHelmSets(
+		flags.Deployment.ExtraHelmSets,
+		map[string]string{"orchestration.upgrade.allowPreReleaseImages": "true"},
+	)
+	return step2Flags
 }
 
 // executeUpgradeOnly performs a single-step upgrade against an already-running deployment.
