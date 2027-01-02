@@ -613,3 +613,51 @@ func TestPreflightSmoke(t *testing.T) {
 		t.Errorf("clean smoke run should be OK; checks: %+v", r.Checks)
 	}
 }
+
+func TestPrepareScenarioValuesAppliesCommonValuesOnlyWithCICommonValues(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		ciCommonValues bool
+		want           []string
+	}{
+		{name: "default", want: []string{"merged-scenario-values.yaml"}},
+		{name: "ci-common-values", ciCommonValues: true, want: []string{
+			"values-integration-test.yaml",
+			"values-integration-test-pull-secrets.yaml",
+			"tls.yaml",
+			"merged-scenario-values.yaml",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chartDir := t.TempDir()
+			scenariosDir := filepath.Join(chartDir, "test", "integration", "scenarios")
+			scenarioDir := filepath.Join(scenariosDir, "chart-full-setup")
+			commonDir := filepath.Join(scenariosDir, "common")
+			for _, layer := range []string{"base", "identity/keycloak", "persistence/elasticsearch", "platform/gke", "features/custom"} {
+				filename := filepath.Join(scenarioDir, "values", layer+".yaml")
+				require.NoError(t, os.MkdirAll(filepath.Dir(filename), 0755))
+				require.NoError(t, os.WriteFile(filename, []byte("{}\n"), 0644))
+			}
+			require.NoError(t, os.MkdirAll(filepath.Join(commonDir, "gke"), 0755))
+			for _, name := range []string{"values-integration-test.yaml", "values-integration-test-pull-secrets.yaml", "values-integration-test-alpha7.yaml", "gke/tls.yaml"} {
+				require.NoError(t, os.WriteFile(filepath.Join(commonDir, name), []byte("{}\n"), 0644))
+			}
+			flags := &config.RuntimeFlags{
+				Chart:             config.ChartFlags{ChartPath: chartDir},
+				Deployment:        config.DeploymentFlags{ScenarioPath: scenarioDir, Platform: "gke", CICommonValues: tc.ciCommonValues},
+				Selection:         config.SelectionFlags{Identity: "keycloak", Persistence: "elasticsearch"},
+				SelectionResolved: true,
+				EnvFile:           filepath.Join(chartDir, "absent.env"),
+			}
+			scenario := &ScenarioContext{ScenarioName: "chart-full-setup", Namespace: "test", Release: "integration"}
+			prepared, err := prepareScenarioValues(context.Background(), scenario, flags)
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = os.RemoveAll(scenario.TempDir) })
+			var got []string
+			for _, f := range prepared.ValuesFiles {
+				got = append(got, filepath.Base(f))
+			}
+			require.Equal(t, tc.want, got)
+		})
+	}
+}

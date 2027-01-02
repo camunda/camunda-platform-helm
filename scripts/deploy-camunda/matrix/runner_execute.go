@@ -176,6 +176,7 @@ func BuildEntryFlags(entry Entry, opts RunOptions) (flags *config.RuntimeFlags, 
 			ExtraValues:       appendScenarioExtraValues(append([]string(nil), opts.ExtraValues...), entry, scenarioDir),
 			ImageOverrides:    append([]string(nil), opts.ImageOverrides...),
 			AllowDigestShadow: opts.AllowDigestShadow,
+			CICommonValues:    opts.CICommonValues,
 			// Always include allowPreReleaseImages=true for CI deployments —
 			// matches the legacy Taskfile install/upgrade behaviour. User-supplied
 			// --extra-helm-set values are merged on top and take precedence.
